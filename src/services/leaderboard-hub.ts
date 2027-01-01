@@ -16,11 +16,14 @@ export const HUB_CSS = `<style>
 .hub-banner h1{margin:4px 0 8px;font-size:clamp(28px,6vw,46px)}.hub-banner p{max-width:560px;margin:0 0 12px}
 .hub-search{display:flex;gap:8px;max-width:520px}.hub-search input{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.45);color:inherit}
 .hub-search button{min-height:44px;padding:0 16px}
-.hub-tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;padding:2px 0 6px;scrollbar-width:thin}.hub-tabs a{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;background:var(--panel)}
-@media(min-width:760px){.hub-tabs{flex-wrap:wrap;overflow:visible}.hub-tabs a{padding:0 11px;font-size:15px}}.hub-tabs a img{width:22px;height:22px;object-fit:contain}.hub-tabs a.on{border-color:var(--gold);color:var(--gold);font-weight:700}
+.hub-tabs{position:relative;z-index:7;display:flex;gap:4px;margin:0 0 14px}.hub-tabs>a,.hub-tabs summary{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font-size:clamp(12px,3.55vw,14px);line-height:1.1;text-decoration:none;white-space:nowrap;cursor:pointer;list-style:none}.hub-tabs img{display:none}.hub-tabs .wide{display:none}
+.hub-tabs details{flex:1 1 auto}.hub-tabs summary::-webkit-details-marker{display:none}.hub-tabs summary::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}.hub-tabs>a.on,.hub-tabs .on>summary{border-color:var(--gold);color:var(--gold);font-weight:700}.hub-tabs details[open]>summary{border-color:var(--gold)}
+.tab-menu{position:absolute;right:0;top:100%;margin-top:6px;width:min(300px,100%);padding:6px;border:1px solid var(--line);border-radius:10px;background:#181c1a;box-shadow:0 18px 40px #0009}.tab-menu a{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border-radius:6px;color:var(--text);text-decoration:none}.tab-menu a:hover{background:#ffffff0d}.tab-menu a.on{color:var(--gold);font-weight:700}.tab-menu .here{margin-left:auto;color:var(--muted);font-size:13px;font-weight:400}.hub-tabs .tab-menu img{display:block;width:24px;height:24px;object-fit:contain}
+@media(min-width:760px){.hub-tabs{gap:8px}.hub-tabs>a,.hub-tabs summary{padding:0 14px;font-size:16px}.hub-tabs>a img{display:block;width:22px;height:22px;object-fit:contain}.hub-tabs .wide{display:inline}.hub-tabs .short{display:none}}
+.view-switch{display:flex;margin:0 0 14px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.view-switch a{flex:1;display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:7px;color:inherit;font-size:15px;text-decoration:none}.view-switch a.on{background:var(--gold);color:#111;font-weight:700}@media(min-width:760px){.view-switch{max-width:420px}}
 .hub-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.hub-grid>*{min-width:0}@media(min-width:760px){.hub-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hub-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hub-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;min-width:0}.hub-card h2,.hub-card h3{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:8px}.hub-card h2 img,.hub-card h3 img{width:28px;height:28px}
-.sec-art{display:block;width:100%;height:auto;aspect-ratio:1600/360;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}.podium .medal{display:block;width:44px;height:44px;margin:0 auto 4px}.podium .p1 .medal{width:56px;height:56px}
+.podium .medal{display:block;width:44px;height:44px;margin:0 auto 4px}.podium .p1 .medal{width:56px;height:56px}
 .hub-card .more{display:block;margin-top:8px;font-size:14px}
 .podium{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);align-items:end;gap:6px;margin:10px 0 6px;text-align:center}.podium .step{border:1px solid var(--line);border-radius:10px 10px 4px 4px;padding:8px 4px 8px;background:rgba(255,255,255,.03);min-width:0}
 .podium .step.p1{border-color:var(--gold);padding-top:14px;background:rgba(214,170,70,.09)}.podium .num{font-size:12px;letter-spacing:.1em;color:var(--muted)}.podium .p1 .num{color:var(--gold)}
@@ -35,30 +38,43 @@ export const HUB_CSS = `<style>
 .pbadges{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.pbadges span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 6px;background:var(--panel);font-size:14px}.pbadges img{width:28px;height:28px;object-fit:contain}
 .podium-wrap{margin:10px 0 6px;padding:16px 8px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:linear-gradient(180deg,rgba(14,11,8,.3),rgba(14,11,8,.78)),url(/images/web/podium-stage-1600.webp) center bottom/cover #15110d}.podium-wrap .podium{margin:0}.podium-wrap .step{background:rgba(14,11,8,.7);border-bottom:0}.podium-wrap .step.p1{background:linear-gradient(180deg,rgba(214,170,70,.28),rgba(14,11,8,.82) 70%)}.podium .tier{position:relative;display:block;width:48px;height:48px;margin:0 auto 4px}.podium .p1 .tier{width:60px;height:60px}.podium .tier img{display:block;width:100%;height:100%;object-fit:contain}.podium .tier b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;text-shadow:0 1px 3px #000}.podium .p1 .tier b{font-size:19px}
 .dthumb{display:inline-block;width:64px;height:34px;flex:none;border-radius:6px;object-fit:cover;vertical-align:middle;background:#15110d;border:1px solid var(--line);margin-right:8px}.dthumb.ph{background:linear-gradient(135deg,#1c1710,#2a2116)}.dcell{display:inline-flex;align-items:center;min-width:0}.dcell a{min-width:0}
-.dungeon-head{position:relative;margin:0 0 14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#15110d;aspect-ratio:1200/315;min-height:120px}.dungeon-head img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.dungeon-head .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,11,8,.92) 8%,rgba(14,11,8,.55) 62%,rgba(14,11,8,.2))}.dungeon-head .text{position:relative;padding:18px 20px}.dungeon-head h2{margin:0 0 4px;font-size:clamp(22px,4.5vw,34px)}.dungeon-head p{margin:0;color:var(--muted)}.dungeon-head p b{color:var(--gold)}.dungeon-head.plain{aspect-ratio:auto;min-height:0;padding:14px 18px;background:var(--panel)}.dungeon-head.plain .text{padding:0}
 .hub-banner .season-line{margin:0 0 8px;color:var(--gold);font-size:14px}.hub-banner .season-line b{letter-spacing:.04em}
 tr.rk td:first-child{box-shadow:inset 3px 0 0 transparent}tr.rk-c-warrior td:first-child{box-shadow:inset 3px 0 0 #c69b6d}tr.rk-c-paladin td:first-child{box-shadow:inset 3px 0 0 #f48cba}tr.rk-c-hunter td:first-child{box-shadow:inset 3px 0 0 #aad372}tr.rk-c-rogue td:first-child{box-shadow:inset 3px 0 0 #fff468}tr.rk-c-priest td:first-child{box-shadow:inset 3px 0 0 #fff}tr.rk-c-shaman td:first-child{box-shadow:inset 3px 0 0 #2a8cff}tr.rk-c-mage td:first-child{box-shadow:inset 3px 0 0 #3fc7eb}tr.rk-c-warlock td:first-child{box-shadow:inset 3px 0 0 #8788ee}tr.rk-c-druid td:first-child{box-shadow:inset 3px 0 0 #ff7c0a}
 .strip .dthumb{width:48px;height:25px;margin-right:6px}
 @media(max-width:480px){table.rank-cards td[data-l]:before{content:attr(data-l) ": ";color:var(--muted)}.run-cards td:nth-child(n+4):nth-child(-n+6):before{color:var(--muted);font-weight:400}.run-cards td:nth-child(4):before{content:"Time: "}.run-cards td:nth-child(5):before{content:"Score: "}.run-cards td:nth-child(6):before{content:"Deaths: "}.run-cards:lang(fr) td:nth-child(4):before{content:"Temps : "}.run-cards:lang(fr) td:nth-child(5):before{content:"Score : "}.run-cards:lang(fr) td:nth-child(6):before{content:"Morts : "}}
-@media(max-width:600px){.dungeon-head{aspect-ratio:auto}table.rank-cards tr.rk td:first-child{padding-left:10px}}
+@media(max-width:600px){table.rank-cards tr.rk td:first-child{padding-left:10px}}
 @media(max-width:520px){.podium .pts{font-size:17px}.hub-banner{padding:20px 14px 16px}}
 </style>`;
 
-/** The one tab bar every leaderboard page shows; `extra` keeps the language and edition in the links. */
+/**
+ * The one tab bar every leaderboard page shows (leaderboards upgrade 5, 31 December 2026): four tabs, and a fifth that opens the smaller
+ * boards and takes the name of the one you are on, so a phone always shows where you are. PvP and duels are one entry with a switch
+ * between their two pages; every old address keeps working. No script: the fifth is a <details>. `extra` goes into the links.
+ */
 export function hubTabs(t: T, lang: Lang, active: HubTab, extra: Record<string, string | null | undefined> = {}): string {
   const tabs: [HubTab, string, string, string][] = [
     ["overview", "/leaderboards/", t("Overview", "Aperçu"), EMBLEM("seasons-laurel")],
     ["dungeons", "/leaderboards/dungeons/", t("Dungeons", "Donjons"), HUB_EMBLEMS.dungeons],
-    ["roles", "/leaderboards/roles/", t("Role grades", "Notes par rôle"), EMBLEM("guild-scales")],
-    ["duels", "/leaderboards/duels/", t("Duels", "Duels"), HUB_EMBLEMS.duels],
-    ["pvp", "/leaderboards/pvp/", t("PvP", "PvP"), HUB_EMBLEMS.pvp],
-    ["raids", "/leaderboards/raids/", t("Raids", "Raids"), EMBLEM("raids-skull")],
-    ["levels", "/leaderboards/levels/", t("Race to 60", "Course au 60"), EMBLEM("ingame-boot")],
     ["players", "/leaderboards/characters/", t("Players", "Joueurs"), HUB_EMBLEMS.players],
     ["guilds", "/leaderboards/guilds/", t("Guilds", "Guildes"), HUB_EMBLEMS.guilds]
   ];
-  return `<nav class="hub-tabs" aria-label="${t("Leaderboards", "Classements")}">` + tabs.map(([key, path, label, emblem]) =>
-    `<a href="${link(path, lang, extra)}"${key === active ? ' class="on" aria-current="page"' : ""}><img src="${emblem}" alt="" width="22" height="22" loading="lazy">${escapeHtml(label)}</a>`).join("") + `</nav>`;
+  // The smaller boards: address, name in the menu, short name for the tab on a phone, emblem.
+  const more: { keys: HubTab[]; path: string; label: string; short: string; emblem: string; beta?: boolean }[] = [
+    { keys: ["raids"], path: "/leaderboards/raids/", label: t("Raids", "Raids"), short: t("Raids", "Raids"), emblem: EMBLEM("raids-skull") },
+    { keys: ["pvp", "duels"], path: "/leaderboards/pvp/", label: t("PvP and duels", "PvP et duels"), short: t("PvP", "PvP"), emblem: HUB_EMBLEMS.pvp },
+    { keys: ["levels"], path: "/leaderboards/levels/", label: t("Race to 60", "Course au 60"), short: t("Race", "Course"), emblem: EMBLEM("ingame-boot") },
+    { keys: ["roles"], path: "/leaderboards/roles/", label: t("Role grades", "Notes par rôle"), short: t("Roles", "Rôles"), emblem: EMBLEM("guild-scales"), beta: true }
+  ];
+  const here = more.find((item) => item.keys.includes(active));
+  const picture = (emblem: string) => `<img src="${emblem}" alt="" width="22" height="22" loading="lazy">`;
+  const bar = `<nav class="hub-tabs" aria-label="${t("Leaderboards", "Classements")}">` + tabs.map(([key, path, label, emblem]) =>
+    `<a href="${link(path, lang, extra)}"${key === active ? ' class="on" aria-current="page"' : ""}>${picture(emblem)}${escapeHtml(label)}</a>`).join("")
+    + `<details${here ? ' class="on"' : ""} name="board-pick"><summary>${here ? `<span class="wide">${escapeHtml(here.label)}</span><span class="short">${escapeHtml(here.short)}</span>` : t("More", "Plus")}</summary><div class="tab-menu">`
+    + more.map((item) => `<a href="${link(item.path, lang, extra)}"${item === here ? ' class="on" aria-current="page"' : ""}>${picture(item.emblem)}${escapeHtml(item.label)}${item.beta ? ` <span class="tag">${t("beta", "bêta")}</span>` : ""}${item === here ? `<span class="here">${t("you are here", "vous êtes ici")}</span>` : ""}</a>`).join("")
+    + `</div></details></nav>`;
+  if (active !== "pvp" && active !== "duels") return bar;
+  const view = (key: HubTab, path: string, label: string) => `<a href="${link(path, lang, extra)}"${key === active ? ' class="on" aria-current="page"' : ""}>${label}</a>`;
+  return bar + `<nav class="view-switch" aria-label="${t("PvP and duels", "PvP et duels")}">${view("pvp", "/leaderboards/pvp/", t("PvP", "PvP"))}${view("duels", "/leaderboards/duels/", t("Duels", "Duels"))}</nav>`;
 }
 
 export const searchForm = (t: T, lang: Lang, q: string, edition: string): string =>
@@ -117,10 +133,6 @@ export const emptyPage = (title: string, lines: string[], art: EmptyArt): string
 
 /** The section header's own style, for a page that does not carry the hub styles (the raid progress page). */
 export const SECTION_ART_CSS = ".sec-art{display:block;width:100%;height:auto;aspect-ratio:1600/360;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}";
-/** Painted section header (1600 x 360, WebP at 1600 and 800 wide) at the very top of a leaderboard page, so it loads eagerly; decorative, so the alt text is empty. */
-export const sectionArt = (kind: "dungeons" | "players" | "duels" | "guilds" | "pvp" | "raids"): string =>
-  `<img class="sec-art" src="/images/web/header-${kind}-1600.webp" srcset="/images/web/header-${kind}-800.webp 800w, /images/web/header-${kind}-1600.webp 1600w" sizes="(max-width:1100px) 100vw, 1100px" alt="" width="1600" height="360" loading="eager" fetchpriority="high">`;
-
 /** The body of a bot-served "not found" page (never empty): the painted 404 picture, one sentence and a way home. EN/FR through `t`. */
 export const notFoundBody = (t: T, lang: Lang, title?: string, line?: string): string =>
   `<style>.nf{max-width:560px;margin:8px 0 24px}.nf img{display:block;width:100%;height:auto;aspect-ratio:1200/675;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}.nf .nf-code{color:var(--gold);letter-spacing:.2em;font-size:13px}</style>`

@@ -11,6 +11,7 @@ export interface NextRaid {
   id: string;
   title: string;
   scheduledAt: string;
+  plannedEndAt?: string;
   core: string | null;
   // The core's id: the addon keeps the core it follows by id, so a renamed core still matches.
   coreId: string | null;
@@ -51,6 +52,7 @@ export async function nextRaidRoster(database: Db, guildId: string, now = new Da
     id: raid.id,
     title: raid.title,
     scheduledAt: raid.scheduledAt.toISOString(),
+    ...(raid.plannedEndAt ? { plannedEndAt: raid.plannedEndAt.toISOString() } : {}),
     core: raid.core?.name ?? null,
     coreId: raid.coreId ?? null,
     ...(isPrivateRaid(raid) ? { private: true as const } : {}),

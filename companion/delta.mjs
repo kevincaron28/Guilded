@@ -80,6 +80,10 @@ export function pruneAcknowledged(full, ack, features = new Set(["ledger-delta",
     full = { ...full, carriedRecords: rest };
     if (!rest.length) delete full.carriedRecords;
   }
+  // An award taken back in game (/guilded void loot) is only sent to a bot that knows what that means and still holds the row.
+  if (full && Array.isArray(full.loot) && full.loot.some((row) => row.voided)) {
+    full = { ...full, loot: full.loot.filter((row) => !row.voided || (features.has("loot-void") && (!ack || ack.loot?.has(row.ref)))) };
+  }
   const pruned = pruneOldRaids(full, now);
   const raidsOmitted = pruned.omitted;
   // (9.3.1) Runs carried for players near this PC go only to a bot that announced the feature, and only once.
@@ -105,7 +109,7 @@ export function pruneAcknowledged(full, ack, features = new Set(["ledger-delta",
     return false;
   });
   const lootRows = (exported.loot ?? []).filter((row) => {
-    if (!row.ref || !loot.has(row.ref)) return true;
+    if (!row.ref || row.voided || !loot.has(row.ref)) return true;
     lootOmitted++;
     return false;
   });

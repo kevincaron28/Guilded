@@ -5,7 +5,12 @@
 // approve-per-boss gate, the member-only trust and the opt-in for public runs hold here too.
 //
 // A full clear means every boss Guilded knows in that raid (RAID_CATALOG plus the owner's approvals): until the owner has confirmed
-// the last boss, a guild that killed every known one shows as cleared. The page says so.
+// the last boss, a guild that killed every known one shows as cleared. The page says so. A bonus boss (RAID_BONUS_BOSSES) counts as a
+// kill and ranks a guild higher, but no full clear needs it.
+
+/** Bosses a raid can be cleared without, by raid (instance id): the secret ones the game's own achievement leaves out. Barrow Deeps: Umbrinoth. */
+export const RAID_BONUS_BOSSES: Readonly<Record<number, readonly number[]>> = { 3052: [3488] };
+export const isBonusBoss = (instanceId: number, encounterId: number): boolean => RAID_BONUS_BOSSES[instanceId]?.includes(encounterId) ?? false;
 
 export const RAID_ROLES = ["TANK", "HEALER", "DPS"] as const;
 export type RaidRole = (typeof RAID_ROLES)[number];
@@ -98,14 +103,15 @@ export function buildPerRaidBoards<G extends { name: string }>(kills: readonly P
     const rows = [...raid.perGuild.entries()].map(([guildId, mine]): PerRaidRow<G> => {
       const lines = [...mine.values()].sort((a, b) => a.killedAt.getTime() - b.killedAt.getTime() || a.encounterId - b.encounterId);
       const progressAt = lines[lines.length - 1]!.killedAt;
-      return { guild: guilds.get(guildId)!, bosses: lines.length, kills: lines, fullClearAt: known > 0 && lines.length >= known ? progressAt : null, progressAt };
+      const needed = lines.filter((line) => !isBonusBoss(instanceId, line.encounterId));
+      return { guild: guilds.get(guildId)!, bosses: lines.length, kills: lines, fullClearAt: known > 0 && needed.length >= known ? needed[needed.length - 1]!.killedAt : null, progressAt };
     });
     scoreRaidSpeed(rows, known);
     rows.sort((a, b) => b.bosses - a.bosses
       || (a.fullClearAt?.getTime() ?? Infinity) - (b.fullClearAt?.getTime() ?? Infinity)
       || a.progressAt.getTime() - b.progressAt.getTime()
       || a.guild.name.localeCompare(b.guild.name));
-    return { instanceId, instanceName: raid.name, knownBosses: Math.max(known, ...rows.map((row) => row.bosses)), rows, bossCounts: countBosses(rows, raid.killsOf) };
+    return { instanceId, instanceName: raid.name, knownBosses: Math.max(known, ...rows.map((row) => row.kills.filter((kill) => !isBonusBoss(instanceId, kill.encounterId)).length)), rows, bossCounts: countBosses(rows, raid.killsOf) };
   });
 }
 
@@ -216,7 +222,7 @@ export function perRaidEmbedFields<G extends { id: string; name: string }>(board
   const top = options.top ?? 5;
   const date = (d: Date) => `<t:${Math.floor(d.getTime() / 1000)}:d>`;
   const clean = (text: string) => text.replace(/[*_~`|>\\[\]<@#]/gu, " ").replace(/\s+/gu, " ").trim();
-  const guildLine = (row: PerRaidRow<G>, rank: number, knownBosses: number) => `${rank}. **${clean(row.guild.name)}** ${row.bosses}/${knownBosses}`
+  const guildLine = (row: PerRaidRow<G>, rank: number, knownBosses: number) => `${rank}. **${clean(row.guild.name)}** ${row.bosses}/${Math.max(row.bosses, knownBosses)}`
     + (row.fullClearAt ? ` · ${fr ? "nettoyé le" : "cleared"} ${date(row.fullClearAt)}` : ` · ${date(row.progressAt)}`)
     + (row.speed ? ` · ${fr ? "vitesse" : "speed"} ${row.speed}` : "");
   return boards.slice(0, options.maxRaids ?? 8).map((board) => {

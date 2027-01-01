@@ -501,13 +501,30 @@ local function screenHeight()
   if type(screen) ~= "number" or screen < 300 then screen = 768 end
   return screen
 end
--- The window's height: at most 560, and never more than 85% of the screen, so it always fits.
+-- The window's tallest height: at most 560, and never more than 85% of the screen, so it always fits.
 function module.windowHeight()
   return math.floor(math.min(560, screenHeight() * 0.85))
 end
 local TOP, BOTTOM = 92, 70 -- the list sits between the search box and the help lines (two lines of help, one of list age)
 function module.visibleLines(height)
   return math.max(4, math.floor(((height or module.windowHeight()) - TOP - BOTTOM) / LINE))
+end
+
+-- As tall as its list (SP7, 26 December 2026): it kept its full height with nobody waiting. Four lines at least, the tallest height at most.
+function module.fitHeight(lines)
+  local rows = math.max(4, math.min(math.floor(tonumber(lines) or 0), module.visibleLines()))
+  return math.min(module.windowHeight(), TOP + BOTTOM + rows * LINE)
+end
+-- The top left corner stays where it is, so the search box and the first row never move under the mouse.
+local function fitWindow(lines)
+  local height = module.fitHeight(lines)
+  if window.fitted == height then return end
+  local left, top = window.GetLeft and window:GetLeft(), window.GetTop and window:GetTop()
+  if window.fitted and type(left) == "number" and type(top) == "number" and window.ClearAllPoints then
+    window:ClearAllPoints(); window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  end
+  window.fitted = height; window:SetHeight(height)
+  window.visible = module.visibleLines(height)
 end
 
 local function clampOffset(total)
@@ -530,6 +547,8 @@ end
 -- scroll frame clips what is out of view and its scrollbar matches the whole list.
 local function drawLines(entries)
   local total = #entries
+  -- Typing in the search box keeps the height: a window that jumps at every letter is worse than an empty line.
+  if module.filter == "" or not window.fitted then fitWindow(total) end
   local first = clampOffset(total)
   if window.child and window.child.SetHeight then window.child:SetHeight(math.max(LINE, total * LINE)) end
   for i, slot in ipairs(slots) do

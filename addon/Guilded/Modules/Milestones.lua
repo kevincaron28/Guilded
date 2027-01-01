@@ -672,7 +672,7 @@ local function handle(args)
     if b ~= "on" and b ~= "off" then ns.message(L("/guilded announce guild on | off")); return end
     if ms.setGuildOff(b == "off") then
       ns.message(b == "off" and L("Milestone announcements are turned off for the whole guild by an officer.") or L("Milestone announcements are allowed for the guild again."))
-    else ns.message(L("Officer or guild-master rank is required for this command.")) end
+    else ns.message(L("This is for officers: the guild master and the rank just below. Ask your guild master for that rank.")) end
   else
     for _, kind in ipairs(KINDS) do
       if a == kind and (b == "on" or b == "off") then ms.setEnabled(b == "on", kind); status(); return end

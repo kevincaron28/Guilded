@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { bestByDungeon, bestRunIndex, characterSummary, cw, topPercent, websiteSearchUrl, winRate } from "./characterView";
+import { bestByDungeon, bestRunIndex, cw, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
 import type { CharacterRun, DuelRecord } from "./characterData";
 
 const run = (dungeon: string, points: number | null, durationSec: number): CharacterRun => ({ dungeon, bracket: null, points, durationSec, endedAt: "2026-12-20T10:00:00Z" });
 const duels: DuelRecord = { rank: 4, rating: 1520, wins: 7, losses: 3, streak: 2, bestStreak: 5, ranked: true, lastDuelAt: "2026-12-21T10:00:00Z" };
 
 describe("character page", () => {
-  it("sums up the best rank, rating and runs", () => {
-    const standing = { season: "S2", brackets: [{ key: "a", name: "10-19", rank: 8, points: 50, of: 100 }, { key: "b", name: "20-29", rank: 3, points: 90, of: 40 }], runs: [run("Mines", 10, 600)] };
-    expect(characterSummary(standing, duels)).toEqual({ best: { rank: 3, name: "20-29" }, rating: 1520, runs: 1 });
-    expect(characterSummary(null, null)).toEqual({ best: null, rating: null, runs: 0 });
+  it("opens on the highest level range the character is ranked in", () => {
+    const standing = { season: "S2", brackets: [{ key: "15-29", name: "Levels 15–29", rank: 3, points: 90, of: 40 }, { key: "60", name: "Level 60", rank: 8, points: 50, of: 100 }], runs: [run("Mines", 10, 600)] };
+    expect(leadBracket(standing)?.key).toBe("60");
+    expect(leadBracket({ ...standing, brackets: [] })).toBeNull();
+    expect(leadBracket(null)).toBeNull();
   });
   it("turns a rank into a top percent", () => {
     expect(topPercent(12, 100)).toBe(12);

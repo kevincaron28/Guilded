@@ -285,7 +285,7 @@ describe("the sidebar footer", () => {
     const s = sync();
     expect(s.run("return NS.syncNow.footerText(true, true, 1800000000 - 60)"))
       .toBe("Saved in game, waiting for /reload so the companion can send it.\nLast /reload: today 13:46");
-    expect(s.run("return NS.syncNow.footerText(true, false, nil)")).toBe("Saved in game, waiting for /reload or logout to reach your saved file.");
+    expect(s.run("return NS.syncNow.footerText(true, false, nil)")).toBe("Nothing to do: the game saves this by itself when you log out.");
     expect(s.run("return NS.syncNow.footerText(false, true, 1800000000 - 86400)")).toBe("All saved\nLast /reload: yesterday 13:46");
   });
   it("tells on the button that it reloads the interface", () => {

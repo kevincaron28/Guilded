@@ -7,6 +7,7 @@ import { t, type Lang, type StringKey } from "../i18n.js";
 import { characterIcon, characterName, freshGearCheck, type RoleEmojiKey } from "./character-display.js";
 import { coreMark, openKindSpots, openSpots, type CoreRow, type SignupEmbedInput, type SignupRow } from "./signup-embed.js";
 import type { DpsKind } from "./dps-kind.js";
+import { discordEnd } from "./raid-time.js";
 
 // The signup post as Discord Components V2, read like a calendar event card: guild header,
 // linked title, local time, a two-per-line summary, one block per role with a count badge
@@ -120,7 +121,8 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   const facts: [string, string][] = [[t(lang, "signup.status"), t(lang, `status.${raid.status}` as const)]];
   if (core) facts.push([t(lang, "signup.core"), escapeMarkdown(clip(core.name, 80))]);
   if (input.openRaid?.open) facts.push([`👑 ${t(lang, "signup.leader")}`, input.openRaid.leader ? escapeMarkdown(clip(input.openRaid.leader, 80)) : t(lang, "signup.leaderWanted")]);
-  if (input.openRaid?.loot) facts.push([t(lang, "signup.loot"), input.openRaid.loot]);
+  if (core?.loot) facts.push([t(lang, "signup.loot"), core.loot]);
+  else if (input.openRaid?.loot && !core) facts.push([t(lang, "signup.loot"), input.openRaid.loot]);
   facts.push([t(lang, "signup.attendees"), `✅ ${signed.length}${seats !== null ? `/${seats}` : ""}`]);
   if (splitDps) facts.push([t(lang, "role.DPS"), `${ROLE_ICON.DPS} ${dps.length}${caps.DPS !== null ? `/${caps.DPS}` : ""}`]);
   if (checks.length) {
@@ -133,7 +135,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   for (let index = 0; index < facts.length; index += 2) {
     pairs.push(facts.slice(index, index + 2).map(([label, value]) => `**${label}** ${value}`).join(" · "));
   }
-  const summary = [`**${t(lang, "signup.localTime")}**`, `<t:${unix(raid.scheduledAt)}:F> · <t:${unix(raid.scheduledAt)}:R>`, "", ...pairs].join("\n");
+  const summary = [`**${t(lang, "signup.localTime")}**`, `<t:${unix(raid.scheduledAt)}:F>${discordEnd(raid.plannedEndAt, lang)} · <t:${unix(raid.scheduledAt)}:R>`, "", ...pairs].join("\n");
 
   // One block per role, a player per line; the counts include late players, who keep their seat.
   const badge = (icon: string, label: string, count: string) => `${icon} **\`${label}\`** \`${count}\``;

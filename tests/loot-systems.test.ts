@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { parseAddonExportText } from "../companion/lua-export-content.mjs";
+import { pruneAcknowledged } from "../companion/delta.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { asLootMode, describeRules, effectiveRules, LOOT_MODES } from "../src/services/core-rules.js";
 import { createItemValueService, describeValues, GUILD_DEFAULT, parseItemValues } from "../src/services/item-values.js";
@@ -7,8 +9,8 @@ import { lootRulesForAddon } from "../src/services/loot-rules-export.js";
 import { itemKey } from "../src/services/wishlist.js";
 
 describe("loot systems in the core rules", () => {
-  it("knows four systems and falls back to GP bids for anything else", () => {
-    expect(LOOT_MODES).toEqual(["EPGP", "COUNCIL", "RESERVE", "PRIORITY"]);
+  it("knows five systems and falls back to GP bids for anything else", () => {
+    expect(LOOT_MODES).toEqual(["EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1"]);
     expect(asLootMode("PRIORITY")).toBe("PRIORITY");
     expect(asLootMode("nonsense")).toBe("EPGP");
     expect(asLootMode(null)).toBe("EPGP");
@@ -237,6 +239,27 @@ describe("the loot block written for the addon", () => {
     expect(lua).toContain('{ name = "Ann", ep = 300, gp = 90, account = "" },');
     expect(lua).toContain('{ name = "Jaina", member = "Kev", role = "TANK", spot = "main", backup = false },');
     expect(lua).toContain('{ name = "Anduin", member = "Kev", role = "HEALER", spot = "bench", backup = true },');
+  });
+
+  it("adds the real method next to a mode older addons know, only when there is one", () => {
+    const lua = standingsToLua({ ...BASE, loot: { ...LOOT, default: "COUNCIL", defaultMethod: "MS_OS_PLUS1", cores: [{ ...LOOT.cores[0], mode: "COUNCIL", method: "MS_OS_PLUS1" }] } });
+    expect(lua).toContain('default = "COUNCIL", defaultMethod = "MS_OS_PLUS1",');
+    expect(lua).toContain('mode = "COUNCIL", method = "MS_OS_PLUS1", pool = true,');
+    expect(standingsToLua({ ...BASE, loot: { ...LOOT, defaultMethod: 'x" evil' } })).not.toContain("defaultMethod");
+  });
+
+  it("sends whether a win was main or off-spec, and nothing it does not know", () => {
+    const row = (id: string, response: string) => `{ ["id"] = "${id}", ["player"] = "Ann", ["item"] = "Sword", ["cost"] = 0, ["at"] = "2026-12-31T00:00:00Z"${response ? `, ["response"] = "${response}"` : ""} }`;
+    const out = parseAddonExportText(`GuildedDB = { ["loot"] = { ${row("1", "main")}, ${row("2", "offspec")}, ${row("3", "")}, ${row("4", "bis")}, ${row("5", "other")} } }`, "Realm") as { loot: { response?: string }[] };
+    expect(out.loot.map((entry) => entry.response)).toEqual(["main", "offspec", undefined, undefined, "other"]);
+  });
+
+  it("sends an award taken back in game only to a bot that knows it and still has the row", () => {
+    const out = parseAddonExportText('GuildedDB = { ["loot"] = { { ["id"] = "1", ["player"] = "Ann", ["item"] = "Sword", ["cost"] = 0, ["voided"] = "2026-12-31T00:00:00Z" } } }', "Realm");
+    const sent = (features: string[], refs: string[] | null) => (pruneAcknowledged(out, refs && { ledger: new Set(), loot: new Set(refs), runs: new Set() }, new Set(features)).exported as { loot: { voided?: boolean }[] }).loot;
+    expect(sent(["loot-delta"], ["qg-loot:1"])).toEqual([]);
+    expect(sent(["loot-delta", "loot-void"], ["qg-loot:1"])).toMatchObject([{ ref: "qg-loot:1", voided: true }]);
+    expect(sent(["loot-delta", "loot-void"], [])).toEqual([]);
   });
 
   it("writes nil when the bot sent no rules", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dungeonSummaries, guildOverview, guildRowTag, publicRealm, rankGuilds, type LeaderRun } from "../src/services/public-leaderboard.js";
+import { dungeonSummaries, guildOverview, guildRowTag, publicRealm, rankGuilds, realmBeside, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { guildPageStats } from "../src/services/guild-public-stats.js";
 import { dungeonMilestones, recordsBroken } from "../src/services/leaderboard-highlights.js";
 import { fullClear, publicRules, recordRun, scoreRun } from "../src/services/public-score.js";
@@ -95,5 +95,12 @@ describe("public realm", () => {
     expect(publicRealm(null)).toBeNull();
     expect(publicRealm("Doomhowl")).toBe("Doomhowl");
     expect(publicRealm("Realm of Kings")).toBe("Realm of Kings");
+  });
+  it("prints no realm that only repeats the last name (Forever clients that send the last name as the realm)", () => {
+    expect(realmBeside("Pawrful Twink", "Twink")).toBeNull();
+    expect(realmBeside("Zoé d'Eldastrévane", "Eldastrevane")).toBeNull();
+    expect(realmBeside("Pawrful Twink", "Doomhowl")).toBe("Doomhowl");
+    expect(realmBeside("Doomhowl", "Doomhowl")).toBe("Doomhowl");
+    expect(realmBeside("Amy Jones", "WoW Forever")).toBeNull();
   });
 });

@@ -23,11 +23,14 @@ function pricingToLua(p) {
 }
 
 // How each raid core decides loot (see the addon's Modules/Loot.lua).
+// The real method when older addons do not know it (MS > OS rolls, +1): `mode` stays one they know.
+const methodToLua = (value, key) => value === "MS_OS_PLUS1" ? ` ${key} = "MS_OS_PLUS1",` : "";
+
 function lootToLua(loot) {
   if (!loot) return ["GuildedLoot = nil"];
   return [
     "GuildedLoot = {",
-    `  default = ${luaString(loot.default)},`,
+    `  default = ${luaString(loot.default)},${methodToLua(loot.defaultMethod, "defaultMethod")}`,
     // Every EP/GP entry needs a raid core: the addon refuses an award with no core chosen.
     `  coreOnly = ${loot.coreOnly ? "true" : "false"},`,
     `  minimumBid = ${Math.max(0, Math.trunc(loot.minimumBid ?? 10))},`,
@@ -37,7 +40,7 @@ function lootToLua(loot) {
     "  cores = {",
     ...(loot.cores ?? []).flatMap((core) => [
       "    {",
-      `      id = ${luaString(core.id)}, name = ${luaString(core.name)}, mode = ${luaString(core.mode)}, pool = ${core.separatePool ? "true" : "false"},`,
+      `      id = ${luaString(core.id)}, name = ${luaString(core.name)}, mode = ${luaString(core.mode)},${methodToLua(core.method, "method")} pool = ${core.separatePool ? "true" : "false"},`,
       `      reserves = ${Math.max(1, Math.trunc(core.reserves ?? 1))}, baseGp = ${Math.max(0, Math.trunc(core.baseGp ?? 0))},`,
       `      offspec = ${Math.max(0, Math.min(100, Math.trunc(core.offspecPercent ?? 50)))}, minEp = ${Math.max(0, Math.trunc(core.minEp ?? 0))},`,
       `      pricing = ${pricingToLua(core.pricing)},`,
@@ -355,6 +358,22 @@ export function raidCheckToLua(check) {
     ...players, "}, items = {", ...items, "} }"];
 }
 
+// (31 Dec 2026) Officers only: who of the next core raids' sign-ups sat out lately, for the addon's Raid page (Modules/FairBench.lua).
+// Players are { name, role T/H/D, class, raids sat out, raids recorded, "W" when on the waitlist now }; at most 4 raids of 20 players.
+// Nothing from an older bot, for a member, or with no core raid that has a history.
+export function fairBenchToLua(raids) {
+  const text = (value, max) => typeof value === "string" ? value.replace(/[|\p{Cc}]/gu, "").trim().slice(0, max) : "";
+  const whole = (value) => Number.isSafeInteger(value) && value > 0 ? value : 0;
+  const roles = (row) => ["T", "H", "D"].map((role) => `${role} = ${whole(row?.[role])}`).join(", ");
+  const rows = (Array.isArray(raids) ? raids : []).filter((raid) => raid && /^[A-Za-z0-9_-]{1,80}$/.test(String(raid.id ?? "")) && whole(raid.nights)).slice(0, 4);
+  if (!rows.length) return ["GuildedFairBench = nil"];
+  return ["GuildedFairBench = {", ...rows.flatMap((raid) => [
+    `  { id = ${luaString(raid.id)}, title = ${luaString(text(raid.title, 60))}, at = ${luaString(text(raid.at, 30))}, nights = ${whole(raid.nights)}, signed = { ${roles(raid.signed)} }, places = { ${roles(raid.places)} }, players = {`,
+    ...(Array.isArray(raid.players) ? raid.players : []).filter((row) => row && text(row.name, 40) && whole(row.benches)).slice(0, 20)
+      .map((row) => `    { ${luaString(text(row.name, 40))}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, "").slice(0, 20))}, ${whole(row.benches)}, ${whole(row.recorded)}, ${luaString(row.waiting === true ? "W" : "")} },`),
+    "  } },"]), "}"];
+}
+
 // (24 Dec 2026) Every member: the next raid's flasks and food for the addon's Raid supplies window (Modules/RaidSupplies.lua): how many are
 // needed, today's price, the crafters, how many this member brings (`mine`) and who else brings some. At most 12 items, 10 names each.
 export function raidSuppliesToLua(list, updatedAt) {
@@ -427,9 +446,15 @@ export function standingsToLua(data, shape = null) {
     "-- Upcoming Discord raids (next three weeks): the addon can make in-game calendar events from them.",
     ...((data.raids ?? []).length ? [
       "GuildedRaids = {",
-      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)} },`),
+      ...data.raids.map(raidToLua),
       "}"
     ] : ["GuildedRaids = nil"]),
+    // (10.4.0) Raids of the player's own raid cores, private until an officer recruits: apart, so no addon makes a guild event of one or passes it on.
+    ...(Array.isArray(data.coreRaids) && data.coreRaids.length ? [
+      "GuildedCoreRaids = {",
+      ...data.coreRaids.slice(0, 50).map(raidToLua),
+      "}"
+    ] : ["GuildedCoreRaids = nil"]),
     // (9.6.5) Raids cancelled on Discord: an officer's addon removes their in-game calendar events.
     ...(Array.isArray(data.cancelledRaids) && data.cancelledRaids.length
       ? [`GuildedCancelledRaids = { ${data.cancelledRaids.filter((id) => typeof id === "string" && /^[\w-]{1,40}$/.test(id)).slice(0, 20).map(luaString).join(", ")} }`]
@@ -453,6 +478,9 @@ export function standingsToLua(data, shape = null) {
     "",
     "-- Officers only (24 Dec 2026): who of the next raid's signed-up players has no flask or food, what fits them, its price and the crafters.",
     ...raidCheckToLua(data.raidCheck),
+    "",
+    "-- Officers only (31 Dec 2026): who of the next core raids' sign-ups sat out lately (Modules/FairBench.lua).",
+    ...fairBenchToLua(data.fairBench),
     "",
     "-- (24 Dec 2026) Raid supplies: the flasks and food the next raid needs and who brings them (Modules/RaidSupplies.lua).",
     ...raidSuppliesToLua(data.raidSupplies, data.updatedAt),
@@ -540,6 +568,15 @@ export function raidSignupsToLua(signups) {
     .filter((row) => row && typeof row.name === "string" && row.name)
     .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)}, ${luaString(row.kind === "M" || row.kind === "R" ? row.kind : "")} }`);
   return rows.length ? `, signups = { ${rows.join(", ")} }` : "";
+}
+
+// One upcoming raid of GuildedRaids or GuildedCoreRaids. `make` and `invite` (core raids only): this player's addon makes the invite-only
+// in-game event, for these characters.
+const raidToLua = (raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)}${raidInviteToLua(raid)} },`;
+function raidInviteToLua(raid) {
+  if (raid.make !== true || !Array.isArray(raid.invite)) return "";
+  const names = raid.invite.filter((name) => typeof name === "string" && name).slice(0, 60).map((name) => luaString(name.slice(0, 40)));
+  return `, make = true, invite = { ${names.join(", ")} }`;
 }
 
 // The names of who answered "can't come" (8 Dec 2026): the addon sets that player's own in-game calendar answer to Declined.

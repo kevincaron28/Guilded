@@ -1,6 +1,6 @@
 {
   "name": "guilded-bot",
-  "version": "10.3.0",
+  "version": "10.4.0",
   "private": true,
   "packageManager": "npm@11.13.0",
   "description": "Guild management and addon integration bot for Guilded",
@@ -102,7 +102,8 @@
     "effect": "^3.22.5",
     "sharp": "^0.35.5",
     "miniflare": {
-      "undici": "7.30.1"
+      "undici": "7.30.1",
+      "ws": "^8.23.4"
     }
   }
 }

@@ -6,6 +6,7 @@ import { openSpots } from "./signup-embed.js";
 import { weekStart } from "./dungeon-rules.js";
 import { recordCommunityPoint } from "./community-badges.js";
 import { retryTransientTransaction, SHORT_TRANSACTION } from "./transaction-retry.js";
+import { discordStartsIn } from "./raid-time.js";
 
 // Open raids (December 2026, Kevin: "raids that have no core but we want members to still be able to raid and sign up").
 //
@@ -111,6 +112,7 @@ export function runsOpenRaid(raid: { open: boolean; createdBy: string; leaderMem
 export interface LeaderBrief {
   title: string;
   scheduledAt: Date;
+  plannedEndAt?: Date | null;
   caps: Record<RaidRole, number | null>;
   signups: { role: RaidRole; status: string; name: string; late?: boolean }[];
   lootMethod: string | null;
@@ -139,7 +141,7 @@ export function missingRolesText(lang: Lang, brief: { caps: LeaderBrief["caps"];
 
 /** The leader's pre-raid message and the panel's "Invite lines": missing roles, the late players, then copyable /invite lines. */
 export function leaderBriefText(lang: Lang, brief: LeaderBrief, leaderName?: string): string {
-  const when = `<t:${Math.floor(brief.scheduledAt.getTime() / 1000)}:R>`;
+  const when = discordStartsIn(brief, lang);
   const missing = missingRolesText(lang, brief);
   const late = brief.signups.filter(row => row.status === "SIGNED_UP" && row.late).map(row => row.name);
   const invites = inviteLines(brief.signups, leaderName);
@@ -306,7 +308,7 @@ export async function runLeaderPrompts(client: Pick<Client, "users">, database: 
   const raids = await database.raid.findMany({
     where: { ...scope, open: true, status: "PLANNED", isTest: false, leaderPromptAt: null, scheduledAt: { gt: now, lte: new Date(now.getTime() + LEADER_PROMPT_BEFORE_MS) } },
     take: 50,
-    select: { id: true, title: true, scheduledAt: true, createdBy: true, lootMethod: true, tankLimit: true, healerLimit: true, dpsLimit: true,
+    select: { id: true, title: true, scheduledAt: true, plannedEndAt: true, createdBy: true, lootMethod: true, tankLimit: true, healerLimit: true, dpsLimit: true,
       leader: { select: { discordUserId: true } },
       guild: { select: { settings: { select: { language: true } } } },
       signups: { where: { status: { not: "CANCELLED" } }, select: { role: true, status: true, late: true, characterName: true, member: { select: { displayName: true, discordUserId: true } } } } }
@@ -321,9 +323,9 @@ export async function runLeaderPrompts(client: Pick<Client, "users">, database: 
     if (!/^\d{15,22}$/.test(to)) continue;
     const leaderName = raid.leader ? raid.signups.find(row => row.member.discordUserId === raid.leader?.discordUserId)?.characterName ?? undefined : undefined;
     const content = raid.leader
-      ? leaderBriefText(lang, { title: raid.title, scheduledAt: raid.scheduledAt, lootMethod: raid.lootMethod,
+      ? leaderBriefText(lang, { title: raid.title, scheduledAt: raid.scheduledAt, plannedEndAt: raid.plannedEndAt, lootMethod: raid.lootMethod,
         caps: { TANK: raid.tankLimit, HEALER: raid.healerLimit, DPS: raid.dpsLimit }, signups: briefSignups(raid.signups) }, leaderName ? cleanCharacterName(leaderName) : undefined)
-      : t(lang, "openRaid.noLeaderYet", { raid: raid.title, when: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:R>` });
+      : t(lang, "openRaid.noLeaderYet", { raid: raid.title, when: discordStartsIn(raid, lang) });
     if (await client.users.send(to, { content, allowedMentions: { parse: [] } }).then(() => true, () => false)) sent += 1;
   }
   return sent;

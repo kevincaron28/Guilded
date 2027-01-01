@@ -7,6 +7,7 @@ import { addonLevelRule, withRouteBosses } from "./addon-season-rules.js";
 import { weekSeason, weekWindow } from "./dungeon-periods.js";
 import { participationDungeonKey, participationMode, recordLane, type ParticipationRun } from "./dungeon-participation.js";
 import { guildRecordRun } from "./guild-records.js";
+import { instanceEnglishName, routeEnglishName } from "./dungeon-name-table.js";
 import { snapshotGuidance } from "./dungeon-snapshot-guidance.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 
@@ -22,7 +23,7 @@ export interface LeaderRow { memberId: string; name: string; points: number }
 export interface RecordRow { instanceId: number; dungeonName: string; difficultyId: number; durationSec: number; endedAt: Date | null; players: string[];
   /** Season 3 on: the fastest run that skipped a boss, listed beside the full clear record. */ quick?: true }
 export interface RunRow {
-  id: string; runRef: string; dungeonName: string; difficultyId: number; state: string; valid: boolean; invalidReason: string | null;
+  id: string; runRef: string; instanceId?: number; dungeonName: string; difficultyId: number; state: string; valid: boolean; invalidReason: string | null;
   durationSec: number | null; endedAt: Date | null; players: { character: string; deaths: number | null }[];
   /** The stored evidence: runLine reads a Retail keystone's level and timer from it. */
   competitionData?: unknown;
@@ -89,8 +90,7 @@ async function recordRules(database: Db, guildId: string): Promise<{ bands: Reco
 }
 
 function recordName(row: ParticipationRun & { dungeonName: string }): string {
-  const key = participationDungeonKey(row);
-  return key.startsWith("189:") ? `Scarlet Monastery: ${key.split(":")[1]}` : row.dungeonName;
+  return routeEnglishName(participationDungeonKey(row)) ?? instanceEnglishName(row.instanceId) ?? row.dungeonName;
 }
 
 // Fastest eligible clear per wing + difficulty, or the top eligible times of one instance.
@@ -117,7 +117,7 @@ export async function records(database: Db, guildId: string, instanceId: number 
 }
 
 const runSelect = {
-  id: true, runRef: true, dungeonName: true, difficultyId: true, state: true, valid: true, invalidReason: true,
+  id: true, runRef: true, instanceId: true, dungeonName: true, difficultyId: true, state: true, valid: true, invalidReason: true,
   durationSec: true, endedAt: true, competitionData: true, players: { select: { character: true, deaths: true } }
 } as const;
 
@@ -186,8 +186,9 @@ export async function dungeonChoices(database: Pick<PrismaClient, "dungeonRun">,
     where: { guildId }, distinct: ["instanceId"], select: { instanceId: true, dungeonName: true }, orderBy: { instanceId: "asc" }, take: 200
   });
   const needle = query.trim().toLowerCase();
-  return rows
-    .filter((row) => !needle || row.dungeonName.toLowerCase().includes(needle))
+  // The game's English name, never the first uploader's language; a French name still finds its dungeon.
+  return rows.map((row) => ({ instanceId: row.instanceId, uploaded: row.dungeonName, dungeonName: instanceEnglishName(row.instanceId) ?? row.dungeonName }))
+    .filter((row) => !needle || row.uploaded.toLowerCase().includes(needle) || row.dungeonName.toLowerCase().includes(needle))
     .sort((a, b) => a.dungeonName.localeCompare(b.dungeonName))
     .slice(0, 25)
     .map((row) => ({ name: row.dungeonName.slice(0, 100), value: String(row.instanceId) }));

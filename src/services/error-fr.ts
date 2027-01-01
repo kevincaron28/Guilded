@@ -129,6 +129,7 @@ const EXACT: Record<string, string> = {
   "Could not change your spec.": "Impossible de changer ta spécialisation.",
   "Could not record the EP award.": "Impossible d'enregistrer les EP.",
   "Could not apply that change.": "Impossible d'appliquer ce changement.",
+  "Could not post the raid.": "Impossible de publier le raid.",
   "Could not post the dungeon group.": "Impossible de publier le groupe de donjon.",
   "Could not save the answer.": "Impossible d'enregistrer la réponse.",
   "Something went wrong with that. Try again in a moment.": "Quelque chose n'a pas marché. Réessaie dans un instant.",
@@ -185,6 +186,7 @@ type Rule = [RegExp, (...groups: string[]) => string];
 
 const PATTERNS: Rule[] = [
   [/^You already have (\d+) reserves\. Remove one first\.$/, (count) => `Tu as déjà ${count} réservations. Retires-en une d'abord.`],
+  [/^I couldn't read "(.+)" as a time\. Try: (.+)\.$/, (typed, examples) => `Je n'ai pas compris l'heure « ${typed} ». Essaie : ${examples}.`],
   [/^That request is already (\w+)\.$/, (status) => `Cette demande est déjà ${STATUS_FR[status] ?? status}.`],
   [/^You already have (\d+) active offers\. Withdraw one with \/craft withdraw first\.$/, (n) => `Tu as déjà ${n} offres actives. Retires-en une d'abord avec /craft withdraw.`],
   [/^None of your characters has "(.+)" recorded\. Open your profession window with Guilded so the recipe is scanned, or set unverified:true to post it labelled as unverified\.$/, (item) => `Aucun de tes personnages n'a « ${item} » d'enregistré. Ouvre ta fenêtre de métier avec Guilded pour que la recette soit lue, ou mets unverified:true pour la publier comme non vérifiée.`],

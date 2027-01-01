@@ -1,7 +1,7 @@
 import { bossTally } from "./dungeon-boss-scoring.js";
 import { cardDate } from "./card-format.js";
 import type { Lang } from "../i18n.js";
-import { SCARLET_WINGS } from "./dungeon-rating.js";
+import { ROUTE_WINGS, SCARLET_WINGS, wingRouteKey } from "./dungeon-rating.js";
 import { plural } from "./card-plural.js";
 import { englishDungeon, frenchDungeon, instanceEnglishName, routeEnglishName } from "./dungeon-name-table.js";
 import { canonicalClass } from "./character-display.js";
@@ -40,7 +40,8 @@ export function unrankedLabel(reason: string, lang: Lang): string {
     "Required encounter evidence missing": "Preuves de boss requis manquantes", "Participation-only route": "Parcours de participation seulement",
     "Different difficulty": "Difficulté différente", "Party levels unknown": "Niveaux du groupe inconnus",
     "Overlevel carry": "Aide au-dessus du niveau maximal", "Below level range": "Sous le niveau minimal",
-    "Target not calibrated": "Cible non calibrée"
+    "Target not calibrated": "Cible non calibrée",
+    "Held for review (much faster than the target)": "En attente de vérification (beaucoup plus rapide que la cible)"
   };
   const presence = /^Presence (\d+)% \/ 80% required$/.exec(reason);
   return presence ? `Présence ${presence[1]} % / 80 % requis` : labels[reason] ?? reason;
@@ -131,37 +132,31 @@ export function finalBoss(run: Run): string | null {
 const WING_NAME: Record<string, [string, string]> = { graveyard: ["Graveyard", "Cimetière"], library: ["Library", "Bibliothèque"], armory: ["Armory", "Armurerie"], cathedral: ["Cathedral", "Cathédrale"] };
 const HAS_WING = /graveyard|library|armory|cathedral|cimeti[èe]re|biblioth|armurerie|cath[ée]drale/i;
 export { frenchDungeon };
-type NamedRun = { dungeonName: string; instanceId?: number | null | undefined; routeKey?: string | null | undefined; encounters?: readonly { name?: string | undefined; success?: boolean | undefined }[] | undefined };
+type NamedRun = { dungeonName: string; instanceId?: number | null | undefined; routeKey?: string | null | undefined; encounters?: readonly { id?: number | undefined; kind?: string | undefined; name?: string | undefined; success?: boolean | undefined }[] | undefined };
 /** The English wing label told by the name (English or French) of a Scarlet Monastery run, or undefined. */
 function wingInName(name: string): string | undefined {
   const m = /graveyard|cimeti[èe]re/i.test(name) ? "graveyard" : /library|biblioth/i.test(name) ? "library" : /armory|armurerie/i.test(name) ? "armory" : /cathedral|cath[ée]drale/i.test(name) ? "cathedral" : undefined;
   return m ? WING_NAME[m]![0] : undefined;
 }
+/** The English name of the wing or gate a run on a shared map was: the one its name already carries, else the one whose last boss it killed. */
+function wingName(run: NamedRun): string | undefined {
+  const map = run.instanceId, wings = map ? ROUTE_WINGS[map] : undefined;
+  if (!map || !wings) return undefined;
+  const own = englishDungeon(run.dungeonName).trim().toLowerCase();
+  const named = wings.map(([wing]) => routeEnglishName(`${map}:${wing}`)).find((name) => name && own.startsWith(name.toLowerCase()));
+  if (named) return named;
+  const scarlet = map === 189 ? wingInName(run.dungeonName) : undefined;
+  return scarlet ? `${instanceEnglishName(map)}: ${scarlet}` : routeEnglishName(wingRouteKey(map, run.encounters));
+}
 /**
  * The dungeon's name, always English whatever the page language (owner decision, 20 Nov 2026); `_lang` stays so callers need no change. The canonical English name comes from the map or route id, never from the language of the
  * uploader's client (a French client reports "Mortemines", an English one "The Deadmines"); a French upload is translated back to English. A run with no
- * known id keeps the uploaded name. Scarlet Monastery is one map (189) for four wings and the game reports only "Scarlet Monastery": the
- * wing is told apart by the last boss killed, the same rule the rating uses (SCARLET_WINGS), or by a wing the name already carries.
+ * known id keeps the uploaded name. Scarlet Monastery, Blackrock Spire, Dire Maul and Stratholme are one map for several wings and the game reports only the
+ * map: the wing is told apart by the last boss killed, the same rule the rating uses (ROUTE_WINGS), or by a wing the name already carries.
  */
 export function dungeonDisplayName(run: NamedRun, _lang: Lang = "en"): string {
   void _lang; // kept so callers need no change: the name is English on every page
-  const routeName = routeEnglishName(run.routeKey);
-  const mapName = routeName ? undefined : instanceEnglishName(run.instanceId);
-  if (!routeName && !mapName) return legacyName(run);
-  let english = routeName ?? mapName!;
-  if (mapName) {
-    if (/scarlet/i.test(mapName)) {
-      const killed = new Set((run.encounters ?? []).filter((e) => e.success === true).map((e) => e.name?.toLowerCase()));
-      const wings = SCARLET_WINGS.filter(([, bosses]) => bosses.some((boss) => killed.has(boss)));
-      const wing = wingInName(run.dungeonName) ?? (wings.length === 1 ? WING_NAME[wings[0]![0]]![0] : undefined);
-      if (wing) english = `${mapName}: ${wing}`;
-    } else {
-      // A stored "Dire Maul: East" style name keeps its wing when it starts with the map's own name.
-      const own = run.dungeonName.trim();
-      if (own.toLowerCase().startsWith(`${mapName.toLowerCase()}: `)) english = `${mapName}${own.slice(mapName.length)}`;
-    }
-  }
-  return english;
+  return routeEnglishName(run.routeKey) ?? wingName(run) ?? instanceEnglishName(run.instanceId) ?? legacyName(run);
 }
 function legacyName(run: NamedRun): string {
   const name = englishDungeon(run.dungeonName);
@@ -171,7 +166,7 @@ function legacyName(run: NamedRun): string {
   if (wings.length !== 1) return name;
   return `${name}: ${WING_NAME[wings[0]![0]]![0]}`;
 }
-export function runLabel(run: { runRef: string; dungeonName: string; instanceId?: number | null | undefined; routeKey?: string | null | undefined; difficultyId: number; encounters?: readonly { name?: string | undefined; success?: boolean | undefined }[] | undefined }, lang: Lang = "en"): string {
+export function runLabel(run: NamedRun & { runRef: string; difficultyId: number }, lang: Lang = "en"): string {
   const difficulty = difficultyName(run.difficultyId);
   const test = run.runRef.startsWith("SIM-") ? "[TEST] " : "";
   const name = dungeonDisplayName(run, lang);

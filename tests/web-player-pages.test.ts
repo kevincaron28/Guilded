@@ -41,18 +41,16 @@ function setup() {
 }
 
 describe("richer character pages (WP5)", () => {
-  it("shows the place and Top N% in every rated level range, the duel details and one Best run mark", async () => {
+  it("shows the place in every rated level range, the duel details and one Best run mark", async () => {
     const { get } = setup();
     const page = await get("/leaderboards/character/Kev-Doomhowl");
     expect(page.status).toBe(200);
-    expect(page.body).toContain("Rank this season");
-    expect(page.body).toMatch(/#\d+ <span class="muted">\/ \d+<\/span>/);
-    expect(page.body).toMatch(/Top \d+%/);
+    expect(page.body).toMatch(/<b>\d+(?:st|nd|rd|th) of \d+<\/b>/);
     expect(page.body).toContain("Win rate 67%");
     expect(page.body).toContain("last duel 2026-11-19");
     expect(page.body.match(/class="best-run"/g)).toHaveLength(1);
     const fr = await get("/leaderboards/character/Kev-Doomhowl?lang=fr");
-    expect(fr.body).toContain("Rang cette saison");
+    expect(fr.body).toMatch(/<b>\d+(?:er|e) sur \d+<\/b>/);
     expect(fr.body).toContain("Taux de victoire 67 %");
     expect(fr.body).toContain("Meilleur essai");
   });

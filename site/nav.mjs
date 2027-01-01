@@ -40,7 +40,7 @@ export const FOOTER_NAV = [
   { key: "leaderboards", column: "community", href: "/leaderboards/", en: "Leaderboards", fr: "Classements", bot: true },
   { key: "guilds", column: "community", href: "/recruitment/guilds/", en: "Find a guild", fr: "Trouver une guilde", bot: true },
   { key: "recruitment", column: "community", href: "/recruitment/", en: "Recruitment", fr: "Recrutement", bot: true },
-  { key: "players", column: "community", href: "/players/", en: "Players", fr: "Joueurs", bot: true },
+  { key: "players", column: "community", href: "/players/", en: "Player profiles", fr: "Profils de joueurs", bot: true },
   { key: "my-guilded", column: "community", href: "/me/", en: "My Guilded", fr: "Mon Guilded", bot: true },
   { key: "articles", column: "community", href: "/articles/", en: "Player articles", fr: "Articles pour joueurs" },
   { key: "discord", column: "community", href: "https://discord.gg/YjzFwtP64V", en: "Ask on Discord ↗", fr: "Demander sur Discord ↗" },

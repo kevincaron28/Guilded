@@ -1025,6 +1025,8 @@ model GuildSettings {
   raidTempRoles            Boolean   @default(true)
   // The Class & role button on raid sign-up posts. Officers turn it off.
   raidClassRole            Boolean   @default(true)
+  // Open raids (services/open-raid.ts): off = any member may post one; on = Raid Leaders and above only.
+  openRaidsLeadersOnly     Boolean   @default(false)
   // Extra EP proposed when every planned boss of a raid dies.
   epCompletionBonus        Int       @default(0)
   // Weekly guild report posted to the notify channel.
@@ -1418,6 +1420,8 @@ model Raid {
   title           String
   description     String?
   scheduledAt     DateTime
+  // When it is planned to end, if somebody said so (31 Dec 2026). Null: no end shown, as for every raid made before. endedAt is when it did end.
+  plannedEndAt    DateTime?
   status          RaidStatus       @default(PLANNED)
   // Created by /testraid; removed by /testraid cleanup.
   isTest          Boolean          @default(false)
@@ -5134,12 +5138,14 @@ model BotLineMemory {
 }
 
 // The welcome a server's owner gets when the bot joins before /setup, and the one reminder a day later
-// (services/setup-welcome.ts). One row per Discord server, so each is sent at most once.
+// (services/setup-welcome.ts). One row per Discord server, so each is sent at most once. halfRemindedAt: the one
+// reminder for a setup that stopped halfway, also for servers from before the welcome.
 model SetupWelcome {
   discordGuildId String    @id
   welcomedAt     DateTime  @default(now())
   dmDelivered    Boolean   @default(false)
   remindedAt     DateTime?
+  halfRemindedAt DateTime?
 
   @@index([remindedAt, welcomedAt])
 }

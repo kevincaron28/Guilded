@@ -5,6 +5,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { publicRaids, type PublicRaid } from "./public-raids.js";
 import { serializeRaidPosts } from "./raid-signup-posts.js";
 import { roleLabel, ROLES } from "./recruitment.js";
+import { discordEnd } from "./raid-time.js";
 
 export function pugBoardPayload(raids: PublicRaid[], lang: "en" | "fr", now = new Date()): Pick<MessageCreateOptions, "embeds" | "allowedMentions"> {
   const fr = lang === "fr";
@@ -18,7 +19,7 @@ export function pugBoardPayload(raids: PublicRaid[], lang: "en" | "fr", now = ne
     const text = (value: string) => escapeMarkdown(value.replace(/[\r\n]/g, " ").slice(0, 80));
     embed.addFields({
       name: `${raid.guildName} · ${raid.title}`.slice(0, 256),
-      value: `${text(raid.realm)} · ${raid.faction} · ${raid.language} · <t:${Math.floor(Date.parse(raid.scheduledAt) / 1000)}:f>\n`
+      value: `${text(raid.realm)} · ${raid.faction} · ${raid.language} · <t:${Math.floor(Date.parse(raid.scheduledAt) / 1000)}:f>${discordEnd(raid.plannedEndAt ? new Date(raid.plannedEndAt) : null, lang)}\n`
         + ROLES.filter(role => raid.spots[role] > 0).map(role => `${raid.spots[role]} ${roleLabel(role, lang)}`).join(" · ")
         + `\n[Discord](${raid.inviteUrl}) · [${fr ? "Inscription" : "Sign up"}](${raid.signupUrl})`
     });

@@ -2,11 +2,12 @@ import { cleanCharacterName } from "../services/character-display.js";
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle,
   StringSelectMenuBuilder, type StringSelectMenuInteraction,
-  type ButtonInteraction, type ForumChannel, type Guild as DiscordGuild, type GuildMember, type ModalSubmitInteraction, type ThreadChannel,
+  type ButtonInteraction, type ForumChannel, type Guild as DiscordGuild, type GuildMember, type ModalSubmitInteraction, type TextChannel, type ThreadChannel,
   MessageFlags,
 } from "discord.js";
 import type { CraftRequestStatus } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
+import { pinnedMessages } from "../services/pins.js";
 import { hasPermission } from "../permissions.js";
 import { asLang, tx, type Lang } from "../i18n.js";
 import { createCraftService } from "../services/craft.js";
@@ -110,6 +111,20 @@ export async function boardForum(discordGuild: DiscordGuild, guildId: string): P
   return channel?.type === ChannelType.GuildForum ? channel : null;
 }
 
+// Discord only allows forums on servers with its Community features on. Everywhere else the craft board is an ordinary text
+// channel: one message per request, with the same card and buttons (31 December 2026). Such a request keeps
+// "<channel>/<message>" in `threadId`, a forum post keeps the thread's id.
+async function boardTextChannel(discordGuild: DiscordGuild, guildId: string): Promise<TextChannel | null> {
+  const settings = await guildService.getSettings(guildId);
+  if (!settings?.craftChannelId) return null;
+  const channel = await discordGuild.channels.fetch(settings.craftChannelId).catch(() => null);
+  return channel?.type === ChannelType.GuildText ? channel : null;
+}
+
+/** Where a request's post is, as a link in a message. */
+export const craftPostLink = (discordGuildId: string, threadId: string): string =>
+  threadId.includes("/") ? `https://discord.com/channels/${discordGuildId}/${threadId}` : `<#${threadId}>`;
+
 // Makes sure the forum has the status and profession tags (keeps any others). A tag counts as
 // present under its English or French name.
 export async function ensureBoardTags(forum: ForumChannel, lang: Lang = "en"): Promise<void> {
@@ -140,6 +155,15 @@ export const guideText = (lang: Lang = "en"): string => [
 ].join("\n");
 export const GUIDE_TEXT = guideText("en");
 
+/** The same guide for a board that is a text channel (no posts and no tags there). */
+export const textBoardGuide = (lang: Lang = "en"): string => [
+  tx(lang, "**How the craft board works**"),
+  tx(lang, "• **Request a craft** below: name the item. It is posted here with its buttons."),
+  tx(lang, "• Crafters: press **I'll craft it** on a request, then **Mark done**."),
+  tx(lang, "• 🟢 Open · 🟡 Claimed · ✅ Done. You can cancel your own request."),
+  tx(lang, "• **Crafter pings**: get mentioned when someone asks for a recipe you know. `/craft who item:` finds who can make it.")
+].join("\n");
+
 // The guide's buttons: Request a craft, and (9.1) Crafter pings.
 export const guideButtons = (lang: Lang) => [new ActionRowBuilder<ButtonBuilder>().addComponents(
   new ButtonBuilder().setCustomId(`${CRAFT_PREFIX}new`).setLabel(tx(lang, "Request a craft")).setStyle(ButtonStyle.Primary),
@@ -156,6 +180,16 @@ export async function postBoardGuide(forum: ForumChannel, lang: Lang = "en"): Pr
     }
   });
   await thread.pin().catch(() => undefined);
+}
+
+/** Posts, or brings up to date, the pinned guide of a text-channel board. */
+export async function ensureTextBoardGuide(channel: TextChannel, lang: Lang = "en"): Promise<void> {
+  const pins = await pinnedMessages(channel).catch(() => []);
+  const guides = [textBoardGuide("en"), textBoardGuide("fr")].map((text) => text.split("\n")[0]);
+  const mine = pins.find((message) => message.author.id === channel.client.user.id && guides.some((title) => message.content.startsWith(title!)));
+  if (mine) { if (mine.content !== textBoardGuide(lang)) await mine.edit({ content: textBoardGuide(lang), components: guideButtons(lang) }); return; }
+  const sent = await channel.send({ content: textBoardGuide(lang), components: guideButtons(lang) });
+  await sent.pin().catch(() => undefined);
 }
 
 async function openThread(forum: ForumChannel, threadId: string): Promise<ThreadChannel | null> {
@@ -181,7 +215,7 @@ async function requestCrafters(request: { guildId: string; item: string; profess
 
 // Track D (request 9): a request made for one crafter pings that crafter once, in the new post. The mention is only
 // sent here at creation, never again when the post is edited, and only to the one asked person (not the requester).
-async function pingAskedCrafter(thread: ThreadChannel, request: RequestRow & { guildId: string }, character: string, lang: Lang): Promise<void> {
+async function pingAskedCrafter(thread: ThreadChannel | TextChannel, request: RequestRow & { guildId: string }, character: string, lang: Lang): Promise<void> {
   const asked = await prisma.character.findFirst({ where: { name: { equals: character, mode: "insensitive" }, member: { guildId: request.guildId, status: "ACTIVE" } }, select: { name: true, member: { select: { discordUserId: true } } } });
   const id = asked?.member.discordUserId;
   if (!id || id === request.requester.discordUserId) return;
@@ -189,7 +223,7 @@ async function pingAskedCrafter(thread: ThreadChannel, request: RequestRow & { g
 }
 
 // Creates the forum post for a new request. False when the craft channel is not a forum.
-export async function postCraftRequest(discordGuild: DiscordGuild | null, requestId: string, askCrafter?: string): Promise<{ posted: boolean; threadId?: string }> {
+export async function postCraftRequest(discordGuild: DiscordGuild | null, requestId: string, askCrafter?: string): Promise<{ posted: boolean; threadId?: string; link?: string }> {
   if (!discordGuild) return { posted: false };
   try {
     const request = await loadRequest(requestId);
@@ -201,7 +235,13 @@ export async function postCraftRequest(discordGuild: DiscordGuild | null, reques
     if (!forum) {
       // No forum: the pings go to #craft-orders, when there is one.
       if (!askCrafter) await pingInOrders(discordGuild, request, lang);
-      return { posted: false };
+      const board = await boardTextChannel(discordGuild, request.guildId);
+      if (!board) return { posted: false };
+      const sent = await board.send({ embeds: [craftEmbed(request, await requestCrafters(request), lang)], components: buttonsFor(request, lang), allowedMentions: { parse: [] } });
+      const threadId = `${board.id}/${sent.id}`;
+      await prisma.craftRequest.update({ where: { id: request.id }, data: { threadId } });
+      if (askCrafter) await pingAskedCrafter(board, request, askCrafter, lang);
+      return { posted: true, threadId, link: craftPostLink(discordGuild.id, threadId) };
     }
     await ensureBoardTags(forum, lang);
     const crafters = await requestCrafters(request);
@@ -215,7 +255,7 @@ export async function postCraftRequest(discordGuild: DiscordGuild | null, reques
     else await pingCrafters(prisma, request, (content, users) => thread.send({ content, allowedMentions: { users } }), lang).catch((error: unknown) => console.warn("Crafter pings failed", error));
     // The order line now links the new post.
     if (orderMessageId) await syncCraftChannels(prisma, discordGuild, { ...request, threadId: thread.id, orderMessageId } as never, lang).catch(() => undefined);
-    return { posted: true, threadId: thread.id };
+    return { posted: true, threadId: thread.id, link: craftPostLink(discordGuild.id, thread.id) };
   } catch (error) {
     console.error("Failed to post the craft request to the board", error);
     return { posted: false };
@@ -243,6 +283,14 @@ export async function syncCraftPost(discordGuild: DiscordGuild | null, requestId
       if (added) void updateCraftLadder(prisma, discordGuild);
     }
     if (!request.threadId) return;
+    if (request.threadId.includes("/")) {
+      const [channelId, messageId] = request.threadId.split("/") as [string, string];
+      const board = await discordGuild.channels.fetch(channelId).catch(() => null);
+      const message = board?.isTextBased() ? await board.messages.fetch(messageId).catch(() => null) : null;
+      const lang = await boardLang(request.guildId);
+      await message?.edit({ embeds: [craftEmbed(request, await requestCrafters(request), lang)], components: buttonsFor(request, lang), allowedMentions: { parse: [] } });
+      return;
+    }
     const forum = await boardForum(discordGuild, request.guildId);
     if (!forum) return;
     const thread = await openThread(forum, request.threadId);
@@ -363,8 +411,8 @@ export async function handleCraftModal(interaction: ModalSubmitInteraction): Pro
     const posted = await postCraftRequest(interaction.guild, request.id, asked);
     const lang = await boardLang(guild.id);
     await interaction.editReply({ content: posted.posted
-      ? tx(lang, "Posted: <#{id}>. You'll get a DM when a crafter takes it.", { id: posted.threadId ?? "" })
-      : tx(lang, "Request saved (ID `{id}`), but I couldn't post it to the board: check my permissions on the craft forum.", { id: request.id }) });
+      ? tx(lang, "Posted: {link}. You'll get a DM when a crafter takes it.", { link: posted.link ?? "" })
+      : tx(lang, "Request saved (ID `{id}`), but I couldn't post it to the board: check my permissions on the craft board channel.", { id: request.id }) });
   } catch (error) {
     await interaction.editReply({ content: error instanceof Error ? error.message : "Could not create the request." });
   }

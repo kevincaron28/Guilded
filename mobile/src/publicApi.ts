@@ -125,16 +125,32 @@ export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: str
 };
 /** (10.0) One role's grade board (GET /leaderboards/roles.json?role=tank|healer|dps): grades 0-100 from the game's damage meter. */
 export type GradeRoleKey = "tank" | "healer" | "dps";
-export interface RoleGradeRow { rank: number; name: string; className: string | null; guild: string | null; grade: number; best: number; dungeons: number }
-export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; players: RoleGradeRow[]; /** (27 December 2026) The beta line in both languages, when the site sends one. */ betaNote?: { en: string; fr: string } }
+/** In how many of the counted dungeons a grade compares the player with their own class, partly with it, or with everyone of the role. */
+export interface ComparedCount { class: number; mixed: number; role: number }
+export interface RoleGradeRow { rank: number; name: string; className: string | null; guild: string | null; grade: number; best: number; dungeons: number; /** Left out by a site older than role grades version 4. */ compared?: ComparedCount }
+export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; /** Runs of the own class from which it starts to count, and counts fully. */ classFrom?: number; classFull?: number; players: RoleGradeRow[]; /** (27 December 2026) The beta line in both languages, when the site sends one. */ betaNote?: { en: string; fr: string } }
+const comparedOf = (raw: unknown): { compared?: ComparedCount } => {
+  const count = obj(raw), compared = { class: num(count?.class), mixed: num(count?.mixed), role: num(count?.role) };
+  return compared.class + compared.mixed + compared.role > 0 ? { compared } : {};
+};
+/** Who a row's grades compare the player with, in the website's words (role-board-web.ts comparedText). */
+export function comparedText(count: ComparedCount, role: GradeRoleKey, lang: "en" | "fr"): string {
+  const fr = lang === "fr", total = count.class + count.mixed + count.role;
+  const label = { class: fr ? "sa classe" : "own class", mixed: fr ? "classe et rôle" : "class and role",
+    role: role === "tank" ? (fr ? "tous les tanks" : "all tanks") : role === "healer" ? (fr ? "tous les soigneurs" : "all healers") : fr ? "tous les DPS" : "all DPS" };
+  const one = (["class", "mixed", "role"] as const).find((how) => count[how] === total);
+  const how = count.class ? "class" : "mixed";
+  return `${fr ? "comparé à :" : "vs"} ${one ? label[one] : `${label[how]} ${fr ? "dans" : "in"} ${count[how]} ${fr ? "sur" : "of"} ${total}`}`;
+}
 export function parseRoleBoard(body: unknown): RoleGradeBoard {
   const data = obj(body);
   if (!data) throw new Error("The role board answer was not understood.");
   const rules = obj(data.rules);
   const role = data.role === "tank" || data.role === "healer" ? data.role : "dps";
+  const classFrom = num(rules?.classFrom), classFull = num(rules?.classFull);
   const note = obj(data.betaNote), noteEn = str(note?.en), noteFr = str(note?.fr);
-  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3, ...(noteEn && noteFr ? { betaNote: { en: noteEn, fr: noteFr } } : {}),
-    players: arr(data.players).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ rank: num(p.rank), name: str(p.name)!, className: str(p.class), guild: str(p.guild), grade: num(p.grade), best: num(p.best), dungeons: num(p.dungeons) }] : []; }) };
+  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3, ...(classFull ? { classFrom, classFull } : {}), ...(noteEn && noteFr ? { betaNote: { en: noteEn, fr: noteFr } } : {}),
+    players: arr(data.players).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ rank: num(p.rank), name: str(p.name)!, className: str(p.class), guild: str(p.guild), grade: num(p.grade), best: num(p.best), dungeons: num(p.dungeons), ...comparedOf(p.compared) }] : []; }) };
 }
 export const fetchRoleBoard = async (origin: string, role: GradeRoleKey): Promise<RoleGradeBoard> => parseRoleBoard(await getJson(`${origin}/leaderboards/roles.json?role=${role}`));
 /** Grade colours, the same steps as the website and the addon (Warcraft Logs style). */

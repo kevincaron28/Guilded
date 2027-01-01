@@ -86,6 +86,18 @@ local function mapFresh()
   return age < MAP_MAX_AGE
 end
 
+-- (1 January 2027) The companion's files are shared by every WoW account on this PC. True when its fresh list names characters of
+-- this PC but none of `names` (this account's): it runs, and does not sync this account yet.
+function module.accountMissing(names)
+  if type(GuildedLinked) ~= "table" or next(GuildedLinked) == nil or not mapFresh() then return false end
+  local here = currentKey()
+  if here and GuildedLinked[here] then return false end
+  for _, name in ipairs(names or {}) do
+    if type(name) == "string" and GuildedLinked[string.lower((string.gsub(name, "%s+", " ")))] then return false end
+  end
+  return true
+end
+
 -- nil (say nothing), or { name = "<discord name>", confirmed = true }, or { confirmed = false } (reported only).
 -- Streamer mode (Modules/StreamerMode.lua) shows the Discord name as *** wherever the state is shown.
 local function shownState(state)

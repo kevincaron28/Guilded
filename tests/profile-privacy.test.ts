@@ -48,6 +48,18 @@ describe("hide my profile: who is hidden", () => {
     expect(isHiddenPlayer(NOBODY_HIDDEN, "Zed Zimmer", "Doomhowl")).toBe(false);
   });
 
+  // Up to 10.4.0 the addon cut a first letter such as "Ð" off, so old runs hold "Nø øubt" and "Nø ubt".
+  it("matches the spellings a name with a cut first letter was stored under", async () => {
+    const database = fakeDatabase(new Set(["u1"]));
+    (database as unknown as { character: { findMany: unknown } }).character.findMany = async () => [{ name: "Nø Ðøubt", displayName: null, realm: "WoW Forever" }, { name: "Élan Ø", displayName: null, realm: "WoW Forever" }];
+    const h = await loadHiddenIdentity(database as never);
+    for (const name of ["Nø Ðøubt", "Nø øubt", "Nø ubt", "Nø Ubt"]) expect(isHiddenPlayer(h, name, "WoW Forever"), name).toBe(true);
+    for (const name of ["Ubt", "Nora Ubt", "Nø Doubt"]) expect(isHiddenPlayer(h, name, "WoW Forever"), name).toBe(false);
+    const shown = hideRunPlayers(run("cut", 1400, [P("Aldric", "TANK"), P("Nø ubt", "HEALER", { realm: "WoW Forever" })]), h);
+    expect(shown.players.map((p) => !!p.hidden)).toEqual([false, true]);
+    expect(JSON.stringify(shown)).not.toContain("ubt");
+  });
+
   it("covers every linked character, including one linked later", async () => {
     const database = fakeDatabase(new Set(["u1"]));
     expect(isHiddenPlayer(await loadHiddenIdentity(database as never), "Newalt", "Doomhowl")).toBe(false);

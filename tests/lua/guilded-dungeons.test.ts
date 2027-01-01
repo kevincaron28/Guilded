@@ -42,6 +42,12 @@ describe("Guilded Dungeons without Guilded", () => {
     expect(s.run("return GuildedDungeonsDB.character.name .. '-' .. GuildedDungeonsDB.character.realm .. ':' .. GuildedDungeonsDB.character.class")).toBe("Tester-TestRealm:WARRIOR");
   });
 
+  it("names its own carry command, not Guilded's", () => {
+    load(false);
+    s.run(`NS.message("Type /guilded carry off to stop.")`);
+    expect(s.chat().at(-1)).toContain("Type /gdungeons carry off to stop.");
+  });
+
   it("answers its own slash command", () => {
     load(false);
     s.run(`SlashCmdList["GUILDEDDUNGEONS"]("status")`);

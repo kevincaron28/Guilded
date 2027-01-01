@@ -139,8 +139,8 @@ describe("leaderboard and personal pages", () => {
       async guildRuns(guildId) { return guildId === "g1" ? runs : []; },
       async guildRoster(guildId) { return guildId === "g1" ? ["kev", "amy"] : []; },
       async guildStats(ids) { return ids.map((guildId) => ({ guildId, faction: "ALLIANCE", realm: "Doomhowl", members: 12, linked: 9, levelled: 8, at60: 3, levelSum: 400, duels: 7 })); },
-      async characterGrades(character) { return character.toLowerCase() === "kev" ? [{ role: "TANK", grade: 87.5, best: 96, dungeons: 3, runs: 4 }] : []; },
-      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", 91]] : []); },
+      async characterGrades(character) { return character.toLowerCase() === "kev" ? [{ role: "TANK", grade: 87.5, best: 96, dungeons: 3, runs: 4, compared: { class: 2, mixed: 0, role: 1 } }] : []; },
+      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", { grade: 91, compared: "class" as const }]] : []); },
       ...more
     };
     const personal = memoryPersonalStore();
@@ -196,10 +196,13 @@ describe("leaderboard and personal pages", () => {
       const character = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
       expect(character).toContain("Role grades");
       expect(character).toContain("color:#a335ee\">87.5<");
+      expect(character).toContain("Tank: Own class in 2 of 3");
       expect(character).toContain("/leaderboards/roles/");
       expect((await request("GET", "/leaderboards/character/Kev-Doomhowl?lang=fr")).body).toContain("Notes par rôle");
       const graded = (await request("GET", "/leaderboards/run/b")).body;
       expect(graded).toContain("color:#a335ee\">91<");
+      expect(graded).toContain("Own class: Kev");
+      expect((await request("GET", "/leaderboards/run/b?lang=fr")).body).toContain("Sa classe : Kev");
       expect((await request("GET", "/leaderboards/run/a")).body).not.toContain(">Grade<");
     });
   });
@@ -247,7 +250,7 @@ describe("leaderboard and personal pages", () => {
         expect(strip).toBeGreaterThan(en.indexOf("<h1"));
         expect(strip).toBeLessThan(en.indexOf("<h2"));
         expect(en).toContain("Get your guild on this board");
-        expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mettez votre guilde sur ce classement");
+        expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mets ta guilde sur ce classement");
       }
       const kev = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
       expect(kev).not.toContain('class="join-strip"');
@@ -588,7 +591,7 @@ describe("leaderboard and personal pages", () => {
     expect((await request("GET", "/leaderboards/recent/duel/not-a-ref.png"))?.status).not.toBe(200);
     const french = JSON.parse((await request("GET", "/leaderboards/recent.json?lang=fr")).body) as { items: { title: string }[] };
     expect(french.items.map((item) => item.title)).toContain("Quebec Gold a vaincu Lucifron");
-  });
+  }, 20_000); // draws a real card: under 2 s as a rule, past 5 s once on a busy GitHub machine
 
   // The phone app's boards: public display names and scores only, same ratings as the site.
   it("serves the phone boards as JSON with the public ratings", async () => {
@@ -722,6 +725,17 @@ describe("leaderboard and personal pages", () => {
     }
     const unknown = JSON.parse((await request("GET", "/leaderboards/boards.json?season=nope")).body) as { seasonId: string };
     expect(unknown.seasonId).toBe(first.seasonId);
+  });
+
+  // Kevin, 1 January 2027: the French leaderboards say "tu" (ROADMAP WS8). My Guilded and the guides keep "vous".
+  it("speaks to a French reader with tu on every leaderboard page", async () => {
+    const { request } = setup();
+    for (const path of ["/leaderboards/", "/leaderboards/dungeons/", "/leaderboards/dungeons/?period=week", "/leaderboards/dungeons/?dungeon=389", "/leaderboards/dungeons/?class=Druid", "/leaderboards/characters/", "/leaderboards/characters/?class=Druid",
+      "/leaderboards/guilds/", "/leaderboards/guild/quebec-gold", "/leaderboards/character/Kev-Doomhowl", "/leaderboards/character/Nobody", "/leaderboards/run/a", "/leaderboards/scoring/", "/leaderboards/?q=zz", "/leaderboards/?q=z"]) {
+      const { body } = await request("GET", `${path}${path.includes("?") ? "&" : "?"}lang=fr`);
+      const text = String(body).replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<header[\s\S]*?<\/header>/, " ").replace(/<footer[\s\S]*$/, " ").replace(/<[^>]+>/g, " ");
+      expect(text.match(/.{0,40}\b(?:vous|votre|vos|installez|terminez|ouvrez|cherchez)\b.{0,40}/gi) ?? [], path).toEqual([]);
+    }
   });
 
   it("lists dungeons, ranks a dungeon and shows a character page", async () => {

@@ -614,7 +614,7 @@ end
 
 local function readRaids(list, coreOnly)
   local out = {}
-  if type(list) ~= "table" then return out end
+  if type(list) ~= "table" or (ns.hasLeftGuild and ns.hasLeftGuild()) then return out end
   for _, raid in ipairs(list) do
     local at = type(raid) == "table" and isoEpoch(raid.at)
     if at and at >= serverNow() then local core = type(raid.core) == "string" and raid.core ~= "" and raid.core or nil

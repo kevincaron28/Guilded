@@ -58,6 +58,17 @@ describe("guild-only dungeon scores", () => {
     expect(s.run('return #M.recent..":"..M.recent[1].name..":"..M.recent[2].name')).toBe("2:New:Old");
     expect(s.run('return DB.dungeon.runs.b.name')).toBe("Other character");
   });
+  it("lists one run once when several group members saved it, as the completed copy", () => {
+    const s = setup();
+    s.run(`local me = { Tester = {} }
+      DB.dungeon={runs={a={name="Stratholme",state="ABANDONED",startedAt=1000,endedAt=3000,durationSec=2000,players=me},
+        b={name="Stratholme",state="COMPLETED",startedAt=1100,endedAt=2900,durationSec=1800,players=me},
+        c={name="Stratholme",state="COMPLETED",endedAt=2950,durationSec=1700,players=me},
+        d={name="Stratholme",state="COMPLETED",startedAt=3000,endedAt=4800,durationSec=1800,players=me}}}
+      M=NS.dungeonScorePanel.runModel()`);
+    // The next run starts when the first ends: two rows, not one.
+    expect(s.run('return #M.recent..":"..M.recent[1].endedAt..":"..M.recent[2].endedAt')).toBe("2:4800:2900");
+  });
   it("orders dungeon cards by minimum level, maximum level, then name, with unknown levels last", () => {
     const s = setup();
     s.run(`DB.dungeonBoard.detailsAvailable=true; DB.dungeonBoard.provisionalTargets=true

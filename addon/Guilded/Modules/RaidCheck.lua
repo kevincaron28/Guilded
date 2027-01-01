@@ -158,7 +158,7 @@ function M.crafterText(item)
 end
 
 function M.headline(view)
-  return view.title .. DOT .. (ns.util.whenText(view.at) or "?")
+  return view.title .. DOT .. (type(view.at) == "number" and ns.util.dayText(view.at) or ns.util.whenText(view.at) or "?")
 end
 
 function M.summary(view)

@@ -31,7 +31,7 @@ export function markYourGuild(html: string, slugs: readonly string[], lang: "en"
   const wanted = new Set(slugs.filter((slug) => SLUG.test(slug)));
   if (!wanted.size) return html;
   const t = (en: string, fr: string) => lang === "fr" ? fr : en;
-  const tag = ` <span class="tag your-guild-tag">${t("your guild", "votre guilde")}</span>`;
+  const tag = ` <span class="tag your-guild-tag">${t("your guild", "ta guilde")}</span>`;
   let marked = 0;
   const out = html.replace(/<table\b[\s\S]*?<\/table>/g, (table) => {
     let position = 0;
@@ -57,7 +57,7 @@ export function markYourGuild(html: string, slugs: readonly string[], lang: "en"
     });
     const top = first as { position: number; rank: number; id: string } | null;
     const pin = top && top.position >= YOUR_GUILD_FIRST_ROWS && Number.isInteger(top.rank) && top.rank > 0
-      ? `<p class="your-guild-pin">${t("Your guild", "Votre guilde")}${t(":", " :")} <a href="#${top.id}">#${top.rank}</a></p>` : "";
+      ? `<p class="your-guild-pin">${t("Your guild", "Ta guilde")}${t(":", " :")} <a href="#${top.id}">#${top.rank}</a></p>` : "";
     return pin + rows;
   });
   if (!marked) return html;

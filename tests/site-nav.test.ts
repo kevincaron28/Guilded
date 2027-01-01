@@ -102,11 +102,12 @@ describe("site menu", () => {
     expect(localizedHref("/companion/?tab=cores&lang=en#rules", "fr")).toBe("/companion/?tab=cores&lang=fr#rules");
     expect(localizedHref("/companion/?lang=fr", "en")).toBe("/companion/?lang=en");
     // Guide articles and the other static pages keep a French visitor on their French address.
-    for (const path of ["/guide/install/", "/guide/link-character/", "/guides/link/", "/mobile/", "/status/", "/delete-my-data/", "/quebec-gold/"]) {
+    for (const path of ["/guide/install/", "/guide/link-character/", "/guides/link/", "/mobile/", "/status/", "/delete-my-data/", "/quebec-gold/", "/articles/", "/articles/forever-raids/", "/about/", "/contact/", "/terms/", "/streamers/"]) {
       expect(localizedHref(path, "fr")).toBe(`/fr${path}`);
       expect(localizedHref(`/fr${path}`, "en")).toBe(path);
     }
     expect(localizedHref("../../mobile/", "fr")).toBe("../../mobile/?lang=fr");
+    expect(localizedHref("../articles/", "fr")).toBe("../articles/?lang=fr");
     expect(localizedHref("/g/quebec-gold/", "fr")).toBe("/g/quebec-gold/");
     expect(localizedHref("../docs/MEMBER_INSTALL.html#fr", "en")).toBe("../docs/MEMBER_INSTALL.html");
     expect(localizedHref("../docs/MEMBER_INSTALL.html#quick-fixes", "fr")).toBe("../docs/MEMBER_INSTALL.html#quick-fixes");

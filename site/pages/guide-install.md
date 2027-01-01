@@ -22,7 +22,7 @@
 <figure><img src="/images/addon/01-home.webp" alt="The Guilded window in game, open on its Home tab" width="778" height="585" loading="lazy"><figcaption>This is what you should see after <code>/guilded</code>.</figcaption></figure>
 <p>On your first login, a short setup window also opens by itself. It covers the companion, the Guilded chat tab and a few options. You can reopen it any time with <code>/guilded setup</code>.</p>
 <h2 id="dungeons">Only want dungeons?</h2>
-<p>Guilded Dungeons is a lighter addon for players who only want dungeon runs and scores. It is on the same <a href="/download/">download page</a> and installs the same way. Its file must end up at <code>Interface\AddOns\GuildedDungeons\GuildedDungeons.toc</code>. Install Guilded or Guilded Dungeons, not both: Guilded already records your dungeons.</p>
+<p>Guilded Dungeons is a lighter addon for players who only want dungeon runs and scores. It is on the same <a href="/download/">download page</a> and installs the same way. Its file must end up at <code>Interface\AddOns\GuildedDungeons\GuildedDungeons.toc</code>. You need only one of the two: Guilded already records your dungeons. If you have both, Guilded Dungeons stays quiet.</p>
 <h2 id="update">Updating</h2>
 <p>With the companion, updates install by themselves. By hand, close WoW, delete the old <code>Guilded</code> folder from <code>AddOns</code>, and extract the new zip in the same place.</p>
 <h2 id="problems">It did not work?</h2>

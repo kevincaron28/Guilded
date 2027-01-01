@@ -244,7 +244,7 @@ Seven written plans (website guides, two scoring reviews, three money reviews, C
 | # | Item | Where | State |
 | --- | --- | --- | --- |
 | DP1 | Guides audit of 16 December, second half: a glossary (`/guide/words/`), a tour of the addon window (`/guide/addon-window/`), troubleshooting split in players and officers, a clearer link guide, "sync" explained, a picture per stage of raid night, links without redirects. English and French | Static site | Built (#GUIDES_PR), waits for Kevin's yes |
-| DP2 | Boss times on a run's page beside the record of the same dungeon (MythicScoreboard review, idea 6) | Bot pages | Built (#RUN_PR), waits for Kevin's yes and a bot update |
+| DP2 | Boss times on a run's page beside the record of the same dungeon (MythicScoreboard review, idea 6) | Bot pages | Built (#2150), waits for Kevin's yes and a bot update |
 | DP3 | Pictures of the steps: companion window, CurseForge and Store pages, bot setup, and fresh pictures of the addon pages (see WS6) | Static site | Needs Kevin's PC; the list is `docs/SCREENSHOT_SHOTLIST.md` |
 | DP4 | Deaths per boss on the run card, and who died where (idea 4); XP and gold per hour by dungeon (idea 5) | Addon first, then bot | Not built. The addon records where people die, not at which boss. For the version after the open addon pull requests |
 | DP5 | Count only as many players per run as the dungeon allows (Raider.IO review, change 9) | Season rules | Not built. It would take points from people who came in to help; a player needs half the run to count already. Kevin decides; advice: leave it |

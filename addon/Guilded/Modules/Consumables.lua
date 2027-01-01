@@ -391,6 +391,8 @@ local function unitLabel(unit)
   local name, realm = ((ns.util and not ns.util.isForever() and UnitFullName) or UnitName)(unit)
   if not name or isSecret(name) then return nil end
   if unit ~= "player" and UnitIsUnit and UnitIsUnit(unit, "player") then return nil end
+  -- Forever's UnitName answers the first and the last name apart: the sign-ups and the bot know the whole name.
+  if ns.util and ns.util.isForever() and ns.util.unitDisplayName then name = ns.util.unitDisplayName(unit) or name end
   if not realm or realm == "" or (ns.util and ns.util.isForever()) then
     realm = ns.compat and ns.compat.identity and ns.compat.identity().realm or (GetRealmName and GetRealmName()) or ""
   end

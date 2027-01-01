@@ -1428,6 +1428,7 @@ function orders.buildCraftingPage(page, helpers)
   view.leftNote:SetWidth(LEFT_W - 8)
   view.more = newLabel(page, "", "GameFontDisableSmall")      -- "Showing 15-28 of 120" under a list that scrolls
   view.more:SetWidth(LEFT_W)
+  if view.more.SetWordWrap then view.more:SetWordWrap(false) end -- one line: a second one lay under the buttons
   view.offset = 0                                               -- the first list item shown (the list scrolls)
   local function tip(frame, ...)
     local lines = { ... }
@@ -2391,7 +2392,7 @@ local function renderRequest(view, page, y, off)
     y = y - math.max(18, textHeight(view.leftNote) + 6)
   else view.leftNote:Hide() end
   if shown > 0 and scrolls then
-    view.more:SetText(string.format(L("Showing %d-%d of %d. Scroll with the mouse wheel."), view.offset + 1, view.offset + shown, #items))
+    view.more:SetText(string.format(L("%d-%d of %d, mouse wheel for more"), view.offset + 1, view.offset + shown, #items))
     place(view.more, page, 4, y); view.more:Show(); y = y - 16
   else view.more:Hide() end
   local leftBottom = y

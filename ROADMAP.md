@@ -111,7 +111,7 @@ State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin
 **Left from the five upgrades** (seen on the live pages, 31 December 2026):
 
 - **Best run per dungeon, on player pages** *(live since 31 December 2026, PR 2114)*: one row per dungeon and wing with the run that has the most points, else the fastest full clear, else the fastest run. Checked on 39 real player pages. A boss-skip run still shows when it scored more than the full clear, with "5 of 6 bosses" beside it, because that is the run the score counts.
-- **Race to 60 in French** writes the class in English ("Priest", "Warrior").
+- **Race to 60 in French** wrote the class in English ("Priest", "Warrior"): built 1 January 2027 as a draft, waiting for Kevin's yes.
 - **Phone app, "Best at each dungeon"** on a player's page counts only the last 10 runs, so it can show 297 where the score above it counts 304 (`bestByDungeon`, `mobile/src/me/characterView.ts`). Also in the app people have today.
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
@@ -142,16 +142,16 @@ State on 31 December 2026: live (Kevin, 31 December: "Merge and go live"; PR 210
 3. Role grades: the board asks for 3 dungeons, a player's own page shows a grade from 1. Use one rule.
 4. Role grades and Race to 60: names should open the player's page.
 5. *(built above)*
-6. PvP: the busiest zone can read "Unknown zone (2482)".
-7. Guild page: some dungeons are listed twice.
+6. PvP: the busiest zone can read "Unknown zone (2482)". Its name is in the game's UiMap table, which the cloud sessions cannot open (wago.tools): read it from the PC, never guess it.
+7. Guild page: some dungeons are listed twice. *(built 1 January 2027 as a draft, waiting for Kevin's yes)*
 8. "Get your guild on this board": hide it for guilds that are already there.
 9. Recruitment: send people to Find a guild while its sections are empty.
 10. *(built above)*
 11. The WoW Forever hub and the Forever edition page repeat Download and Leaderboards: merge them.
-12. Download and the install guide disagree on installing one addon or both.
-13. Support says every server needs approval, other pages say Guilded Lite works right away.
+12. Download and the install guide disagree on installing one addon or both. *(built 1 January 2027 as a draft, waiting for Kevin's yes)*
+13. Support says every server needs approval, other pages say Guilded Lite works right away. *(built 1 January 2027 as a draft, waiting for Kevin's yes)*
 14. *(built above)*
-15. French: article cards and "À propos" open English pages.
+15. French: article cards and "À propos" open English pages. *(built 1 January 2027 as a draft, waiting for Kevin's yes)*
 
 **Two scoring questions, waiting for Kevin, not started:**
 

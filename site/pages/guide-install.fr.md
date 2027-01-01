@@ -22,7 +22,7 @@
 <figure><img src="/images/addon/01-home.webp" alt="La fenêtre Guilded en jeu, ouverte sur son onglet Accueil" width="778" height="585" loading="lazy"><figcaption>Voici ce que vous devriez voir après <code>/guilded</code>.</figcaption></figure>
 <p>À votre première connexion, une courte fenêtre de configuration s’ouvre aussi toute seule. Elle couvre le compagnon, l’onglet de discussion Guilded et quelques options. Vous pouvez la rouvrir quand vous voulez avec <code>/guilded setup</code>.</p>
 <h2 id="donjons">Seulement les donjons ?</h2>
-<p>Guilded Dungeons est un addon plus léger pour les joueurs qui ne veulent que les donjons et les scores. Il est sur la même <a href="/download/?lang=fr">page de téléchargement</a> et s’installe de la même façon. Son fichier doit se trouver à <code>Interface\AddOns\GuildedDungeons\GuildedDungeons.toc</code>. Installez Guilded ou Guilded Dungeons, pas les deux : Guilded enregistre déjà vos donjons.</p>
+<p>Guilded Dungeons est un addon plus léger pour les joueurs qui ne veulent que les donjons et les scores. Il est sur la même <a href="/download/?lang=fr">page de téléchargement</a> et s’installe de la même façon. Son fichier doit se trouver à <code>Interface\AddOns\GuildedDungeons\GuildedDungeons.toc</code>. Un seul suffit : Guilded enregistre déjà vos donjons. Les deux ensemble fonctionnent aussi, et Guilded Dungeons reste alors discret.</p>
 <h2 id="mise-a-jour">Mettre à jour</h2>
 <p>Avec le compagnon, les mises à jour s’installent toutes seules. À la main, fermez WoW, supprimez l’ancien dossier <code>Guilded</code> de <code>AddOns</code>, et extrayez le nouveau zip au même endroit.</p>
 <h2 id="problemes">Ça ne marche pas ?</h2>

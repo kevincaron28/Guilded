@@ -482,6 +482,33 @@ describe("GoldCandle", () => {
       expect(run(`return (NS.holdings(2589, "house"))`)).toBe("50");
     });
 
+    describe("another account that files its characters under another label", () => {
+      const other = (folder: string) => `GoldCandleOtherAccounts = {
+        chars = { ["Guldal Foecrusher - Forever"] = { account = "TWO", realm = "Forever", faction = "Horde", seen = 5, bags = { [2589] = 2 } } },
+        names = { { name = "Lebowski-Holyroller", realm = "91", account = "KEV", mine = true }, { name = "Guldal-Foecrusher", realm = "${folder}", account = "TWO", mine = false } } }; NS.mergeOtherAccounts()`;
+      const alts = () => run(`local out = {}; for _, r in ipairs(NS.altsReport()) do out[#out + 1] = r.name end; return table.concat(out, ",")`);
+
+      it("joins them when the game keeps both in the same folder", () => {
+        setup(SAVED);
+        run(other("91"));
+        expect(run(`return GoldCandleDB.chars["Guldal Foecrusher - PvP"].realm .. "," .. tostring(GoldCandleDB.chars["Guldal Foecrusher - Forever"])`)).toBe("PvP,nil");
+        expect(alts()).toContain("Guldal Foecrusher");
+      });
+
+      it("keeps them apart in another folder", () => {
+        setup(SAVED);
+        run(other("92"));
+        expect(alts()).not.toContain("Guldal Foecrusher");
+      });
+
+      it("works the other way round, for the new account", () => {
+        setup(FOREVER);
+        run(`GoldCandleOtherAccounts = { chars = { ["Lebowski Banker - PvP"] = { account = "ONE", realm = "PvP", faction = "Horde", money = 5 } },
+          names = { { name = "Lebowski-Holyroller", realm = "91", account = "TWO" }, { name = "Lebowski-Banker", realm = "91", account = "ONE" } } }; NS.mergeOtherAccounts()`);
+        expect(alts()).toContain("Lebowski Banker");
+      });
+    });
+
     it("says who mail is from: your alt, a guildmate, or just mail", () => {
       setup(SAVED);
       run(`ROSTER = {}; function IsInGuild() return true end
@@ -1551,7 +1578,7 @@ describe("GoldCandle", () => {
       NS.recordSale(2589, 15, 120, "Bob", "Auction", t + 10)
       NS.recordExpired(2589, 5, t + 20)`);
     expect(run(`local h = NS.postingHistory(2589, 30); return h.posted .. "," .. h.soldQty .. "," .. h.avg .. "," .. h.expired .. "," .. h.rate`)).toBe("2,15,120,5,0.75");
-    expect(run(`return NS.postingHistoryText(2589)`)).toBe("30 days: posted 2, sold 15, at 1s 20c on average, (75%), 5 expired");
+    expect(run(`return NS.postingHistoryText(2589)`)).toBe("30 days: posted 2, sold 15, at 1s 20c on average (75%), 5 expired");
     expect(run(`return NS.postingHistoryText(4306)`)).toBe("30 days: never posted yet.");
     // Bank: 2 stacks of linen and one of silk (a starter item); 12 linen in the bags: up to 30 - 12 = 18 linen, so one stack each.
     run(`BAGS[-1] = { [1] = { 2589, 20, false }, [2] = { 2589, 20, false }, [3] = { 4306, 20, false } }; BAGS[0][1] = { 2589, 12, false }
@@ -3235,6 +3262,48 @@ describe("GoldCandle and the Forever API reference", () => {
       expect(run(`return tostring(NS.market(4306))`)).toBe("nil");
       run(`SlashCmdList.GOLDCANDLE("market on")`);
       expect(run(`return NS.market(4306)`)).toBe("1000");
+    });
+
+    it("says when GoldCandle Data is switched off instead of pointing at the companion, and once at login", () => {
+      setup();
+      run(`TIMED = {}; NS.after = function(_, fn) TIMED[#TIMED + 1] = fn end
+        REASON = "DISABLED"; C_AddOns = { GetAddOnInfo = function(name) return name, name, "", false, REASON, "INSECURE" end }`);
+      const login = () => run(`TIMED = {}; fire_event("PLAYER_LOGIN"); for _, fn in ipairs(TIMED) do pcall(fn) end`);
+      const told = () => s.chat().filter((line) => line.includes("GoldCandle Data is switched off")).length;
+      run(`SlashCmdList.GOLDCANDLE("market")`);
+      expect(told()).toBe(1);
+      expect(s.chat().join("\n")).not.toContain("No GoldCandle app prices for this character's");
+      login();
+      login();
+      expect(told()).toBe(2);
+      run(`REASON = nil`);
+      login();
+      run(`SlashCmdList.GOLDCANDLE("market")`);
+      expect(s.chat().join("\n")).toContain("No GoldCandle app prices for this character's");
+    });
+
+    it("shows the newest lowest price in the tooltip, whoever saw it", () => {
+      setup();
+      run(data());
+      run(`NS.house().prices[4306] = { m = 1500, min = 1500, seen = NOW - 19 * 3600, lastSample = NOW - 19 * 3600 }`);
+      const low = () => run(`for _, l in ipairs(NS.tooltipLines(4306)) do if l[1] == "Lowest listed" then return l[2] end end`);
+      expect(low()).toContain("GoldCandle app");
+      run(`NS.house().prices[4306].seen = NOW - 60`);
+      expect(low()).not.toContain("GoldCandle app");
+    });
+
+    it("counts the auctions saved at the last visit before the auction house is opened", () => {
+      setup();
+      run(`NS.ownedAuctions = nil; NS.char().listings = { at = NS.now(), list = { { id = 2589, q = 5, exp = NS.now() + 60 }, { id = 2592, q = 1 }, { id = 2592, q = 1, exp = NS.now() - 60 } } }`);
+      expect(run(`return NS.todayStats().auctions`)).toBe("2");
+      run(`NS.ownedAuctions = {}`);
+      expect(run(`return NS.todayStats().auctions`)).toBe("0");
+    });
+
+    it("does not say TSM was imported when TSM holds nothing", () => {
+      setup(`TradeSkillMasterDB = { ["p@Default@userData@groups"] = {}, ["p@Default@userData@items"] = {} }`);
+      expect(s.chat().join("\n")).not.toContain("TSM can be disabled");
+      expect(run(`return tostring(GoldCandleDB.settings.importedTSM) .. "," .. tostring(GoldCandleDB.settings.starterDone ~= nil)`)).toBe("nil,true");
     });
 
     it("saves the house for the companion and says what it loaded", () => {

@@ -33,7 +33,7 @@ local function simStart()
     if name ~= "Testindia" then d.presence[raid.id][name] = { firstSeen = ns.now(), lastSeen = ns.now(), test = true } end
   end
   ns.runCommand("attendance Testbravo LATE")
-  ns.message(string.format(L("Test raid started with %d fake raiders in the group. Try the Raid and EPGP tabs, then /guilded sim end."), #SIM_NAMES - 1))
+  ns.message(string.format(L("Test raid started with %d fake raiders in the group. Try Raids > Raid and Officer > Admin, then /guilded sim end."), #SIM_NAMES - 1))
 end
 
 local function simEnd()

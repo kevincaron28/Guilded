@@ -244,6 +244,16 @@ function ns.priceConfidence(id)
   external = ns.tsmPrice(id)
   return {source=external and "TSM" or nil, market=external, stale=true}
 end
+-- The newest lowest price known (your scan, a guildmate's or the GoldCandle app's), as { min, age, source }, or nil. The market value
+-- keeps your own scans first; what an item costs right now is whatever was seen last.
+function ns.newestLowest(id)
+  local best
+  local own = ns.priceEntry(id)
+  for _, quote in ipairs({ own and { min = positive(own.min), age = ageOf(own.seen), source = "GoldCandle" } or {}, guildConfidence(id) or {}, companionConfidence(id) or {} }) do
+    if quote.min and quote.age and (not best or quote.age < best.age) then best = quote end
+  end
+  return best
+end
 function ns.market(id) return ns.priceConfidence(id).market end
 function ns.historical(id)
   local confidence = ns.priceConfidence(id)

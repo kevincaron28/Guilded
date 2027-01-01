@@ -26,7 +26,9 @@ import { wingBossName } from "./dungeon-bosses.js";
 export interface ScorePlayer { character: string; realm: string; className: string | null; role: string | null; level: number | null;
   minLevel?: number | null; presentSec?: number | null; integrity?: unknown;
   /** A player who hid their profile (profile-privacy.ts): kept in the party as a placeholder, never scored or ranked. */
-  hidden?: boolean }
+  hidden?: boolean;
+  /** Read as one player whatever realm spelling the run was stored with (one-row.ts, from Season 3 on). */
+  oneRow?: boolean }
 export interface RunEvidence { startedAt: Date; completedBy: string | null; encounters: unknown[]; integrity?: unknown; receivedAt?: Date | null }
 export interface ScoreRun {
   gameEdition?: string;
@@ -80,6 +82,7 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
       ...(frozen.fastReview ? { fastReview: frozen.fastReview } : {}),
       // A season frozen with scoring model 2 (Season 2) keeps it when it gains a route.
       ...(frozen.scoring ? { scoring: frozen.scoring } : {}),
+      ...(frozen.onePlayer ? { onePlayer: frozen.onePlayer } : {}),
       ...(lenient || frozen.leniency === 1 ? { leniency: 1 } : {}),
       ...(!frozen.provisional && current.provisional && routes.length ? { provisional: current.provisional } : {}),
       ...(frozen.provisional ? { provisional: { plan: frozen.provisional.plan, waiting: current.provisional?.waiting ?? frozen.provisional.waiting } } : {}),

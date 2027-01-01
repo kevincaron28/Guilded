@@ -153,6 +153,9 @@ local function shownOfficerWindows(frame)
   return list
 end
 local function placeOnce(frame, gap)
+  -- A window that fills the page it covers (see below) starts again from its own size.
+  local base = rawget(frame, "guildedFillPage")
+  if base then frame:SetSize(base[1], base[2]) end
   local w, h = frame:GetWidth(), frame:GetHeight()
   local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
   if not (type(w) == "number" and type(h) == "number" and type(sw) == "number" and type(sh) == "number") then return false end
@@ -188,7 +191,11 @@ local function placeOnce(frame, gap)
       for _, o in ipairs(others) do
         if not o.main and l < o.r and l + w > o.l and t > o.b and t - h < o.t then clear = false end
       end
-      if clear then left, spotTop, covering = l, t, true end
+      if clear then
+        left, spotTop, covering = l, t, true
+        -- (1 January 2027) Smaller than the page, it left the page's edge showing under it: it now reaches the window's corner.
+        if base then w, h = math.max(w, mainRect.r - l), math.max(h, t - mainRect.b); frame:SetSize(w, h) end
+      end
     end
     if not left and mainRect and w <= (mainRect.r - mainRect.l) then
       local l = math.max(0, math.min(sw - w, mainRect.l))

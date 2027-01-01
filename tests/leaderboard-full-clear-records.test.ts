@@ -87,6 +87,16 @@ describe("guild page dungeon names", () => {
   });
 });
 
+describe("one row per dungeon on the guild page", () => {
+  const rules = publicRules();
+  it("reads difficulty 0 and 1, and a run stored without its wing, as one dungeon; heroic stays its own", () => {
+    const lower = run("low", 1700, [], { instanceId: 229, routeKey: "229:lower", difficultyId: 0 }), odd = run("odd", 3900, [], { instanceId: 229, routeKey: "229:lower", difficultyId: 1 });
+    const heroic = run("hero", 2000, [], { instanceId: 229, routeKey: "229:lower", difficultyId: 2 }), upper = run("up", 2000, [], { instanceId: 229, routeKey: "229:upper", difficultyId: 0 });
+    const own = [lower, odd, heroic, upper], stats = guildPageStats(own, roster, rules, own);
+    expect(stats.dungeons.map((d) => `${d.name}|${d.difficultyId}|${d.runs}`).sort()).toEqual(["Lower Blackrock Spire|0|2", "Lower Blackrock Spire|2|1", "Upper Blackrock Spire|0|1"]);
+  });
+});
+
 describe("public realm", () => {
   it("hides internal realm ids and the edition name, keeps real realms", () => {
     expect(publicRealm("CAMWOWUS2Realm2PvP")).toBeNull();

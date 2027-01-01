@@ -250,6 +250,16 @@ describe("gear check: enchants, consumables and the peer digest", () => {
     expect(s.run(`return GuildedDB.raids[#GuildedDB.raids].title .. ":" .. tostring(GuildedDB.raids[#GuildedDB.raids].coreId)`)).toBe("Tuesday MC:local:2");
   });
 
+  it("a raid does not end while an item is open; a test raid closes the item itself", () => {
+    const s = loggedIn();
+    s.run(`CANCELLED = 0; NS.council = { current = { item = "Felheart Gloves" }, cancel = function() CANCELLED = CANCELLED + 1; NS.council.current = nil end }
+      SlashCmdList["GUILDED"]("start Molten Core"); SlashCmdList["GUILDED"]("end")`);
+    expect(s.run(`return tostring(NS.getActiveRaid() ~= nil) .. ":" .. CANCELLED`)).toBe("true:0");
+    expect(s.run("return CHAT_LOG[#CHAT_LOG]")).toContain("Felheart Gloves is still open: award or cancel it before ending this raid.");
+    s.run(`NS.getActiveRaid().test = true; SlashCmdList["GUILDED"]("end")`);
+    expect(s.run(`return tostring(NS.getActiveRaid() ~= nil) .. ":" .. CANCELLED`)).toBe("false:1");
+  });
+
   it("ending a raid prints a summary of what was recorded; /guilded summary shows it again", () => {
     const s = loggedIn();
     s.run(`

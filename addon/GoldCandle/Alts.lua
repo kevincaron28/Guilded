@@ -119,6 +119,7 @@ function ns.mergeOtherAccounts(data)
   -- Another account's GoldCandle may still file its characters under their last names (Core.lua fixNameRealms).
   local others = ns.copy(data.chars)
   ns.renameCharacters(others, (ns.nameRealmKeys(others, ns.realmName())))
+  ns.renameCharacters(others, ns.sameHouseKeys(others, data.names))
   for key, c in pairs(chars) do
     if type(c) == "table" and (c.placeholder or (c.other and not others[key])) then chars[key] = nil end
   end

@@ -520,6 +520,25 @@ end
 -- or logout, because WoW Forever no longer tells addons the ruleset.
 local MARKET_RULESETS = { pvp = "PvP", normal = "Normal", pve = "Normal", rp = "RP", rppvp = "RP-PvP" }
 local MARKET_REGIONS = { us = "US", eu = "EU", kr = "KR", tw = "TW" }
+-- The companion fills the prices in through a small addon of its own, GoldCandleData. Switched off in the game's addon list
+-- (each character has its own list), no price arrives, and keeping the companion open changes nothing.
+local DATA_OFF = "GoldCandle Data is switched off for this character, so no app prices can load. Turn it on in the game's AddOns list, then /reload."
+function ns.dataAddonOff()
+  if type(GoldCandleMarketData) == "table" then return false end
+  local read = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
+  if type(read) ~= "function" then return false end
+  local ok, _, _, _, _, reason = pcall(read, "GoldCandleData")
+  return ok and not secret(reason) and reason == "DISABLED"
+end
+-- Said once at login for each character, and again only after it was on in between.
+ns.on("PLAYER_LOGIN", function()
+  ns.after(8, function()
+    local off = ns.db().settings.companionPrices ~= false and ns.dataAddonOff()
+    local c = ns.char()
+    if off and not c.dataOffTold then ns.tell(L(DATA_OFF)) end
+    c.dataOffTold = off or nil
+  end)
+end)
 function ns.marketCommand(args)
   local db = ns.db()
   local word = (args[2] or ""):lower()
@@ -556,6 +575,8 @@ function ns.marketCommand(args)
   local house, data = ns.companionHouse()
   if db.settings.companionPrices == false then
     ns.tell(L("GoldCandle app prices are off. /gc market on turns them back on."))
+  elseif ns.dataAddonOff() then
+    ns.tell(L(DATA_OFF))
   elseif not house then
     ns.tell(L("No GoldCandle app prices for this character's auction house yet. Keep the Guilded companion app open on this PC: it fills them in about every 30 minutes, then /reload."))
   else
@@ -895,6 +916,30 @@ function ns.renameCharacters(chars, keys)
       chars[right] = joined
     end
   end
+end
+
+-- WoW Forever names no realm, so each account files its characters under a label of its own: the one its older data or TSM
+-- used ("PvP"), or "Forever". The same house under two labels hid one account's characters from the other. The game's
+-- character folders (the companion's list) tell: same folder, and one of the two labels only the stand-in, is this house.
+function ns.sameHouseKeys(others, names)
+  local keys = {}
+  if clientRealm() then return keys end
+  local folders = {}
+  for _, n in ipairs(type(names) == "table" and names or {}) do
+    if type(n) == "table" and usable(n.name) and usable(n.realm) then
+      local name = ns.mailName(n.name):lower()
+      -- The same name in two folders says nothing.
+      folders[name] = (folders[name] == nil or folders[name] == n.realm) and n.realm or false
+    end
+  end
+  local here, mine = ns.realmName(), folders[ns.mailName(ns.playerName()):lower()]
+  if not mine then return keys end
+  for key in pairs(others) do
+    local name, realm = splitKey(key)
+    if usable(name) and usable(realm) and realm ~= here and (realm == FOREVER_REALM or here == FOREVER_REALM)
+      and folders[ns.mailName(name):lower()] == mine then keys[key] = name .. " - " .. here end
+  end
+  return keys
 end
 
 -- The other house's prices: averages stay with the house that was scanned whole, the latest search updates what is listed.

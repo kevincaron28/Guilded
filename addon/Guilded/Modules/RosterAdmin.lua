@@ -8,7 +8,8 @@
 local _, ns = ...
 local function L(s) return ns.L and ns.L(s) or s end
 local window
-local CONTENT_WIDTH = 650
+-- Narrow enough for the window to end at the main window's right edge when it covers the page (Util.lua placeBeside).
+local CONTENT_WIDTH, WINDOW_WIDTH = 564, 614
 
 function ns.openRosterAdmin()
   if not ns.rosterTools.authorized() then ns.message(ns.rosterTools.accessMessage()); return end
@@ -16,7 +17,7 @@ function ns.openRosterAdmin()
   if window then window:Show(); place(window); return end
   local f = CreateFrame("Frame", "GuildedRosterAdmin", UIParent, "BasicFrameTemplateWithInset")
   ns.skinned("frame", f, "dialog", { strip = true })
-  window = f; f:SetSize(720, 580); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true)
+  window = f; f.guildedFillPage = { WINDOW_WIDTH, 580 }; f:SetSize(WINDOW_WIDTH, 580); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
   f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -32,7 +33,7 @@ function ns.openRosterAdmin()
   content:SetSize(CONTENT_WIDTH + 20, 900); scroll:SetScrollChild(content)
 
   local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  status:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 18); status:SetWidth(680); status:SetJustifyH("LEFT")
+  status:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 18); status:SetWidth(WINDOW_WIDTH - 40); status:SetJustifyH("LEFT")
   status:SetText(L("Nothing runs automatically. Refresh the roster to see who is ready."))
 
   local tools = ns.rosterTools

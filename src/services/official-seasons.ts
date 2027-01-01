@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { BOSS_SCORING_V1, BOSS_SCORING_V3 } from "./dungeon-boss-scoring.js";
 import { startSeason } from "./dungeon-admin.js";
-import { createBracketedDungeonRules, validBracketedRules, type BracketedRules } from "./dungeon-november-rules.js";
+import { createBracketedDungeonRules, ONE_ROW_APPROVED, validBracketedRules, type BracketedRules } from "./dungeon-november-rules.js";
 import { addedRules, publicRules, readRuleSnapshot, snapshotRules, type PublicRuleSnapshot } from "./public-score.js";
 import { currentEdition } from "./edition-context.js";
 import { currentIntegrityPolicy } from "./dungeon-integrity.js";
@@ -73,7 +73,7 @@ export async function loadOfficialWindows(database: Db): Promise<OfficialWindow[
  * it froze, e.g. level-60 routes once launch map IDs are known; existing targets, levels, best-N
  * and the penalty keep their frozen values until the next season. Seasons that ended are never touched.
  */
-export async function freezeSeasonRules(database: Db, now: Date, current: BracketedRules = publicRules()): Promise<{ season: string; frozen: boolean; routes: string[]; brackets: string[] } | null> {
+export async function freezeSeasonRules(database: Db, now: Date, current: BracketedRules = publicRules(), oneRow = ONE_ROW_APPROVED): Promise<{ season: string; frozen: boolean; routes: string[]; brackets: string[] } | null> {
   // Most ticks have nothing to write. Avoid competing with imports/finality
   // for the exclusive calendar lock; every actual write is rechecked below.
   const pending = await database.officialSeason.findFirst({ where: { gameEdition: currentEdition(), startsAt: { lte: now } }, orderBy: { startsAt: "desc" }, select: { rules: true } });
@@ -88,7 +88,9 @@ export async function freezeSeasonRules(database: Db, now: Date, current: Bracke
   const save = (snapshot: PublicRuleSnapshot) => database.officialSeason.update({ where: { id: row.id }, data: { rules: snapshot as unknown as Prisma.InputJsonValue } });
   if (row.rules === null) {
     // From Season 2 on, the default rules carry the boss-skip rule (owner, 14 November 2026); from Season 3 on, the matching target (26 December 2026).
-    await save(snapshotRules(row.number >= 2 && !current.bossScoring ? { ...current, bossScoring: row.number >= 3 ? BOSS_SCORING_V3 : BOSS_SCORING_V1 } : current, now));
+    // Once approved, from Season 3 on a player is also one row whatever realm spelling their runs carry (ROADMAP WS18).
+    const rules = row.number >= 2 && !current.bossScoring ? { ...current, bossScoring: row.number >= 3 ? BOSS_SCORING_V3 : BOSS_SCORING_V1 } : current;
+    await save(snapshotRules(oneRow && row.number >= 3 ? { ...rules, onePlayer: 1 } : rules, now));
     return { season: row.name, frozen: true, routes: [], brackets: [] };
   }
   // A stored value this code cannot read is left alone, never replaced.

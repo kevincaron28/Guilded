@@ -60,6 +60,18 @@ describe("Consumables.lua (real file, mocked game)", () => {
     expect(s.run(`return tostring(#DB.consumeScan.players)`)).toBe("4");
   });
 
+  it("on WoW Forever the scan keeps the whole name, as the raid sign-ups write it", () => {
+    const s = withModule();
+    s.run(`
+      NS.util = { isForever = function() return true end, unitDisplayName = function(unit) return MOCK_UNITS[unit] and MOCK_UNITS[unit].full end }
+      MOCK_RAID = false
+      MOCK_UNITS = { player = { name = "Lebowski", full = "Lebowski Holyroller", buffs = { "Flask of Supreme Power" } }, party1 = { name = "Lebowski", full = "Lebowski Greenleaf", buffs = { "Well Fed" } } }
+      NS.commandHandlers["consumes"]({})
+    `);
+    expect(s.run(`local o = {} for _, p in ipairs(DB.consumeScan.players) do o[#o + 1] = p.character end return table.concat(o, ",")`)).toBe("Lebowski Holyroller,Lebowski Greenleaf");
+    expect(s.chat().join("\n")).toContain("No food buff: Lebowski Holyroller");
+  });
+
   it("only officers can scan the group", () => {
     const s = withModule();
     s.run(`NS.isOfficer = function() return false end; MOCK_UNITS = { player = { name = "Kev", buffs = {} } }; NS.commandHandlers["consumes"]({})`);

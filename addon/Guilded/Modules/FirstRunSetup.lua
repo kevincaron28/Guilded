@@ -81,6 +81,13 @@ function module.companionStatus()
   if state and state.confirmed and state.name then
     return true, string.format(L("Linked to Discord as %s"), state.name)
   end
+  local names, db = {}, ns.getDb and ns.getDb()
+  for _, info in pairs(db and type(db.myCharacters) == "table" and db.myCharacters or {}) do
+    if type(info) == "table" then names[#names + 1] = info.name end
+  end
+  if link and link.accountMissing and link.accountMissing(names) then
+    return false, L("The companion runs on this PC but does not sync this WoW account yet. Type /reload, then answer Yes when the companion asks about the new account.")
+  end
   if type(GuildedStandings) == "table" and type(GuildedStandings.updatedAt) == "string" then
     return true, string.format(L("Last companion data: %s"), ns.util and ns.util.whenText and ns.util.whenText(GuildedStandings.updatedAt) or GuildedStandings.updatedAt)
   end

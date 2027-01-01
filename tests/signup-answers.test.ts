@@ -116,6 +116,26 @@ describe("applySignupAnswers: the latest change per member wins", () => {
     expect(raidService.signup).not.toHaveBeenCalled();
   });
 
+  it("a click made before the character was linked does not replace the sign-up of the member's other character", async () => {
+    const row = { createdAt: T("2026-11-10T12:30:00Z"), isMain: false };
+    const withCharacter = { ...database, character: { findUnique: vi.fn(async () => row) } };
+    const go = (extra: Partial<SignupAnswerJob> = {}) => applySignupAnswers(withCharacter as never, "g1", [job({ role: "DPS", characterId: "alt", ...extra })]);
+    signup = { status: "SIGNED_UP", role: "HEALER", characterId: "main", signedUpAt: T("2026-11-10T11:00:00Z"), cancelledAt: null };
+    expect((await go()).unchanged).toBe(1);
+    expect((await go({ status: "DECLINED" })).unchanged).toBe(1);
+    expect(raidService.signup).not.toHaveBeenCalled();
+    expect(raidService.cancelSignup).not.toHaveBeenCalled();
+    // Once linked, the later click is the member's own choice.
+    expect((await go({ at: "2026-11-10T12:31:00.000Z" })).applied).toBe(1);
+    // The same character, or a sign-up with no character by a member whose first character this is: applied as before.
+    signup = { ...signup, characterId: "alt" };
+    expect((await go()).applied).toBe(1);
+    signup = { ...signup, characterId: null };
+    expect((await go()).unchanged).toBe(1);
+    row.isMain = true;
+    expect((await go()).applied).toBe(1);
+  });
+
   it("Can't cancels an active signup and does nothing when there is none", async () => {
     signup = { status: "SIGNED_UP", role: "DPS", signedUpAt: T("2026-11-10T11:00:00Z"), cancelledAt: null };
     expect((await run(job({ status: "DECLINED" }))).applied).toBe(1);

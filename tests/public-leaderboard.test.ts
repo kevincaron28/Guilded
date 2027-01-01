@@ -588,7 +588,7 @@ describe("leaderboard and personal pages", () => {
     expect((await request("GET", "/leaderboards/recent/duel/not-a-ref.png"))?.status).not.toBe(200);
     const french = JSON.parse((await request("GET", "/leaderboards/recent.json?lang=fr")).body) as { items: { title: string }[] };
     expect(french.items.map((item) => item.title)).toContain("Quebec Gold a vaincu Lucifron");
-  });
+  }, 20_000); // draws a real card: under 2 s as a rule, past 5 s once on a busy GitHub machine
 
   // The phone app's boards: public display names and scores only, same ratings as the site.
   it("serves the phone boards as JSON with the public ratings", async () => {

@@ -6,6 +6,25 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.5.0",
+      "date": "2027-01-01",
+      "en": [
+        "Raids can have an end time and any date, typed or picked",
+        "Signing up a second character for a raid says whose sign-up it replaces, and asks first",
+        "Officers see who sat out lately, and who runs which version of Guilded",
+        "The companion lists your WoW accounts by character name, and adds a second one only when you press Add",
+        "The companion says who joined the group you lead and copies the /invite line"
+      ],
+      "fr": [
+        "Les raids peuvent avoir une heure de fin et n'importe quelle date, tapée ou choisie",
+        "Inscrire un deuxième personnage à un raid dit quelle inscription il remplace, et demande avant",
+        "Les officiers voient qui a passé son tour récemment, et qui utilise quelle version de Guilded",
+        "Le compagnon montre tes comptes WoW par nom de personnage et n'en ajoute un deuxième que si tu appuies sur Ajouter",
+        "Le compagnon dit qui a rejoint le groupe que tu mènes et copie la ligne /invite"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.4.0",
       "date": "2026-12-31",
       "en": [

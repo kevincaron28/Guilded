@@ -684,7 +684,16 @@ local function buildRaidPage(page)
   -- (24 Dec 2026) Under the raid's own controls: who of the next raid's signed-up raiders has no flask or food (Modules/RaidCheck.lua).
   if ns.raidCheck and ns.raidCheck.buildSection then
     ns.raidCheck.buildSection(page, { newLabel = newLabel, newButton = newButton, at = at, tip = tip, run = run, width = PAGE_WIDTH - 8,
-      relayout = function() if ui.relayoutCrafting then ui.relayoutCrafting() end end }, -270)
+      relayout = function()
+        -- (31 Dec 2026) The fair bench hangs under this section: it moves along, and its own refresh lays the page out.
+        if ns.fairBench and ns.fairBench.bottom() then ns.fairBench.refresh() elseif ui.relayoutCrafting then ui.relayoutCrafting() end
+      end }, -270)
+  end
+  -- Under that: who of the next core raid's sign-ups sat out lately (Modules/FairBench.lua).
+  if ns.fairBench then
+    ns.fairBench.buildSection(page, { newLabel = newLabel, newButton = newButton, at = at, tip = tip, width = PAGE_WIDTH - 8,
+      above = function() return ns.raidCheck and ns.raidCheck.bottom and ns.raidCheck.bottom() or 262 end,
+      relayout = function() if ui.relayoutCrafting then ui.relayoutCrafting() end end })
   end
 end
 
@@ -2556,6 +2565,7 @@ refresh = function()
   if officer then
     local here = ui.tabs[ui.currentTab or 0]
     if ns.raidCheck and ns.raidCheck.refresh and here and here.name == "Raid" then ns.raidCheck.refresh() end
+    if ns.fairBench and here and here.name == "Raid" then ns.fairBench.refresh() end
     local raid = ns.getActiveRaid and ns.getActiveRaid()
     for _, b in ipairs(ui.attendButtons or {}) do
       if raid then b:Enable() else b:Disable() end
@@ -2763,7 +2773,7 @@ updateGuildScroll = function()
     -- (the last label hangs 312 below the gear text): the whole page scrolls instead of being cut at the bottom.
     height = 54 + textHeight(ui.homeNow) + 16 + 16 + 6 + textHeight(ui.homeGear) + (ui.homeLinked and 140 or 274) + (ui.homeSteps and not ui.homeLinked and textHeight(ui.homeSteps) or 0) + 12
   -- The raid controls end near y=-256; the raid night check below them grows with what is missing.
-  elseif tab.name == "Raid" then height = (ns.raidCheck and ns.raidCheck.bottom and ns.raidCheck.bottom() or 262) + 8
+  elseif tab.name == "Raid" then height = (ns.fairBench and ns.fairBench.bottom() or ns.raidCheck and ns.raidCheck.bottom and ns.raidCheck.bottom() or 262) + 8
   elseif tab.name == "Layer invite" then height = 330 -- the last of five request rows ends near y=-316
   elseif tab.name == "EPGP" then height = 252 -- the lowest widget ends near y=-218, a 22 px button
   elseif tab.name == "Roster admin" then height = 36 + 30 + 40

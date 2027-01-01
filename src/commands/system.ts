@@ -3,6 +3,8 @@ import { BOT_PERMISSION_NAMES } from "../services/bot-permissions.js";
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { ALL_CHANNELS } from "./setup.js";
+import { asLang, type Lang } from "../i18n.js";
+import { channelSpec } from "../setup-names.js";
 import { guildService } from "./context.js";
 import { runDiscordJobs } from "../services/discord-jobs.js";
 import { commandVisibility, formatBlocked } from "../services/command-visibility.js";
@@ -13,8 +15,9 @@ export const systemCommand = new SlashCommandBuilder().setName("system").setDesc
   .addSubcommand(sub => sub.setName("permissions").setDescription("Permissions needed without Administrator"));
 
 /** Deliveries the queue stopped after Discord refused them for about a day (discord-jobs.ts givesUp). */
-export const stoppedDeliveriesLine = (count: number): string =>
-  `${count} post(s) stopped: Discord refused them for a day (channel deleted, no access or DMs closed). Fix it, then retry. / ${count} publication(s) arrêtée(s) : Discord les refuse depuis un jour (salon supprimé, accès refusé ou MP fermés). Corrige, puis relance.`;
+export const stoppedDeliveriesLine = (count: number, lang: Lang): string => lang === "fr"
+  ? `${count} publication(s) arrêtée(s) : Discord les refuse depuis un jour (salon supprimé, accès refusé ou MP fermés). Corrige, puis relance.`
+  : `${count} post(s) stopped: Discord refused them for a day (channel deleted, no access or DMs closed). Fix it, then retry.`;
 
 // The full list lives in bot-permissions.ts, shared with the invite links and the welcome message.
 export const REQUIRED_BOT_PERMISSIONS = BOT_PERMISSION_NAMES;
@@ -31,12 +34,15 @@ export async function executeSystem(interaction: ChatInputCommandInteraction): P
     await runDiscordJobs(interaction.client);
   }
   const settings = await guildService.getSettings(guild.id);
+  const lang = asLang(settings?.language);
+  const say = (en: string, fr: string) => lang === "fr" ? fr : en;
+  const none = say("none", "aucun");
   const me = await interaction.guild.members.fetchMe();
   const missing = REQUIRED_BOT_PERMISSIONS.filter(permission => !me.permissions.has(PermissionFlagsBits[permission], false));
   const administrator = me.permissions.has(PermissionFlagsBits.Administrator);
-  const permissions = `Administrator: ${administrator ? "enabled — remove after granting the permissions below / activé" : "off / désactivé"}\n${missing.length ? `Missing / Manquantes: ${missing.join(", ")}` : "Required permissions granted / Permissions requises accordées"}`;
+  const permissions = `${say("Administrator:", "Administrateur :")} ${administrator ? say("on. Remove it once the permissions below are granted", "activé. Retire-le une fois les permissions ci-dessous accordées") : say("off", "désactivé")}\n${missing.length ? `${say("Missing:", "Manquantes :")} ${missing.join(", ")}` : say("Required permissions granted", "Permissions requises accordées")}`;
   if (sub === "permissions") {
-    await interaction.editReply({ content: `${permissions}\n\n${REQUIRED_BOT_PERMISSIONS.join(", ")}\nPlace the bot's role above roles it manages. Channel overrides can still deny access. / Place le rôle du bot au-dessus des rôles qu'il gère.`, allowedMentions: { parse: [] } });
+    await interaction.editReply({ content: `${permissions}\n\n${REQUIRED_BOT_PERMISSIONS.join(", ")}\n${say("Place the bot's role above the roles it manages. A channel's own permissions can still deny access.", "Place le rôle du bot au-dessus des rôles qu'il gère. Les permissions propres à un salon peuvent quand même lui refuser l'accès.")}`, allowedMentions: { parse: [] } });
     return;
   }
   const [paired, latest, waiting, pending, delivered, stopped] = await Promise.all([
@@ -53,26 +59,29 @@ export async function executeSystem(interaction: ChatInputCommandInteraction): P
   for (const field of ALL_CHANNELS) {
     const id = settings?.[field];
     const channel = id ? channels.get(id) : null;
-    if (!channel) { channelProblems.push(`${field}: ${id ? "deleted / supprimé" : "not configured / non configuré"}`); continue; }
+    if (!channel) { channelProblems.push(`${channelSpec(field, lang).name}${say(":", " :")} ${id ? say("deleted", "supprimé") : say("not set", "non configuré")}`); continue; }
     const permissions = channel.permissionsFor(me);
     const needed = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks];
-    if (!permissions?.has(needed)) channelProblems.push(`${channel.name}: permission denied / accès refusé`);
+    if (!permissions?.has(needed)) channelProblems.push(`${channel.name}${say(":", " :")} ${say("I have no access", "accès refusé")}`);
   }
   const blocked = await commandVisibility(interaction.guild);
   const commandAccess = blocked === null
-    ? "Could not read Integrations settings / Réglages d'intégration illisibles"
+    ? say("Could not read the Integrations settings", "Réglages d'intégration illisibles")
     : blocked.length
-      ? `Hidden from / Masquées pour : ${formatBlocked(blocked)}\nGive Raid Leader "Manage Events", or allow these roles in Server Settings > Integrations > Guilded. / Donne « Gérer les événements » ou autorise ces rôles dans Intégrations.`
-      : "Officer roles can see /lead and /officer / Les rôles d'officier voient /lead et /officer";
-  const time = (date: Date | null | undefined) => date ? `<t:${Math.floor(date.getTime() / 1000)}:R>` : "none / aucune";
-  const embed = new EmbedBuilder().setColor(pending.length || stopped || channelProblems.length || blocked?.length ? 0xe0a33a : 0x36a863).setTitle("Guilded — Sync / Synchronisation")
-    .setDescription("Companion activity is shown by uploads, not guessed from Discord online status. / L'activité du compagnon est mesurée par ses envois.")
+      ? `${say("Hidden from:", "Masquées pour :")} ${formatBlocked(blocked)}\n${say("Give Raid Leader \"Manage Events\", or allow these roles in Server Settings > Integrations > Guilded.", "Donne « Gérer les événements » au rôle de chef de raid, ou autorise ces rôles dans Paramètres du serveur > Intégrations > Guilded.")}`
+      : say("Officer roles can see /lead and /officer", "Les rôles d'officier voient /lead et /officer");
+  const time = (date: Date | null | undefined) => date ? `<t:${Math.floor(date.getTime() / 1000)}:R>` : none;
+  const embed = new EmbedBuilder().setColor(pending.length || stopped || channelProblems.length || blocked?.length ? 0xe0a33a : 0x36a863).setTitle(say("Guilded — Sync", "Guilded — Synchronisation"))
+    .setDescription(say("The companion's activity is measured by what it uploads, not by who is online on Discord.", "L'activité du compagnon est mesurée par ses envois, pas par qui est en ligne sur Discord."))
     .addFields(
-      { name: "Game → database / Jeu → base", value: `Active pairings / Jumelages: ${paired}\nLast upload / Dernier envoi: ${time(latest?.createdAt)} (${latest?.status ?? "none"})\nWaiting for approval / En attente: ${waiting}\nAuto-apply / Application auto: ${settings?.autoApplyImports ? "on" : "off"}\nAfter a reset, obtain a new /character link code.` },
-      { name: "Database → Discord / Base → Discord", value: `Last delivery / Dernière publication: ${time(delivered?.deliveredAt)}\n${pending.length ? pending.map(job => `${job.kind}: ${job.attempts} attempt(s), ${job.lastError ?? "queued"} · retry ${time(job.nextAttemptAt)}`).join("\n") : "No pending deliveries / Aucune publication en attente"}${stopped ? `\n${stoppedDeliveriesLine(stopped)}` : ""}\n/setup system retry`.slice(0, 1024) },
-      { name: "Channels / Salons", value: (channelProblems.join("\n") || "Configured channels accessible / Salons configurés accessibles").slice(0, 1024) },
+      { name: say("Game → Guilded", "Jeu → Guilded"), value: [
+        `${say("Paired companions:", "Compagnons liés :")} ${paired}`, `${say("Last upload:", "Dernier envoi :")} ${time(latest?.createdAt)} (${latest?.status ?? none})`,
+        `${say("Waiting for approval:", "En attente d'approbation :")} ${waiting}`, `${say("Applied by themselves:", "Appliqués automatiquement :")} ${settings?.autoApplyImports ? say("on", "activé") : say("off", "désactivé")}`,
+        say("After a reset, get a new code with /character link.", "Après une réinitialisation, demande un nouveau code avec /character link.")].join("\n") },
+      { name: "Guilded → Discord", value: `${say("Last post:", "Dernière publication :")} ${time(delivered?.deliveredAt)}\n${pending.length ? pending.map(job => `${job.kind}${say(":", " :")} ${job.attempts} ${say("attempt(s)", "essai(s)")}, ${job.lastError ?? say("queued", "en file")} · ${say("next try", "prochain essai")} ${time(job.nextAttemptAt)}`).join("\n") : say("Nothing is waiting", "Aucune publication en attente")}${stopped ? `\n${stoppedDeliveriesLine(stopped, lang)}` : ""}\n/setup system retry`.slice(0, 1024) },
+      { name: say("Channels", "Salons"), value: (channelProblems.join("\n") || say("I can write in every channel that is set", "Je peux écrire dans tous les salons configurés")).slice(0, 1024) },
       { name: "Permissions", value: permissions.slice(0, 1024) },
-      { name: "Leader commands / Commandes de direction", value: commandAccess.slice(0, 1024) }
+      { name: say("Leader commands", "Commandes de direction"), value: commandAccess.slice(0, 1024) }
     );
   await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
 }

@@ -1,4 +1,6 @@
 import { cleanCharacterName } from "./character-display.js";
+import type { Lang } from "../i18n.js";
+import { MemberAnswerError } from "./member-answer.js";
 import { publicRules } from "./public-score.js";
 import { lockDungeonCalendar } from "./dungeon-calendar-lock.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
@@ -19,12 +21,12 @@ type Db = Pick<PrismaClient, "$transaction" | "officialSeason" | "dungeonRun" | 
 export const POINT_RULES = ["completion", "noDeaths", "oneDeath", "twoDeaths", "personalRecord", "guildRecord", "firstCompletion", "fullGuildGroup", "underTarget"] as const;
 
 // Marks a run as not counted and takes back every point it gave.
-export async function invalidateRun(database: Db, guildId: string, runRef: string, reason: string, actor: string) {
+export async function invalidateRun(database: Db, guildId: string, runRef: string, reason: string, actor: string, lang: Lang = "en") {
   return database.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${guildId}, 0))`;
     const run = await tx.dungeonRun.findUnique({ where: { guildId_runRef: { guildId, runRef } } });
-    if (!run) throw new Error("Run not found. Pick it from the list.");
-    if (!run.valid) throw new Error(`That run is already not counted (${run.invalidReason ?? "invalid"}).`);
+    if (!run) throw new MemberAnswerError(lang === "fr" ? "Donjon introuvable. Choisis-le dans la liste." : "Run not found. Pick it from the list.");
+    if (!run.valid) throw new MemberAnswerError(lang === "fr" ? `Ce donjon ne compte déjà plus (${run.invalidReason ?? "non valide"}).` : `That run is already not counted (${run.invalidReason ?? "invalid"}).`);
     await tx.dungeonRun.update({ where: { id: run.id }, data: { valid: false, invalidReason: `officer: ${reason}` } });
     const given = await tx.dungeonPointTransaction.groupBy({ by: ["memberId"], where: { runId: run.id }, _sum: { amount: true } });
     let reversed = 0;
@@ -60,17 +62,18 @@ export async function pointHistory(database: Db, guildId: string, filter: { memb
   });
 }
 
-export function describeConfig(config: DungeonConfig, dungeonNames: Map<number, string>): string {
+export function describeConfig(config: DungeonConfig, dungeonNames: Map<number, string>, lang: Lang = "en"): string {
+  const fr = lang === "fr";
   const rules = POINT_RULES.map((rule) => {
-    const changed = config[rule] !== DEFAULT_DUNGEON_CONFIG[rule] ? ` (default ${DEFAULT_DUNGEON_CONFIG[rule]})` : "";
+    const changed = config[rule] !== DEFAULT_DUNGEON_CONFIG[rule] ? ` (${fr ? "par défaut" : "default"} ${DEFAULT_DUNGEON_CONFIG[rule]})` : "";
     return `\`${rule}\` ${config[rule]}${changed}`;
   });
   const targets = Object.entries(config.targets).map(([id, seconds]) => `${dungeonNames.get(Number(id)) ?? `#${id}`} ${formatDuration(seconds)}`);
   return [
-    `**Points:** ${rules.join(" · ")}`,
-    `**Same dungeon in one week:** ${config.weeklyRepeat.map((share) => `${Math.round(share * 100)}%`).join(" → ")} (resets Tuesday)`,
-    `**Target times:** ${targets.length ? targets.join(" · ") : "none (season rating targets are listed in `/dungeon rules`)"}`,
-    `**Dungeon Master achievement:** ${config.dungeonMasterCount} different dungeons`
+    `**${fr ? "Points :" : "Points:"}** ${rules.join(" · ")}`,
+    `**${fr ? "Même donjon dans la semaine :" : "Same dungeon in one week:"}** ${config.weeklyRepeat.map((share) => `${Math.round(share * 100)}${fr ? " " : ""}%`).join(" → ")} (${fr ? "remis à zéro le mardi" : "resets Tuesday"})`,
+    `**${fr ? "Temps cibles :" : "Target times:"}** ${targets.length ? targets.join(" · ") : fr ? "aucun (ceux de la saison sont dans `/dungeon rules`)" : "none (season rating targets are listed in `/dungeon rules`)"}`,
+    fr ? `**Haut fait Dungeon Master :** ${config.dungeonMasterCount} donjons différents` : `**Dungeon Master achievement:** ${config.dungeonMasterCount} different dungeons`
   ].join("\n");
 }
 

@@ -2,6 +2,8 @@ import type { PrismaClient, RaidAttendanceStatus, RaidSeason } from "../generate
 import { toCsv } from "./exports.js";
 import { attendanceRate } from "./merit.js";
 import { localParts, zonedTime } from "./raid-time.js";
+import { MemberAnswerError } from "./member-answer.js";
+import type { Lang } from "../i18n.js";
 
 // A raid attendance season is a date range (RaidSeason). Everything here is derived from the
 // raids inside it, so nothing has to be backfilled when a season is created after the fact.
@@ -89,11 +91,11 @@ export function seasonCsv(data: SeasonAttendance, timeZone: string): string {
 }
 
 // "2026-09-01" → that day at midnight in the guild's timezone.
-export function parseSeasonStart(input: string, timeZone: string): Date {
+export function parseSeasonStart(input: string, timeZone: string, lang: Lang = "en"): Date {
   const match = input.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const date = match ? zonedTime(Number(match[1]), Number(match[2]), Number(match[3]), 0, 0, timeZone) : null;
   const shown = date ? localParts(date, timeZone) : null;
-  if (!date || !shown || shown.month !== Number(match![2]) || shown.day !== Number(match![3])) throw new Error(`I couldn't read "${input}" as a date. Use YYYY-MM-DD, e.g. 2026-09-01.`);
+  if (!date || !shown || shown.month !== Number(match![2]) || shown.day !== Number(match![3])) throw new MemberAnswerError(lang === "fr" ? `Je ne lis pas « ${input} » comme une date. Écris YYYY-MM-DD, par exemple 2026-09-01.` : `I couldn't read "${input}" as a date. Use YYYY-MM-DD, e.g. 2026-09-01.`);
   return date;
 }
 
@@ -111,15 +113,16 @@ export function findSeason(database: SeasonDb, guildId: string, value: string): 
 
 // Starts a season and closes the one before it at the same moment, so seasons never overlap.
 export async function startSeason(
-  database: Pick<PrismaClient, "$transaction">, input: { guildId: string; name: string; startsAt: Date; createdBy: string }, now = new Date()
+  database: Pick<PrismaClient, "$transaction">, input: { guildId: string; name: string; startsAt: Date; createdBy: string; lang?: Lang }, now = new Date()
 ): Promise<RaidSeason> {
+  const refuse = (en: string, fr: string) => new MemberAnswerError(input.lang === "fr" ? fr : en);
   const name = input.name.trim();
-  if (!name) throw new Error("A season needs a name.");
-  if (input.startsAt.getTime() > now.getTime()) throw new Error("A season starts today or in the past.");
+  if (!name) throw refuse("A season needs a name.", "Une saison doit avoir un nom.");
+  if (input.startsAt.getTime() > now.getTime()) throw refuse("A season starts today or in the past.", "Une saison commence aujourd'hui ou dans le passé.");
   return database.$transaction(async (tx) => {
-    if (await findSeason(tx, input.guildId, name)) throw new Error(`There is already a season named "${name}".`);
+    if (await findSeason(tx, input.guildId, name)) throw refuse(`There is already a season named "${name}".`, `Il y a déjà une saison « ${name} ».`);
     const latest = await tx.raidSeason.findFirst({ where: { guildId: input.guildId }, orderBy: { startsAt: "desc" } });
-    if (latest && input.startsAt.getTime() <= latest.startsAt.getTime()) throw new Error(`A new season must start after "${latest.name}" started.`);
+    if (latest && input.startsAt.getTime() <= latest.startsAt.getTime()) throw refuse(`A new season must start after "${latest.name}" started.`, `Une nouvelle saison doit commencer après le début de « ${latest.name} ».`);
     if (latest && (!latest.endsAt || latest.endsAt.getTime() > input.startsAt.getTime())) {
       await tx.raidSeason.update({ where: { id: latest.id }, data: { endsAt: input.startsAt } });
     }

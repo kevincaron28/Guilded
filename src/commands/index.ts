@@ -37,6 +37,7 @@ import { statsFeedCommand, executeStatsFeed } from "./stats-feed.js";
 import { guildHealthCommand, executeGuildHealth } from "./guild-health.js";
 import { pollCommand, executePoll } from "./poll.js";
 import { statsCommand, statsPostsCommand, executeStats } from "./stats.js";
+import { executePostSwitches } from "./post-switches.js";
 import { bankCommand, executeBank } from "./bank.js";
 import { testRaidCommand, executeTestRaid } from "./testraid.js";
 import { craftCommand, executeCraft } from "./craft.js";
@@ -207,7 +208,7 @@ const officer = new MergedCommand("officer", "Officers: characters, roster, bank
     { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Not seen in game lately" },
     { command: guildHealthCommand, handler: executeGuildHealth, as: "guild", description: "Class mix, retention, alerts" },
     ...picks(gameRemindersCommand, executeGameReminders, { list: "games", remind: ["remind", "Remind one member to pick a game"], auto: ["auto-remind", "Automatic game reminders"] }),
-    { command: statsPostsCommand, handler: executeStats, as: "posts" }
+    { command: statsPostsCommand, handler: executePostSwitches, as: "posts" }
   ] },
   { command: exportCommand, handler: executeExport, as: "export" },
   { command: statsFeedCommand, handler: executeStatsFeed, as: "stats" },

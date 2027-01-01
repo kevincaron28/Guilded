@@ -219,7 +219,7 @@ describe("relaxed: the public level board (race to 60)", () => {
     const board = { rows, builtAt: NOW };
     const t = (en: string, fr: string) => (fr ? en : en);
     const html = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null, armory: true });
-    expect(html).toContain("Kev Caron</td>");
+    expect(html).toContain('<td class="wrap">Kev Caron<span class="sub">');
     expect(html).toContain("Addon Only <span class=\"tag\"");
     expect(html).toContain(">reported</span>");
     expect(html).toContain(">Armory</span>");

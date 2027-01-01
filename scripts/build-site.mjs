@@ -263,7 +263,7 @@ function languageAlternates(directory) {
     const canonical = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
     if (beacon && !path.includes("/creator/") && !html.includes("cloudflareinsights")) { html = html.replace("</head>", `${beacon}</head>`); writeFileSync(path, html); }
     // AdSense site ownership: Google's reviewer reads this tag in the page head (docs/plans/ADS_CONSENT.md). Inert on
-    // its own; the ad script itself only loads after a consent choice, on the Worker's allowed pages.
+    // its own; the Worker adds the ad script, non-personalised until the visitor accepts, on its allowed pages.
     if (/<head[\s>]/i.test(html) && !html.includes('name="google-adsense-account"')) { html = html.replace(/<head(\s[^>]*)?>/i, (head) => `${head}${ADSENSE_ACCOUNT}`); writeFileSync(path, html); }
     if (!canonical || !html.includes('data-fr=')) continue;
     const french = new URL(canonical);

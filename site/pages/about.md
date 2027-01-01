@@ -35,8 +35,9 @@ correct pages when the game changes. If you spot a mistake, [tell us](/contact/)
 ## How the site is paid for
 
 Guilded is free. The servers are paid for by voluntary tips and, on reading pages such as guides and articles, by
-advertising shown only after you make a consent choice. Supporters can [turn ads off](/supporter/). Ads never
-appear on downloads, sign-in or account pages, and buying support never changes a score or a ranking.
+advertising. Those ads are not personalised unless you press Accept on the banner (see the
+[privacy notice](/docs/PRIVACY.html)). Supporters can [turn ads off](/supporter/). Ads never appear on downloads,
+sign-in or account pages, and buying support never changes a score or a ranking.
 
 ## Your data
 

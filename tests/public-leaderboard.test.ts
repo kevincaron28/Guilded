@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardLimit, clearLeaderboardCaches, createLeaderboardPages, dungeonBoards, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
+import { boardLimit, clearLeaderboardCaches, createLeaderboardPages, dungeonBoards, filterGuildOverview, GUILD_COUNT, guildDungeonSummary, guildOverview, pageNumbers, rankCharacters, rankGuilds, rankRuns, readGuildOverviewFilters, readLeaderFilters, type GuildStats, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { ROUTE_BOSSES } from "../src/services/dungeon-bosses.js";
 import { guildPageStats, guildSlugs, unrankedReason } from "../src/services/guild-public-stats.js";
 import { characterKey } from "../companion/character-identity.mjs";
@@ -180,7 +180,6 @@ describe("leaderboard and personal pages", () => {
       expect(alliance.body).toContain("leaderboards/guild/quebec-gold");
       const horde = await request("GET", "/leaderboards/guilds/faction/horde/");
       expect(horde.status).toBe(200);
-      expect(horde.body).toContain("All guilds <span class=\"tag\">(0)</span>");
       expect(horde.body).toContain("No guild matches");
     });
     it("links a guild page's realm and faction tiles to those pages", async () => {
@@ -224,10 +223,13 @@ describe("leaderboard and personal pages", () => {
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toContain('<meta name="robots" content="noindex">');
     });
-    it("marks guild boards and filtered boards noindex, and keeps the plain boards indexable (22 Dec 2026)", async () => {
+    it("marks guild boards without a published page and filtered boards noindex, and keeps the plain boards indexable (22 Dec 2026)", async () => {
       const { request } = setup([], true);
       const noindex = '<meta name="robots" content="noindex">';
-      expect((await request("GET", "/leaderboards/guild/quebec-gold/")).body).toContain(noindex);
+      // One page per guild since 31 December 2026: what the officers of this guild published shows here, so search engines may list it.
+      expect((await request("GET", "/leaderboards/guild/quebec-gold/")).body).not.toContain(noindex);
+      expect((await request("GET", "/leaderboards/guild/quebec-gold/?period=week")).body).toContain(noindex);
+      expect((await request("GET", "/leaderboards/guild/private-guild/")).body).toContain(noindex);
       expect((await request("GET", "/leaderboards/?season=all&bracket=15-29")).body).toContain(noindex);
       const plain = (await request("GET", "/leaderboards/")).body;
       expect(plain).not.toContain(noindex);
@@ -237,9 +239,9 @@ describe("leaderboard and personal pages", () => {
   });
 
   describe("Get your guild on this board (marketing plan step 10)", () => {
-    it("shows the call to action under the title of character and guild pages, in English and French", async () => {
+    it("shows the call to action under the title of a guild page, and after the score on a player's, in English and French", async () => {
       const { request } = setup();
-      for (const path of ["/leaderboards/character/Kev-Doomhowl", "/leaderboards/guild/quebec-gold/"]) {
+      for (const path of ["/leaderboards/guild/quebec-gold/"]) {
         const en = (await request("GET", path)).body;
         const strip = en.indexOf('class="join-strip"');
         expect(strip).toBeGreaterThan(en.indexOf("<h1"));
@@ -247,6 +249,9 @@ describe("leaderboard and personal pages", () => {
         expect(en).toContain("Get your guild on this board");
         expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mettez votre guilde sur ce classement");
       }
+      const kev = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
+      expect(kev).not.toContain('class="join-strip"');
+      expect(kev.indexOf("Want your own page like this one?")).toBeGreaterThan(kev.indexOf("Score history"));
     });
     it("explains the guild rankings in writing, in English and French", async () => {
       const { request } = setup();
@@ -282,15 +287,16 @@ describe("leaderboard and personal pages", () => {
       expect(fr.body).toContain("score de donjon WoW Forever | Guilded</title>");
       expect(fr.body).toContain("https://worldofwarcraft.blizzard.com/fr-fr/forever/us/armory/guild/quebec-gold");
     });
-    it("titles a run page and a guild page, and keeps both out of search (guild boards noindex since 22 Dec 2026)", async () => {
+    it("titles a run page and a guild page, and keeps a run and a guild that asked for it out of search", async () => {
       const { request } = setup([], true);
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toMatch(/<title>Ragefire Chasm: 25:00 clear, score \d+, WoW Forever dungeon run \| Guilded<\/title>/);
       expect(run.body).not.toContain("application/ld+json");
+      expect(run.body).toContain('content="noindex"');
       const guild = await request("GET", "/leaderboards/guild/quebec-gold/");
       expect(guild.body).toContain("WoW Forever guild dungeon score and ranking | Guilded</title>");
       expect(guild.body).toContain("/armory/guild/quebec-gold");
-      expect(guild.body).toContain('content="noindex"');
+      expect(guild.body).not.toContain('content="noindex"');
       expect((await request("GET", "/leaderboards/guild/private-guild/")).body).toContain('content="noindex"');
     });
   });
@@ -301,8 +307,7 @@ describe("leaderboard and personal pages", () => {
       const page = await request("GET", "/leaderboards/dungeons/?dungeon=389&season=all");
       expect(page.body).toContain("Fastest clear");
       expect(page.body).toContain("First clear");
-      expect(page.body).toContain("All classes");
-      expect(page.body).toContain("class=Warrior");
+      expect(page.body).toContain('<option value="Warrior">');
       expect(page.body).toContain("role=TANK");
       expect((await request("GET", "/leaderboards/dungeons/?dungeon=389&season=all&class=Warrior")).body).toContain("Kev");
       expect((await request("GET", "/leaderboards/dungeons/?dungeon=389&season=all&lang=fr")).body).toContain("Première réussite");
@@ -554,7 +559,7 @@ describe("leaderboard and personal pages", () => {
     expect(data.topRuns.map((run) => run.score)).toContain(185);
     expect(summary.body).not.toMatch(/Kev|Amy|Bad/);
     const board = await request("GET", "/leaderboards/dungeons/?lang=fr");
-    expect(board.body).toContain("<summary>Comment les scores sont calculés</summary>");
+    expect(board.body).toContain('<a href="/forever/leaderboards/scoring/?lang=fr">Comment les scores sont calculés →</a>');
   });
 
   // The homepage "Recent activity" carousel (beta): newest public runs and raid kills, each with its own card picture.
@@ -621,6 +626,60 @@ describe("leaderboard and personal pages", () => {
     expect(nobody.player).toEqual({ brackets: [], runs: [] });
   });
 
+  // The five leaderboard upgrades on the phone (Kevin, 31 December 2026): new answers, asked for by name, in the website's own words.
+  it("gives the phone the runs a score adds up and the easiest next points only with ?detail=1", async () => {
+    const { request } = setup();
+    type Detail = { player: { brackets: { key: string; points: number; counted?: { runId: string; dungeon: string; points: number; durationSec: number }[] }[]; next?: string | null } };
+    const ask = async (extra: string) => JSON.parse((await request("GET", `/leaderboards/boards.json?lang=en&player=Kev${extra}`)).body) as Detail;
+    const plain = await ask("");
+    expect("next" in plain.player).toBe(false);
+    for (const row of plain.player.brackets) expect(row.counted).toBeUndefined();
+    const detailed = await ask("&detail=1");
+    expect(detailed.player.brackets.length).toBeGreaterThan(0);
+    for (const row of detailed.player.brackets) {
+      expect(row.counted!.reduce((sum, run) => sum + run.points, 0)).toBe(row.points);
+      expect(row.counted!.map((run) => run.points)).toEqual(row.counted!.map((run) => run.points).sort((a, b) => b - a));
+    }
+    const page = (await request("GET", "/leaderboards/character/Kev?lang=en")).body;
+    expect(detailed.player.next).toBeTruthy();
+    expect(page).toContain(detailed.player.next!);
+    expect(JSON.parse((await request("GET", "/leaderboards/boards.json?player=Nobody%20Here&detail=1")).body).player).toEqual({ brackets: [], runs: [], next: null });
+  });
+
+  it("gives the phone one dungeon's runs, each one once, with its score in words", async () => {
+    const { request } = setup();
+    const runs = JSON.parse((await request("GET", "/leaderboards/dungeon-runs.json?lang=en&dungeon=389")).body) as { instanceId: number; total: number; wings: unknown[];
+      runs: { runId: string; rank: number | null; points: number | null; pace: string | null; targetSec: number | null; durationSec: number; players: { name: string }[] }[] };
+    expect(runs.instanceId).toBe(389);
+    expect(runs.runs.length).toBeGreaterThan(0);
+    expect(new Set(runs.runs.map((run) => run.runId)).size).toBe(runs.runs.length);
+    const scored = runs.runs.filter((run) => run.points !== null);
+    expect(scored.map((run) => run.rank)).toEqual(scored.map((_, i) => i + 1));
+    for (const run of scored) { expect(run.pace).toMatch(/target/i); expect(run.targetSec).toBeGreaterThan(0); expect(run.players.length).toBeGreaterThan(0); }
+    const first = (await request("GET", `/leaderboards/run/${scored[0]!.runId}?lang=en`)).body;
+    expect(first).toContain(scored[0]!.pace!);
+    const list = JSON.parse((await request("GET", "/leaderboards/dungeon-runs.json?lang=en")).body) as { brackets: { key: string }[]; dungeons: { instanceId: number; name: string; bracket: string | null; runs: number; record: { durationSec: number; players: string[] } | null }[] };
+    const chasm = list.dungeons.find((row) => row.instanceId === 389)!;
+    expect(chasm).toMatchObject({ name: "Ragefire Chasm", runs: runs.total });
+    expect(list.brackets.map((b) => b.key)).toContain(chasm.bracket);
+    expect(chasm.record!.durationSec).toBe(Math.min(...runs.runs.map((run) => run.durationSec)));
+    expect((await request("POST", "/leaderboards/dungeon-runs.json?dungeon=389")).status).not.toBe(200);
+  });
+
+  it("gives the phone the scoring page's formula, example and targets in both languages", async () => {
+    const { request } = setup();
+    for (const lang of ["en", "fr"] as const) {
+      const page = (await request("GET", `/leaderboards/scoring/?lang=${lang}`)).body;
+      const answer = JSON.parse((await request("GET", `/leaderboards/scoring.json?lang=${lang}`)).body) as { formula: string; scale: unknown; steps: { label: string; points: number }[]; example: { points: number; pace: string } | null; best: string[]; targets: { bracket: string; dungeons: { name: string; targetSec: number }[] }[] };
+      expect(answer.scale).toEqual({ min: 50, target: 200, max: 400 });
+      expect(page).toContain(answer.formula);
+      for (const step of answer.steps) expect(page).toContain(`<span>${step.label}</span><b>${step.points}</b>`);
+      expect(answer.best.length).toBeGreaterThan(0);
+      expect(answer.targets.length).toBeGreaterThan(0);
+      for (const group of answer.targets) { expect(page).toContain(group.bracket); expect(group.dungeons.every((d) => d.targetSec > 0)).toBe(true); }
+    }
+  });
+
   it("reads the phone board length between 10 and 50", () => {
     expect(boardLimit(null)).toBe(10);
     expect(boardLimit("abc")).toBe(10);
@@ -673,19 +732,25 @@ describe("leaderboard and personal pages", () => {
     expect(home.body).toContain("21:40");
     const dungeon = await request("GET", "/leaderboards/?dungeon=389&lang=fr");
     expect(dungeon.body).toContain("Classements des donjons");
-    expect(dungeon.body.indexOf(">Kev<")).toBeLessThan(dungeon.body.indexOf(">Amy<"));
+    // Each run once, best score first, with its party; a row opens the run.
+    expect(dungeon.body.match(/class="run-link"/g)).toHaveLength(2);
+    expect(dungeon.body.indexOf("/leaderboards/run/b?")).toBeLessThan(dungeon.body.indexOf("/leaderboards/run/a?"));
+    expect(dungeon.body).toContain(">Kev</a>");
     expect(dungeon.body).not.toContain("<b>Bad</b>");
     expect(dungeon.body).not.toContain("Confirmé par le groupe");
     const priests = await request("GET", "/leaderboards/?dungeon=389&class=Priest");
-    expect(priests.body).toContain(">Amy<");
-    expect(priests.body.match(/<tr class="rk[^"]*"><td>\d+<\/td>/g)).toHaveLength(1);
+    expect(priests.body).toMatch(/class="char c-priest"[^>]*>(?:<[^>]+>)*Amy</);
+    expect(priests.body.match(/<tr class="rk[^"]*"><td>/g)).toHaveLength(1);
     const kev = await request("GET", "/leaderboards/character/Kev-Doomhowl");
     expect(kev.status).toBe(200);
     expect(kev.body).toContain("Best run per dungeon");
-    expect(kev.body).toContain(">Overall</div>");
+    // The page opens on the score: before the gear, the role scores and everything else, and the total is written once on the page itself.
+    expect(kev.body.indexOf('class="pscore"')).toBeGreaterThan(kev.body.indexOf("<h1"));
+    expect(kev.body.indexOf('class="pscore"')).toBeLessThan(kev.body.indexOf("<h2"));
+    expect(kev.body).not.toContain(">Overall</div>");
     expect(kev.body).toContain(">Healer");
     const board = await request("GET", "/leaderboards/characters/?lang=fr");
-    expect(board.body).toContain(">Global</a>");
+    expect(board.body).toContain(">Tous les rôles</a>");
     expect(board.body).toContain("role=TANK");
     expect((await request("GET", "/leaderboards/character/Nobody")).status).toBe(404);
   });
@@ -695,64 +760,71 @@ describe("leaderboard and personal pages", () => {
     const scarlet = leaderRun("s", 1500, [player("Kev", "Warrior", "TANK", 28)], { instanceId: 189, dungeonName: "Monastère écarlate",
       evidence: { startedAt: new Date(NOW.getTime() - 3_000_000), completedBy: "final boss", encounters: [{ name: "Herod", success: true, at: 1 }] } as never });
     const { request } = setup([deadmines("d1", "Mortemines", 2000), deadmines("d2", "The Deadmines", 2100), scarlet]);
-    const en = await request("GET", "/leaderboards/dungeons/?lang=en");
+    const en = await request("GET", "/leaderboards/dungeons/?lang=en&bracket=all");
     const records = en.body.slice(en.body.indexOf("Dungeon records"));
     expect(records).toContain(">The Deadmines</a>");
     expect(records).not.toContain("Mortemines");
-    expect(records).toContain("Scarlet Monastery");
+    // An unscored run holds no record, but its dungeon can still be picked in the filters, under its English name.
+    expect(en.body).toContain(">Scarlet Monastery");
     expect(records).not.toContain("Monastère");
-    const fr = await request("GET", "/leaderboards/dungeons/?lang=fr");
+    const fr = await request("GET", "/leaderboards/dungeons/?lang=fr&bracket=all");
     const frRecords = fr.body.slice(fr.body.indexOf("Records des donjons"));
     expect(frRecords).toContain(">The Deadmines</a>");
     expect(frRecords).not.toContain("Mortemines");
-    expect(frRecords).toContain("Scarlet Monastery");
+    expect(fr.body).toContain(">Scarlet Monastery");
     const run = await request("GET", "/leaderboards/run/d1");
     if (run.status === 200) expect(run.body).toContain("The Deadmines");
   });
 
-  it("lists each dungeon's fastest record runs, folded per dungeon (website pick WP2)", async () => {
+  it("gives every page with a ranking list the styles the list needs", async () => {
+    const { request } = setup();
+    for (const path of ["/leaderboards/", "/leaderboards/dungeons/", "/leaderboards/dungeons/?dungeon=389", "/leaderboards/characters/", "/leaderboards/guilds/", "/leaderboards/guild/quebec-gold", "/leaderboards/character/Kev-Doomhowl", "/leaderboards/run/b", "/leaderboards/scoring/"]) {
+      const { body } = await request("GET", path);
+      if (body.includes('<table class="rank-list">')) expect(body, path).toContain("table.rank-list{");
+    }
+    expect((await request("GET", "/leaderboards/character/Kev-Doomhowl")).body).toContain('<table class="rank-list">');
+  });
+
+  it("lists each run of a dungeon once, best score first, the unscored last without a place (upgrade 4, 31 December 2026)", async () => {
     const deadmines = (id: string, sec: number) => leaderRun(id, sec, [player("Kev", "Warrior", "TANK", 20), player("Amy", "Priest", "HEALER", 20)], { instanceId: 36, dungeonName: "The Deadmines" });
-    const runs = [deadmines("d1", 2000), deadmines("d2", 1900), deadmines("d3", 2300), deadmines("d4", 2100), deadmines("d5", 2200), deadmines("d6", 2400)];
+    const runs = [deadmines("d1", 2000), deadmines("d2", 1900), deadmines("d3", 2300), leaderRun("d4", 1000, [player("Kev", "Warrior", "TANK", 60)], { instanceId: 36, dungeonName: "The Deadmines" })];
+    expect(rankRuns(runs, { ...publicRules(), evidencePolicy: "current-v1" }).map((row) => [row.run.runId, row.rank])).toEqual([["d2", 1], ["d1", 2], ["d3", 3]]);
+    expect(rankRuns(runs, publicRules()).map((row) => [row.run.runId, row.rank])).toEqual([["d2", 1], ["d1", 2], ["d3", 3], ["d4", null]]);
     const { request } = setup(runs);
-    const en = await request("GET", "/leaderboards/dungeons/?lang=en");
-    const all = en.body.slice(en.body.indexOf("Fastest runs by dungeon"));
-    expect(all).toContain('<details class="fastest">');
-    const from = all.indexOf("<b>The Deadmines</b>");
-    expect(from).toBeGreaterThan(-1);
-    const part = all.slice(from, all.indexOf("</details>", from));
-    expect(part).toContain("record 31:40");
-    expect(part.indexOf("/leaderboards/run/d2")).toBeGreaterThan(-1);
-    expect(part.indexOf("/leaderboards/run/d2")).toBeLessThan(part.indexOf("/leaderboards/run/d1"));
-    expect(part).not.toContain("/leaderboards/run/d6");
-    expect(part).toContain("dungeon=36");
-    const fr = await request("GET", "/leaderboards/dungeons/?lang=fr");
-    expect(fr.body).toContain("Essais les plus rapides par donjon");
+    const { body } = await request("GET", "/leaderboards/dungeons/?dungeon=36&lang=en");
+    expect(body.match(/class="run-link"/g)).toHaveLength(3);
+    expect(body).toContain("The Deadmines</h1>");
+    expect(body).toMatch(/target \d+:\d\d/);
+    // The records list names who holds each record and opens the dungeon.
+    const records = (await request("GET", "/leaderboards/dungeons/?lang=en")).body;
+    expect(records).toContain('<td class="num v">31:40</td>');
+    expect(records).toContain("dungeon=36");
   });
 
   it("shows scores, top runs this week, class colours, confirmation badges and history", async () => {
     const { request } = setup();
     const home = await request("GET", "/leaderboards/dungeons/");
     expect(home.body).toContain("Top runs this week");
-    expect(home.body).toContain("A weekly snapshot; character and guild rankings below use your selected period.");
     expect(home.body).toContain("Selected period");
     expect(home.body).toContain('name="edition" value="forever"');
     expect(home.body).not.toContain('<select id="edition"');
     expect(home.body).toContain("Guilded · Season 1</p>");
+    // The first thing under the pickers is the list of records; what explains the page comes after the rankings.
+    expect(home.body.indexOf("Dungeon records")).toBeLessThan(home.body.indexOf("Top runs this week"));
+    expect(home.body.indexOf("Top guilds")).toBeLessThan(home.body.indexOf("Selected period"));
     // Ragefire Chasm: target 20:00 (provisional plan); 21:40 scores round(200 x 1200 / 1300) = 185.
-    expect(home.body).toContain('<td class="num score">185</td>');
+    expect(home.body).toContain('<td class="num v score">185</td>');
     expect(home.body).toContain('class="char c-warrior"');
     expect(home.body).not.toMatch(/Confirmed by party|1 upload|older check|evidence/i);
     expect(home.body).not.toContain("<script");
     const beta = await request("GET", "/leaderboards/?season=beta&lang=fr");
     expect(beta.body).toContain("Bêta (avant la saison 1)");
-    expect(beta.body).toContain('<td class="num score">240</td>');
+    expect(beta.body).toContain('<td class="num v score">240</td>');
     const realm = await request("GET", "/leaderboards/?realm=Elsewhere");
     expect(realm.body).not.toContain('class="char c-warrior"');
     expect(realm.body).toContain("No rated standard dungeon run this week yet.");
     expect(realm.body).not.toContain("Top runs this week");
     const kev = await request("GET", "/leaderboards/character/Kev-Doomhowl");
-    expect(kev.body).toContain(">Routes</h2>");
-    expect(kev.body).toContain("with a public best time.");
     expect(kev.body).toContain("Score history");
     expect(kev.body).toContain("Beta (before Season 1)");
     expect(kev.body).toContain('class="meter"');
@@ -761,17 +833,14 @@ describe("leaderboard and personal pages", () => {
     expect(kev.body).toContain('<meta property="og:image" content="https://guildedwow.com/forever/leaderboards/character/Kev-Doomhowl/card.png">');
     expect(home.body).toContain('<meta property="og:title" content="');
     expect(home.body).toContain("Top guilds");
-    expect(home.body).toContain('class="bracket-switch"');
-    expect(home.body.match(/<h2>Levels 15–29/g)).toHaveLength(1);
-    expect(home.body).not.toMatch(/<h2>Levels 30–44/);
+    expect(home.body).toContain('aria-label="Levels: Levels 15–29"');
+    expect(home.body.match(/<h2>Top characters · Levels 15–29/g)).toHaveLength(1);
+    expect(home.body).not.toMatch(/<h2>Top characters · Levels 30–44/);
     expect(home.body).toContain('class="class-name c-warrior">Warrior</span>');
     expect(home.body).not.toContain("<th>Class</th>");
     expect(home.body).not.toContain(">WARRIOR<");
     for (const row of home.body.match(/<tr>[\s\S]*?<\/tr>/g) ?? []) expect(row).not.toContain("WoW Forever");
-    const scoreAt = home.body.indexOf('<td class="num score">');
-    expect(scoreAt).toBeGreaterThan(0);
-    expect(home.body.indexOf('id="season"')).toBeGreaterThan(scoreAt);
-    expect(home.body).toContain("table.rank-cards");
+    expect(home.body).toContain('<table class="rank-list">');
     expect(home.body).toContain('rel="canonical" href="https://guildedwow.com/forever/leaderboards/dungeons/"');
     expect(home.body).toContain('hreflang="fr" href="https://guildedwow.com/fr/forever/leaderboards/dungeons/"');
     expect(home.body).toContain(">This week</a>");
@@ -782,11 +851,11 @@ describe("leaderboard and personal pages", () => {
     expect(guilds.status).toBe(200);
     expect(guilds.body).toContain("Classement des guildes");
     expect(guilds.body).toMatch(/<td><span class="medal m1" aria-label="#1">1<\/span><\/td><td(?: class="wrap")?><a href="\/forever\/leaderboards\/guild\/quebec-gold\?lang=fr">Quebec Gold<\/a>/);
-    expect(guilds.body).toContain('href="/g/quebec-gold/"');
-    expect(guilds.body).toContain('class="crumbs"');
+    // One page per guild (31 Dec 2026): the guild's name is the only link to it.
+    expect(guilds.body).not.toContain('href="/g/');
     const season = await request("GET", "/leaderboards/guild/quebec-gold/");
     expect(season.body).toContain("#1 / 1");
-    expect(season.body).toContain("Guild page →");
+    expect(season.body).not.toContain('href="/g/');
     expect(season.body).not.toContain("<b>Bad</b>");
     const guild = await request("GET", "/leaderboards/guild/quebec-gold?period=week");
     expect(guild.status).toBe(200);
@@ -807,7 +876,7 @@ describe("leaderboard and personal pages", () => {
     expect(page.body).toContain("Ragefire Chasm");
     expect(page.body).toContain(">Record<");
     const rows = await request("GET", "/leaderboards/characters/?bracket=15-29");
-    expect(rows.body).toContain('class="tag guild-tag">&lt;<a href="/forever/leaderboards/guild/quebec-gold');
+    expect(rows.body).toContain('<span class="guild-tag"><a href="/forever/leaderboards/guild/quebec-gold');
     expect(rows.body).not.toContain("guild/g1");
   });
 
@@ -824,7 +893,6 @@ describe("leaderboard and personal pages", () => {
     expect(none.body).toContain("Nothing matches");
     const fr = await request("GET", "/leaderboards/characters/?lang=fr&q=amy");
     expect(fr.body).toContain("Effacer la recherche");
-    expect((await request("GET", "/leaderboards/dungeons/?lang=en")).body).toContain('action="/leaderboards/characters/" role="search"');
   });
 
   it("serves guild JSON with the rank, dungeons and no ids", async () => {
@@ -843,9 +911,9 @@ describe("leaderboard and personal pages", () => {
   it("shows the guild table, character rankings with medals and a run page with its party", async () => {
     const { request } = setup();
     const guilds = await request("GET", "/leaderboards/guilds/?lang=en");
-    expect(guilds.body).toContain("All guilds");
+    expect(guilds.body.indexOf('<table class="rank-list">')).toBeLessThan(guilds.body.indexOf("About these rankings"));
     expect(guilds.body).toContain('class="fac-alliance"');
-    expect(guilds.body).toContain('<td class="num">12</td>');
+    expect((await request("GET", "/leaderboards/guilds/?lang=en&sort=members")).body).toContain('<td class="num v score">12</td>');
     expect(guilds.body).toContain("Gear score is not shown");
     expect(guilds.body).toContain('name="faction"');
     expect((await request("GET", "/leaderboards/guilds/?q=nothing")).body).toContain("No guild matches these filters.");
@@ -899,12 +967,9 @@ describe("leaderboard and personal pages", () => {
 
   it("lists every wing in the website's dungeon records, and keeps the phone's list one per dungeon", async () => {
     const { request } = setup(wingRuns(), false, winterSeasons(), WINTER);
-    const { body } = await request("GET", "/leaderboards/dungeons/?lang=en");
-    const records = body.slice(body.indexOf("<h2>Dungeon records"), body.indexOf("<h2>Fastest runs by dungeon"));
-    const fastest = body.slice(body.indexOf("<h2>Fastest runs by dungeon"));
-    for (const name of WING_NAMES) { expect(records).toContain(`>${name}</a>`); expect(fastest).toContain(`<b>${name}</b>`); }
-    const service = fastest.slice(fastest.indexOf(`<b>${WING_NAMES[2]}</b>`)).split("</details>")[0]!;
-    expect(service).toContain("/run/s1"); expect(service).toContain("/run/s3"); expect(service).not.toContain("/run/s2");
+    const { body } = await request("GET", "/leaderboards/dungeons/?lang=en&bracket=all");
+    const records = body.slice(body.indexOf("Dungeon records</h2>"));
+    for (const name of WING_NAMES) expect(records.split(`>${name}</a>`)).toHaveLength(2);
     const select = /<select id="dungeon"[\s\S]*?<\/select>/.exec(body)![0];
     expect(select.match(/value="329"/g)).toHaveLength(1);
     expect(dungeonBoards(wingRuns(), publicRules(), "en").map((d) => d.instanceId)).toEqual([189, 329]);

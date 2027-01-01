@@ -1511,7 +1511,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
     try {
       await handleOfficerPanel(interaction);
     } catch (error) {

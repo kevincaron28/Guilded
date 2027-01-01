@@ -84,7 +84,7 @@ export const TARGETS = {
     { name: "bot via website", url: `${SITE}/health`, problem: healthProblem },
     { name: "website", url: `${SITE}/`, problem: contains("Guilded") },
     { name: "creator page", url: "https://kcaron.top/", problem: contains("K Caron Projects") },
-    { name: "guild page", url: `${SITE}/g/quebec-gold/`, problem: contains("Quebec Gold") },
+    { name: "guild page", url: `${SITE}/g/quebec-gold/`, problem: (body) => (/Qu[eé]bec Gold/.test(body) ? null : 'page without "Quebec Gold"') },
     { name: "leaderboards", url: `${SITE}/leaderboards/?lang=en`, problem: contains("WoW Forever leaderboards"), repeat: true },
     { name: "guild directory", url: `${SITE}/recruitment/guilds/?lang=en`, problem: contains("Find a guild") }
   ],

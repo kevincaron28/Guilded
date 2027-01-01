@@ -6,7 +6,8 @@ import sharp from "sharp";
 import { raidArtKey } from "../src/services/end-cards.js";
 import { GUILD_BANNER_THEMES, guildBanner } from "../src/services/guild-banner.js";
 import { dungeonArtKey, dungeonHeader, dungeonThumb } from "../src/services/dungeon-thumb.js";
-import { emptyBox, notFoundBody, podium, sectionArt, type EmptyArt } from "../src/services/leaderboard-hub.js";
+import { boardHead } from "../src/services/leaderboard-board.js";
+import { emptyBox, notFoundBody, podium, type EmptyArt } from "../src/services/leaderboard-hub.js";
 import { PANEL_ARTS, panelArtUrl } from "../src/services/panel-art.js";
 
 const t = (en: string, fr: string) => (fr ? en : en);
@@ -38,16 +39,16 @@ describe("dungeon pictures on the website", () => {
     expect(dungeonArtKey("Les Mortemines", "Deadmines")).toBe("deadmines");
     expect(dungeonThumb("The Deadmines")).toContain('width="64" height="34" loading="lazy"');
     expect(dungeonThumb("Nowhere Special")).toContain('class="dthumb ph"');
-    const head = dungeonHeader("Deadmines", ["Levels 15–25"], "The Deadmines");
+    const head = dungeonHeader("Dungeons", "Deadmines", ["Levels 15–25"], "The Deadmines");
     expect(head).toContain("/images/dungeons/deadmines-1200.webp");
-    expect(head).toContain('width="1200" height="315"');
-    expect(dungeonHeader("Nowhere", [], "Nowhere")).toContain("plain");
+    expect(head).toContain('width="1200" height="630"');
+    expect(dungeonHeader("Dungeons", "Nowhere", [], "Nowhere")).not.toContain("<img");
   });
   it("every picture the leaderboard markup names exists in the site or the thumbnails", async () => {
     const keys = new Set(readdirSync("site/dungeon-art").map((name) => name.replace(/\.jpg$/, "")));
     const html = [
-      dungeonThumb("Scholomance"), dungeonHeader("Scholomance", [], "Scholomance"),
-      sectionArt("pvp"), sectionArt("dungeons"), guildBanner("g1"), ...GUILD_BANNER_THEMES.map((theme) => guildBanner(theme)),
+      dungeonThumb("Scholomance"), dungeonHeader("Dungeons", "Scholomance", [], "Scholomance"),
+      ...(["dungeons", "players", "duels", "guilds", "pvp", "raids"] as const).map((art) => boardHead(art, "Guilded", "x")), guildBanner("g1"), ...GUILD_BANNER_THEMES.map((theme) => guildBanner(theme)),
       podium([{ name: "A", value: "10" }, { name: "B", value: "9" }, { name: "C", value: "8" }]),
       notFoundBody(t, "en"),
       ...(["duel", "runs", "notfound", "search", "guild", "pvp", "season"] as EmptyArt[]).map((art) => emptyBox("x", [], art))

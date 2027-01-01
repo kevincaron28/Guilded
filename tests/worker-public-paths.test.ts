@@ -34,6 +34,18 @@ describe("public addresses keep answering", () => {
     }
   });
 
+  it("passes a guild page's data to the phone app, and nothing else under /g/", async () => {
+    const upstream = vi.fn(async (url: string) => new Response(JSON.stringify({ asked: new URL(url).pathname }), { headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", upstream);
+    const answer = await worker.fetch(new Request("https://guildedwow.com/g/quebec-gold/guild.json", { headers: { accept: "application/json" } }), env);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ asked: "/g/quebec-gold/guild.json" });
+    upstream.mockClear();
+    for (const path of ["/g/quebec-gold/other.json", "/g/quebec-gold/x/guild.json", "/g/guild.json"]) expect((await visit("guildedwow.com", path)).status, path).toBe(404);
+    expect((await visit("kcaron.top", "/g/quebec-gold/guild.json")).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
   it("keeps the creator domain (kcaron.top) to its own page: Guilded's data pages are 404 there by design", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("bot")));
     expect((await visit("kcaron.top", "/")).status).toBe(200);

@@ -2,22 +2,24 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "../cache";
 import { classLabel, formatWhen, t, type Lang } from "../i18n";
-import { Card, ClassName, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, StatTile, colors, useOnPull } from "../ui";
+import { Card, ClassName, EmptyState, LastUpdated, RankNumber, RetryCard, StatTile, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useBack } from "../useBack";
 import { useCachedResource } from "../useCachedResource";
-import { fetchDuelRecord, fetchStanding, runTime, type DuelRecord, type DungeonStanding } from "./characterData";
+import { fetchDuelRecord, fetchStanding, runTime, type BracketRank, type DuelRecord, type DungeonStanding } from "./characterData";
+import { placeWords } from "../leaderboards";
 import { CharacterSheetCard } from "../stats/CharacterSheetCard";
+import { BackLine } from "../stats/ScoreParts";
 import { ShareButton } from "../v1/quick/ShareButton";
 import { characterShareMessage, characterShareUrl } from "../v1/quick/share";
-import { RUN_ROWS, bestByDungeon, bestRunIndex, characterSummary, cw, topPercent, websiteSearchUrl, winRate } from "./characterView";
+import { RUN_ROWS, bestByDungeon, bestRunIndex, cw, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
 
-// "My character" (phone app 0.6.0), opened from My characters on the Me tab: dungeon rank per level bracket, recent rated runs,
-// the duel record and a line about badges. Public numbers from the leaderboards (boards.json and duels.json with ?player=).
+// "My character" (phone app 0.6.0), opened from My characters on the Me tab and from every ranking: the dungeon score first, then gear
+// (folded), the other level ranges, recent rated runs, the duel record and a line about badges. Public numbers from the leaderboards (boards.json and duels.json with ?player=).
 
 const words = {
   back: { en: "My characters", fr: "Mes personnages" },
-  dungeons: { en: "DUNGEON RANK", fr: "RANG EN DONJON" },
+  dungeons: { en: "OTHER LEVEL RANGES", fr: "AUTRES TRANCHES DE NIVEAUX" },
   of: { en: "of {n}", fr: "sur {n}" },
   points: { en: "points", fr: "points" },
   noRank: { en: "No rated dungeon run this season yet.", fr: "Aucun donjon coté cette saison pour l'instant." },
@@ -52,54 +54,48 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
   const site = websiteSearchUrl(name);
   const [allRuns, setAllRuns] = useState(false);
   const feed = useCachedResource<Numbers>(cacheKey("character", origin, lang, name.toLowerCase()), async () => {
-    const [standing, duels] = await Promise.all([fetchStanding(origin, name, lang), fetchDuelRecord(origin, name, lang)]);
+    const [standing, duels] = await Promise.all([fetchStanding(origin, name, lang, true), fetchDuelRecord(origin, name, lang)]);
     return { standing, duels };
   }, isNumbers);
   useOnPull(feed.reload);
   const data = feed.data;
-  const summary = data ? characterSummary(data.standing, data.duels) : null;
+  const lead = leadBracket(data?.standing ?? null);
+  const others = (data?.standing?.brackets ?? []).filter((b) => b !== lead);
   const runs = data?.standing?.runs ?? [];
   const bestRun = bestRunIndex(runs);
   const shownRuns = allRuns ? runs : runs.slice(0, RUN_ROWS);
   const bests = bestByDungeon(runs);
   return <>
-    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel ?? w("back", lang)} style={[common.textButton, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
-      <Glyph name="back" /><Text style={common.textButtonLabel}>{backLabel ?? w("back", lang)}</Text>
-    </Pressable>
-    <View style={common.titleRow}>
+    <BackLine label={backLabel ?? w("back", lang)} onBack={onBack} />
+    <View style={[common.titleRow, { alignItems: "center" }]}>
       <ClassName name={name} className={className} style={{ fontSize: 26, fontWeight: "700", flexShrink: 1 }} />
       {link ? <ShareButton lang={lang} message={characterShareMessage(name, link, lang)} url={link} /> : null}
-      {favourite ? <Pressable onPress={favourite.toggle} accessibilityRole="button" accessibilityState={{ selected: favourite.on }} hitSlop={8} style={[common.lang, favourite.on && common.langOn]}>
+      {favourite ? <Pressable onPress={favourite.toggle} accessibilityRole="button" accessibilityState={{ selected: favourite.on }} hitSlop={8} style={[common.lang, { paddingHorizontal: 10 }, favourite.on && common.langOn]}>
         <Text style={[common.langText, favourite.on && common.langTextOn]}>{w(favourite.on ? "following" : "follow", lang)}</Text>
       </Pressable> : null}
     </View>
     <Text style={common.muted}>{[classLabel(className, lang), level ? `${t(lang, "level")} ${level}` : null, data?.standing?.season].filter(Boolean).join(" · ")}</Text>
-    {site ? <Pressable onPress={() => void Linking.openURL(site).catch(() => {})} accessibilityRole="link" style={[common.textButton, { alignSelf: "flex-start" }]}>
-      <Text style={common.textButtonLabel}>{cw(lang, "website")} ↗</Text>
-    </Pressable> : null}
-    {header}
-    {summary && (summary.best || summary.rating !== null || summary.runs) ? <View style={styles.summary}>
-      {summary.best ? <StatTile value={`#${summary.best.rank}`} label={`${cw(lang, "summaryRank")} · ${summary.best.name}`} /> : null}
-      {summary.rating !== null ? <StatTile value={summary.rating} label={cw(lang, "summaryRating")} /> : null}
-      <StatTile value={summary.runs} label={cw(lang, "summaryRuns")} />
-    </View> : null}
-    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
-    <CharacterSheetCard lang={lang} origin={origin} name={name} />
+    {!data ? header : null}
     {!data && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />
       : !data ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 16 }} />
       : <>
-        <Text style={common.label}>{w("dungeons", lang)}</Text>
-        {!data.standing || data.standing.brackets.length === 0 ? <EmptyState art="runs" boxed message={w("noRank", lang)} /> : <Card>
-          {data.standing.brackets.map((b) => <View key={b.key} style={common.row} accessible accessibilityLabel={`${b.name}, #${b.rank} ${w("of", lang).replace("{n}", String(b.of))}, ${b.points} ${w("points", lang)}`}>
-            <RankNumber rank={b.rank} />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={common.body}>{b.name}</Text>
-              <Text style={common.muted}>{`#${b.rank} ${w("of", lang).replace("{n}", String(b.of))}`}{(() => { const pct = topPercent(b.rank, b.of); return pct ? ` · ${cw(lang, "top", { n: pct })}` : ""; })()}</Text>
-              {(() => { const pct = topPercent(b.rank, b.of); return pct ? <View style={styles.barTrack}><View style={[styles.barFill, { width: `${Math.max(4, 100 - pct + 1)}%` }]} /></View> : null; })()}
-            </View>
-            <Text style={[common.body, { color: colors.green, fontWeight: "700" }]}>{b.points}</Text>
-          </View>)}
-        </Card>}
+        {lead ? <ScoreCard lang={lang} lead={lead} next={data.standing?.next ?? null} /> : <EmptyState art="runs" boxed message={w("noRank", lang)} />}
+        {header}
+        <CharacterSheetCard lang={lang} origin={origin} name={name} />
+        {others.length ? <>
+          <Text style={common.label}>{w("dungeons", lang)}</Text>
+          <Card>
+            {others.map((b) => <View key={b.key} style={common.row} accessible accessibilityLabel={`${b.name}, #${b.rank} ${w("of", lang).replace("{n}", String(b.of))}, ${b.points} ${w("points", lang)}`}>
+              <RankNumber rank={b.rank} />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={common.body}>{b.name}</Text>
+                <Text style={common.muted}>{`#${b.rank} ${w("of", lang).replace("{n}", String(b.of))}`}{(() => { const pct = topPercent(b.rank, b.of); return pct ? ` · ${cw(lang, "top", { n: pct })}` : ""; })()}</Text>
+                {(() => { const pct = topPercent(b.rank, b.of); return pct ? <View style={styles.barTrack}><View style={[styles.barFill, { width: `${Math.max(4, 100 - pct + 1)}%` }]} /></View> : null; })()}
+              </View>
+              <Text style={[common.body, { color: colors.green, fontWeight: "700" }]}>{b.points}</Text>
+            </View>)}
+          </Card>
+        </> : null}
         {data.standing && data.standing.runs.length ? <>
           <Text style={common.label}>{w("runs", lang)}</Text>
           <Card>{shownRuns.map((run, i) => <View key={`${run.endedAt}-${i}`} style={[common.row, i === bestRun && styles.bestRow]}>
@@ -136,11 +132,39 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
         </Card>}
         {backLabel ? null : <Text style={common.muted}>{w("badges", lang)}</Text>}
       </>}
+    {site ? <Pressable onPress={() => void Linking.openURL(site).catch(() => {})} accessibilityRole="link" style={[common.textButton, { alignSelf: "flex-start" }]}>
+      <Text style={common.textButtonLabel}>{cw(lang, "website")} ↗</Text>
+    </Pressable> : null}
+    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
   </>;
 }
 
+/** The score this page opens on (leaderboard upgrade 3, 31 December 2026): its place, the runs it adds up, then the easiest next points. */
+function ScoreCard({ lang, lead, next }: { lang: Lang; lead: BracketRank; next: string | null }) {
+  const pct = topPercent(lead.rank, lead.of);
+  const counted = lead.counted ?? [];
+  return <Card>
+    <Text style={styles.eyebrow}>{`${cw(lang, "score")} · ${lead.name.toUpperCase()}`}</Text>
+    <View style={styles.scoreTop}>
+      <Text style={styles.big}>{lead.points}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.place}>{placeWords(lead.rank, lead.of, lang)}{lead.rank > 3 && pct && pct <= 50 ? ` · ${cw(lang, "top", { n: pct })}` : ""}</Text>
+        {counted.length ? <Text style={common.muted}>{counted.length === 1 ? cw(lang, "counted1") : cw(lang, "counted", { n: counted.length })}</Text> : null}
+      </View>
+    </View>
+    {counted.map((run) => <View key={`${run.dungeon}-${run.runId}`} accessible accessibilityLabel={`${run.dungeon}, ${run.points}, ${runTime(run.durationSec)}`} style={styles.counted}>
+      <View style={styles.countedLine}><Text style={[common.body, { flex: 1, marginTop: 0 }]}>{run.dungeon}</Text><Text style={styles.countedPoints}>{run.points}</Text></View>
+      <View style={styles.barTrack}><View style={[styles.barFill, { width: `${Math.min(100, Math.round(run.points / 4))}%` }]} /></View>
+    </View>)}
+    {next ? <View style={styles.next}><Text style={styles.nextTitle}>{cw(lang, "next")}</Text><Text style={[common.body, { marginTop: 0 }]}>{next}</Text></View> : null}
+  </Card>;
+}
+
 const styles = StyleSheet.create({
-  summary: { flexDirection: "row", flexWrap: "wrap", gap: 28, marginTop: 10, marginBottom: 4 },
+  eyebrow: { color: colors.gold, fontSize: 12, letterSpacing: 1.4, fontWeight: "700" },
+  scoreTop: { flexDirection: "row", alignItems: "center", gap: 14 }, big: { color: colors.gold, fontSize: 44, fontWeight: "700", fontVariant: ["tabular-nums"] }, place: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  counted: { paddingVertical: 4 }, countedLine: { flexDirection: "row", alignItems: "center", gap: 12 }, countedPoints: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  next: { backgroundColor: "#2a2416", borderLeftWidth: 3, borderLeftColor: colors.gold, borderRadius: 6, padding: 12, gap: 4, marginTop: 6 }, nextTitle: { color: colors.gold, fontSize: 13, fontWeight: "700" },
   barTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 4, overflow: "hidden" },
   barFill: { height: 4, borderRadius: 2, backgroundColor: colors.gold },
   bestRow: { backgroundColor: "#2a2416", borderRadius: 8 }

@@ -48,7 +48,7 @@ describe("experimental role-policy parity", () => {
     for (const lang of ["en", "fr"]) {
       const response = await app.respond({ method: "GET", path: "/leaderboards/", query: new URLSearchParams({ role: "DAMAGER", lang }), headers: {} });
       expect(response!.status).toBe(200);
-      expect(response!.body.includes('class="num score">' + teamPoints + '</td>')).toBe(kind === "locked");
+      expect(response!.body.includes('class="num v score">' + teamPoints + '</td>')).toBe(kind === "locked");
     }
     // Existing current-v1 archives still use their original reported role.
     const legacyRules = { ...rules, evidencePolicy: "current-v1" as const };

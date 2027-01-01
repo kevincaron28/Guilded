@@ -82,7 +82,7 @@ describe("WP12: Show all past the first rows", () => {
   const rowsIn = (html: string, id: string) => {
     const at = html.indexOf(`id="${id}"`);
     const tableHtml = html.slice(at, html.indexOf("</table>", at));
-    return (tableHtml.match(/<tr><td class="num">/g) ?? []).length;
+    return (tableHtml.match(/<tr(?: class="[^"]*")?><td>/g) ?? []).length;
   };
 
   it("reads ?all=1 and nothing else", () => {

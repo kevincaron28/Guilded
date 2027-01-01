@@ -128,13 +128,13 @@ export function validTally(killed: unknown, total: unknown): boolean {
 
 /**
  * Every optional scoring rule a season carries, in plain words (12 Dec 2026 scoring review): the boss rule, the softer curve and the review
- * hold. Empty when the season has none of them.
+ * hold. Empty when the season has none of them. `curve: false` leaves the curve out, for a page that already gives the formula.
  */
-export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined; skips?: readonly SkipPart[] | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined }): string[] {
+export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined; skips?: readonly SkipPart[] | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined }, show: { curve?: boolean } = {}): string[] {
   const fr = lang === "fr";
   const out: string[] = [];
   if (rules.bossScoring) out.push(bossRuleText(lang, rules.bossScoring));
-  if (rules.curve) {
+  if (rules.curve && show.curve !== false) {
     const e = fr ? String(rules.curve.exponent).replace(".", ",") : String(rules.curve.exponent);
     out.push(fr ? `Courbe adoucie : 200 × (cible ÷ durée) à la puissance ${e}, toujours entre 50 et 400. Deux fois plus vite que la cible donne environ ${Math.round(200 * 2 ** rules.curve.exponent)}, pas 400.`
       : `Softer curve: 200 × (target ÷ time) to the power ${e}, still 50 to 400. Twice as fast as the target gives about ${Math.round(200 * 2 ** rules.curve.exponent)}, not 400.`);

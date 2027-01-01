@@ -573,6 +573,7 @@ ns.commandHandlers["peers"] = function()
   end
   ns.message(string.format(L("%d addon user(s) seen, you run %s, %d older: %s"), #names, myVersion, behind, table.concat(parts, ", ")))
 end
+ns.syncSend = send
 ns.peerVersions = function() return peerVersions end
 ns.versionNewer = versionNewer
 ns.addonVersion = function() return myVersion end
@@ -676,6 +677,7 @@ local function onEvent(_, event, ...)
     if kind == "VERSION" then
       local theirs = string.match(text, "^VERSION|(.+)$")
       if theirs then peerVersions[sender] = theirs end
+      if theirs and ns.addonCheck then ns.addonCheck.heard(sender, theirs, channel == "GUILD") end
       if versionNewer(theirs, myVersion) and not warnedNewer then
         warnedNewer = true
         ns.helloMessage(string.format(L("A newer Guilded (%s) is out - you have %s. Grab it from the guild's download link."), theirs, myVersion))
@@ -684,6 +686,8 @@ local function onEvent(_, event, ...)
         repliedTo[sender] = true
         send("VERSION|" .. myVersion, "WHISPER", replyTo)
       end
+    elseif kind == "VERSIONASK" then
+      if ns.addonCheck then ns.addonCheck.asked(sender, channel, replyTo) end
     elseif kind == "STANDREQ" then
       local theirs = string.match(text, "^STANDREQ|(.+)$") or "0"
       local s = standings()

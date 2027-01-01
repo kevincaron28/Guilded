@@ -49,6 +49,8 @@ import { weekKey } from "../game/weeklyCrypt";
 import { useCues } from "../play/sound";
 import { firstFightOf, nextGoalOf } from "./firstFight";
 import "./loadingArt";
+import { LoadingScene } from "../play/LoadingScene";
+import { w } from "../play/words";
 import { DefeatScene, FallCard, LootReveal, VictoryHero, VictoryScene, fallOf, type Fall } from "./ResultParts";
 
 import { MarkLine, SeasonGainLine } from "../game/SeasonGainLine";
@@ -193,7 +195,9 @@ export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { 
 
   let body;
   // from the home straight into the fight: nothing of the campaign's pages shows behind it
-  if (start === "go") body = <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
+  if (start === "go") body = game || goNow.current
+    ? <LoadingScene arena={stageById(game?.stageId ?? quickPick(heroSave(save, hero)).stageId)!.stage.arena} text={w(lang, "loading")} />
+    : <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
   else if (page === "heroes" || !h) {
     body = <HeroRoster lang={lang} save={save} {...(nav ? { nav } : {})} onChoose={(id) => { save.hero = id; changed(); }} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
       onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }}

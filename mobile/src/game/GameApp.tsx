@@ -10,6 +10,7 @@ import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { GAME_FONT, HAS_GAME_FONT, TITLE } from "../play/font";
+import { GameOpening } from "./GameOpening";
 import { useFonts } from "expo-font";
 import { GameSignIn } from "./GameSignIn";
 import { WorldPage } from "./WorldPage";
@@ -263,7 +264,7 @@ export function GameApp({ origin }: { origin: string }) {
 
   // the title letters are built into the Android app (app.config.js), so they are there at once; anywhere else this takes a frame or
   // two. A font that fails or comes late never stops the game: up to 1.3.5 it waited behind an update's download, on a dark page.
-  if (!fontIn && !fontError && !fontLate) return <View style={styles.frame} />;
+  if (!fontIn && !fontError && !fontLate) return <GameOpening />;
   // the painted screens reach the edges of the phone and keep clear of its bars themselves
   const full = PAINTED.has(page) || page.startsWith("event:");
   return (

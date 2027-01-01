@@ -173,8 +173,6 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const watch = useMemo(() => new FrameWatch(playPrefs().slow && playPrefs().crowd === "auto"), []);
   // the fight waits for its first pictures to be on the screen (not online: the party does not wait)
   const gate = useMemo(() => new StartGate(), []);
-  // the loading page stays until the phone shows the arena: the first picture unpacks the sheets, a black second or more on a weak phone
-  const [arenaIn, setArenaIn] = useState(false);
   const pace = useMemo(() => new FramePace(), []);
   const meter = useMemo(() => new FrameMeter(), []);
   const [meterOn, setMeterOn] = useState(false);
@@ -196,6 +194,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const skin = useGameImage(skinSheet);
   const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
+  // the loading page stays until the phone shows the arena: the first picture unpacks the sheets, a black second or more on a weak
+  // phone. A fight whose pictures an earlier one left ready goes without it.
+  const [arenaIn, setArenaIn] = useState(!!atlas && !!floor && !!wall && (!campaignArt || !!atlas2) && (!raidArt || !!atlas3) && (!foeArt || !!atlas4));
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [fingers] = useState(() => new Fingers());
@@ -223,13 +224,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const boonRef = useRef<string | null>(null);
   const twistShown = useRef(false);
   useEffect(() => {
-    if (!twist || ui !== "play" || twistShown.current) return;
+    if (!twist || ui !== "play" || !arenaIn || twistShown.current) return;
     twistShown.current = true;
     if (session.run.tick > 90) return;
     setTwistIntro(true); sound.play("horn");
     // no cleanup: a level-up during the intro must not leave it stuck on (a set after unmount does nothing)
     setTimeout(() => setTwistIntro(false), 3900);
-  }, [twist, ui, session, sound]);
+  }, [twist, ui, arenaIn, session, sound]);
   const uiRef = useRef<Ui>(blitz ? "play" : "countdown");
   const setPhase = useCallback((next: Ui) => { uiRef.current = next; setUi(next); }, []);
   const [count, setCount] = useState(3);
@@ -650,7 +651,6 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!arenaIn ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />
@@ -712,6 +712,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
     {live && ui === "play" ? <LiveCards key={live.key} lang={lang} offers={live.offers} owned={run} ms={live.ms} hint={live.hint} rerolls={run.rerollsLeft} bottomInset={insets.bottom}
       onPick={(i) => takeCard.current(i, false)} onReroll={rerollLive} /> : null}
+
+    {/* over the fight's own words and buttons, so nothing is written across its picture */}
+    {!arenaIn ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
 
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
       {title ? <Animated.Text entering={FadeIn.duration(300)} style={styles.stageTitle}>{title}</Animated.Text> : null}

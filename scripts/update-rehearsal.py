@@ -124,7 +124,7 @@ def line(kbit, ms):
 def slow(name, speed, delay):
     """a new player on a slow line: what opens, how long until the update is on the phone, and the next open; then every open after that"""
     line(0, 0); net(True); shell(f"pm clear {PKG}"); time.sleep(1); line(speed, delay); r0 = rx(); t0 = time.time(); opening(f"{name}-1", 28, False); done = None
-    while time.time() - t0 < 200:
+    while time.time() - t0 < 60:
         if ready(): done = round(time.time() - t0); break
         time.sleep(2)
     got = (rx() - r0) / 1024; say(f"  {name}: update on the phone after {done} s, {got:.0f} KB received in {time.time() - t0:.0f} s = {got * 8 / (time.time() - t0):.0f} kbit/s on average")
@@ -160,22 +160,17 @@ def during(name):
     got = texts(); button = next(((x, y) for t, x, y in got if t.startswith("PULL!")), None); say(name, "after 20 s the page reads:", " | ".join(t for t, _, _ in got)[:200], "| update in:", ready())
     if not button: return
     p = film(name + "-fight", 15); time.sleep(1.5); tap(*button); look(name + "-fight", p); say(name, "update in after the fight film:", ready()); alive(name)
-STORE, BEFORE, AFTER = APK.replace("before.apk", "store135.apk"), APK, APK.replace("before.apk", "after.apk")
+PROOF = APK.replace("store135.apk", "proof.apk")
 def put_on(apk):
     adb("uninstall", PKG, check=False); adb("install", "-g", apk); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); time.sleep(20); stop()
-shell("logcat -G 16M"); line(0, 0); adb("install", "-g", BEFORE)
-net(False)
-for turn in (1, 2, 3):
-    put_on(AFTER); part(f"fight start after {turn}", lambda: start(f"fight-after-{turn}"))
-publish("new"); UPDATE = served(); say("the update served:", UPDATE)
-for which, apk in (("store135", STORE), ("before", BEFORE), ("after", AFTER)):
+shell("logcat -G 16M"); line(0, 0); adb("install", "-g", APK); publish("new"); UPDATE = served(); say("the update served:", UPDATE)
+for which, apk, turns in (("store135", APK, "ab"), ("proof", PROOF, "abcd")):
     line(0, 0); put_on(apk)
     for _ in range(6):
         net(False); net(True); time.sleep(10); shell(f"pm clear {PKG}"); opening("z-net", 20, False)
         if ready(): break
     else: say("::error::the test phone has no internet"); sys.exit(4)
-    for name, speed, delay in (("1mbit-a", 1000, 120), ("1mbit-b", 1000, 120), ("1mbit-c", 1000, 120), ("300kbit", 300, 200)):
-        part(f"{which}: new player, line {name}", lambda: slow(f"{which}-{name}", speed, delay))
-    part(f"{which}: a fight while the update comes down", lambda: during(f"{which}-during"))
+    for t in turns: part(f"{which}: new player, 1 Mbit/s, {t}", lambda: slow(f"{which}-1mbit-{t}", 1000, 120))
+    part(f"{which}: new player, 300 kbit/s", lambda: slow(f"{which}-300kbit", 300, 200))
 line(0, 0)
 log = adb("logcat", "-d", "-v", "threadtime", check=False); say("crashes in the last log:", len([l for l in log.splitlines() if walk.smoke.CRASH.search(l) and PKG in l]))

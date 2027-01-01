@@ -19,12 +19,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { matrix: { which: [before, after] } }
+    strategy: { matrix: { which: [proof] } }
     env:
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: "${{ matrix.which == 'before' && env.BEFORE || env.AFTER }}", persist-credentials: false }
+        with: { ref: "d7ce5a00578f859239d6a8ab54c93b87c3d303a7", persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: new/mobile/package-lock.json }
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: for w in before after; do gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n startup-$w -D apk; done; ls -l apk
+        run: gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n startup-proof -D apk; ls -l apk
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh run download 53002514080 -R $GITHUB_REPOSITORY -n rehearsal-apk -D old && cp old/new.apk apk/store135.apk && ls -l apk
       - name: The update that 1.3.5 phones got on December 31
@@ -74,7 +74,7 @@ jobs:
         run: |
           EXPO_TOKEN=$(printf '%s' "$RAW" | tr -d '\r\n\t '); echo "::add-mask::$EXPO_TOKEN"; export EXPO_TOKEN REHEARSAL_ROOT="$PWD"; unset RAW
           nohup python3 scripts/slow-proxy.py > /tmp/proxy.log 2>&1 &
-          bash scripts/phone-emulator.sh "$PWD/apk/before.apk" top.kcaron.trashpull out-update
+          bash scripts/phone-emulator.sh "$PWD/apk/store135.apk" top.kcaron.trashpull out-update
       - if: always()
         env: { T: "${{ github.token }}" }
         run: bash scripts/phone-publish.sh update

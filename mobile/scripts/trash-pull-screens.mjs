@@ -31,6 +31,9 @@ const save = (who, change = () => {}) => { const c = clone(parse(WALK[who]["tras
 const claimed = (day, stores) => { const a = stores["trashpull.account.v1"]; if (a && !a.calendar) { a.calendar = { claimed: 4, last: day }; a.signIn = { last: day, streak: 4, best: 4, paid: [3] }; if (a.festivals === undefined && day >= "2027-01-07" && day <= "2027-01-24") a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: day } } }; } return stores; };
 const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
 
+const ART_LOOKS = ["frostbite", "aurora", "snowblind", "golden", "embercoat", "spotlight", "moonlit", "cinder", "magma", "phoenix"];
+const ART_FRAMES = ["rime", "aurora", "glacier", "frostfire", "confetti", "grand_opening", "horde_iron", "keycup", "ticket", "hearth", "centennial", "ash", "ember", "magma", "phoenix", "cinderstorm"];
+const ART_TITLES = ["frostbitten", "day_one", "early_bird", "frost_monarch", "emberborn", "great_puller", "last_standing"];
 const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
 const NAMES = ["Marlowe", "Tessaline", "Brix", "Oakhollow", "Juniper", "Vex", "Sablewing", "Dorrin", "Pim", "Quillfeather", "Grumbold", "Isolde"];
 const world = (day) => ({ enabled: true, day, engineVersion: 4, nextDayAt: null, world: NAMES.map((name, i) => ({ name, guild: ["The Night Shift", "Pull First", "Les Raclures"][i % 3], score: 48210 - i * 2870, won: i < 7, hero: HEROES[i % 9], seconds: 60 - (i % 4), kills: 300 - i * 9 })) });
@@ -169,6 +172,20 @@ const SCENES = {
     await s.play(300000, { cards: "first-cards", every: ["first-1", "first-2", "first-3"], until: s.over }); await s.page.waitForTimeout(4000); await s.shot("result", { fold: true }); } },
   "fight-boss": { day: "2027-03-12", slow: true, store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.play(300000, { every: ["veteran-1", "veteran-2", "veteran-3", "veteran-4", "veteran-5", "veteran-6"], until: s.over }); await s.page.waitForTimeout(3500); await s.shot("result-veteran", { fold: true }); } },
+  // the art of 31 December 2026: a fight still reading its pictures (held back here), a lost fight, and every free look with a frame and a title
+  "art-loading": { day: "2027-01-07", slow: true, store: () => ({ ...CLOSED }), run: async (s) => {
+    await s.page.route(/\/(atlas|floor)[^/]*\.(png|jpg)/, async (route) => { await new Promise((ok) => setTimeout(ok, 25000)); await route.fallback().catch(() => {}); });
+    await s.page.reload(); await s.page.getByRole("button", { name: /^PULL!/ }).first().waitFor({ timeout: 30000 }); await s.page.waitForTimeout(1500);
+    await s.pull(); await s.page.waitForTimeout(2500); await s.shot("art-loading", { fold: true }); } },
+  "art-lost": { day: "2027-01-12", slow: true, store: () => ({ ...save("young", (c) => { c.heroes.mage.level = 1; c.heroes.mage.gear = {}; }), ...CLOSED }), run: async (s) => {
+    await s.pull(); for (let i = 0; i < 100 && !await s.over(); i++) await s.page.waitForTimeout(2500);
+    await s.page.waitForTimeout(3500); await s.shot("art-lost", { fold: true }); } },
+  "art-looks": { day: "2027-03-12", slow: true, sizes: ["large"], store: () => ({ ...save("veteran", (c, a) => { for (const id of HEROES) c.heroes[id] ??= clone(c.heroes.warrior); a.cosmetics = { titles: ART_TITLES, frames: ART_FRAMES, looks: ART_LOOKS, title: ART_TITLES[0], frame: ART_FRAMES[0], look: ART_LOOKS[0] }; }), ...CLOSED, "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] }), run: async (s) => {
+    for (let i = 0; i < 16; i++) {
+      await s.page.evaluate(([t, f, l]) => { const a = JSON.parse(localStorage.getItem("trashpull.account.v1")); Object.assign(a.cosmetics, { title: t, frame: f, look: l }); localStorage.setItem("trashpull.account.v1", JSON.stringify(a)); }, [ART_TITLES[i % ART_TITLES.length], ART_FRAMES[i], ART_LOOKS[i % ART_LOOKS.length]]);
+      await s.page.reload(); await s.page.waitForTimeout(3500); for (let n = 0; n < i % 9; n++) await s.page.getByRole("button", { name: /^(Next hero|Héros suivant)/ }).first().click(); await s.page.waitForTimeout(900); await s.shot(`art-look-${i}`, { fold: true });
+    }
+    await s.pull(); await s.page.waitForTimeout(6000); await s.shot("art-look-fight", { fold: true }); } },
   // each hero's own weapon striking (heft.ts): a few pictures in a row, in English on one phone
   ...Object.fromEntries(HEROES.filter((h) => h !== "mage").map((hero) => [`hits-${hero}`, { day: "2027-01-12", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; }), ...CLOSED }), run: async (s) => {
     await s.pull(); await s.page.waitForTimeout(5000);

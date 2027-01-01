@@ -64,9 +64,9 @@ describe("reached-60 dates on the race to 60", () => {
   it("shows the Reached 60 column and the JSON field only when a date is known", () => {
     const board = { rows: withReachedDates([row("Zed", 60), row("Amy", 59)], new Map([["g1|zed", early]]), "forever"), builtAt: NOW };
     const html = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null });
-    expect(html).toContain("<th>Reached 60</th>");
+    expect(html).toContain(">Reached 60</th>");
     expect(html).toContain(`<time datetime="${early.toISOString()}">`);
-    expect(levelBoardBody(board, { t: tFr, lang: "fr" }, { className: null, guild: null })).toContain("<th>60 atteint le</th>");
+    expect(levelBoardBody(board, { t: tFr, lang: "fr" }, { className: null, guild: null })).toContain(">60 atteint le</th>");
     const json = levelBoardJson(board) as { characters: { name: string; reached60At?: string }[] };
     expect(json.characters[0]).toMatchObject({ name: "Zed", reached60At: early.toISOString() });
     expect(json.characters[1]!.reached60At).toBeUndefined();

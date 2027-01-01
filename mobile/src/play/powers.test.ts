@@ -32,7 +32,7 @@ describe("the class powers", () => {
       const p = powerOf(id), e = ENDINGS[id];
       for (const s of [p.name.en, p.name.fr, p.text.en, p.text.fr, e.name.en, e.name.fr, e.text.en, e.text.fr]) expect(s.length).toBeGreaterThan(3);
       expect(p.text.en).toContain("{n}"); expect(p.text.fr).toContain("{n}");
-      expect(art).toContain(`${p.id}: require("../../assets/play/icons/${p.id}.png")`);
+      expect(art).toMatch(new RegExp(`${p.id}: require\\("\\.\\./\\.\\./assets/play/icons/${p.id}\\.(png|webp)"\\)`));
       expect(featText(p.id, 1, "en", 0)).toContain(String(p.vals[0]));
       expect(CLASS_SPELLS[id][0]).toBe(HEROES.find((h) => h.id === id)!.weapon);
       expect(new Set(CLASS_SPELLS[id]).size).toBe(6);

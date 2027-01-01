@@ -4,7 +4,7 @@ import { aw } from "./gameWords";
 import { DEMO_STORE } from "./demoStore";
 import {
   DOUBLE_GOLD_PER_DAY, REWARDS_FROM_RENOWN, TEST_REWARDED_UNIT, doubleGoldBonus, emberCacheSize, gameAdsRemoteOn, localDay, offerFor, parseRewardLog,
-  rewardedUnitFor, rewardsLeft, takeReward, type OfferState
+  STORE_CHANNELS, TRASH_PULL_REWARDED_UNIT, rewardedUnitFor, rewardsLeft, takeReward, type OfferState
 } from "./gameRewards";
 
 const base: OfferState = { placement: "doubleGold", renownLevel: 3, log: { day: "", used: {} }, day: "2026-12-08", owned: false, adReady: true };
@@ -44,6 +44,14 @@ describe("Trash Pull's rewarded offers", () => {
     expect(rewardedUnitFor({ channel: "production", dev: true })).toBe(TEST_REWARDED_UNIT);
     expect(rewardedUnitFor({ channel: "production", dev: false }, "")).toBeNull();
     expect(rewardedUnitFor({ channel: "production", dev: false }, "ca-app-pub-1/2")).toBe("ca-app-pub-1/2");
+  });
+  it("asks for the real unit in the build Google Play gets: its EAS profile's channel is a store channel", () => {
+    // Up to 1.3.5 the store build (channel "game") asked for Google's test ads, which pay nothing.
+    const { build } = JSON.parse(readFileSync("mobile/eas.json", "utf8")) as { build: Record<string, { channel?: string; distribution?: string }> };
+    expect(rewardedUnitFor({ channel: build["game"]?.channel, dev: false })).toBe(TRASH_PULL_REWARDED_UNIT);
+    const store = Object.values(build).filter((profile) => profile.distribution === "store").map((profile) => profile.channel);
+    expect([...new Set(store)].sort()).toEqual([...STORE_CHANNELS].sort());
+    expect(rewardedUnitFor({ channel: null, dev: false })).toBe(TEST_REWARDED_UNIT);
   });
   it("follows the website's own Trash Pull switch, not Guilded's", () => {
     expect(gameAdsRemoteOn(null)).toBe(true);

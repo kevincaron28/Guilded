@@ -128,6 +128,13 @@ describe("merit", () => {
     expect(rates.has("c")).toBe(false);
   });
 
+  it("leaves members' open raids out, so skipping one lowers nobody, unless the guild runs nothing else", async () => {
+    const raidAttendance = { findMany: vi.fn().mockResolvedValue([]) };
+    const counted = async (raids: object[]) => { await createMeritService({ raid: { findMany: vi.fn().mockResolvedValue(raids) }, raidAttendance } as never).getAttendanceRates("guild1"); return raidAttendance.findMany.mock.lastCall![0].where.raidId.in; };
+    expect(await counted([{ id: "core", open: false }, { id: "open", open: true }])).toEqual(["core"]);
+    expect(await counted([{ id: "open", open: true }])).toEqual(["open"]);
+  });
+
   it("returns no rates when there were no completed raids", async () => {
     const raid = { findMany: vi.fn().mockResolvedValue([]) };
     const service = createMeritService({ raid, raidAttendance: { findMany: vi.fn() } } as never);

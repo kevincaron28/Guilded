@@ -21,10 +21,12 @@ bot, addon and Windows companion version). Store identifiers are
   from `GET /api/v1/me/raid-loot`, reserves, my characters and raid teams), Map and More (Crafting, Bank from
   `GET /api/v1/me/guild-bank` with item requests, Activity). The app opens here when signed in (UX audit,
   `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`).
-- **Stats**: "My week" checklist (raids.json instances plus your own lines, stored on the phone, no guild needed), this
-  week's summary (`GET /leaderboards/summary.json`) and the public leaderboards (Dungeons, Duels, Raids, PvP from
-  `/leaderboards/pvp.json`, Players: search with `/players/search.json`, follow up to 20 players with rank moves, Race to 60).
-  Public; the app opens here when signed out.
+- **Stats**: the website's five leaderboard tabs (31 December 2026). Overview (the first three players and guilds, "My week" checklist:
+  raids.json instances plus your own lines, stored on the phone, no guild needed, and this week's summary from
+  `GET /leaderboards/summary.json`), Dungeons (`/leaderboards/dungeon-runs.json`: records, then a dungeon's runs, each once; a tap says what
+  the score means), Players, Guilds (`/leaderboards/boards.json`), and More: Raids, PvP, Duels, Race to 60, Role grades. Every ranking
+  starts under one row of pickers. "Find and follow" on Players searches `/players/search.json` and follows up to 20 players with rank moves.
+  "How scores work" reads `/leaderboards/scoring.json`. Public; the app opens here when signed out.
 - **Home-screen widget (Android)**: "Next raid" shows the guild's next raid, a countdown, my answer (or "Not answered")
   and the raid after it; tap opens the app. The app saves a small copy after each guild refresh (`src/widget/`), and the widget
   redraws from it every 30 minutes. Needs a store build (native module `react-native-android-widget`); not in the game variant.
@@ -126,7 +128,8 @@ on 4 December 2026 with the raid alerts, see "0.8.0 update on Play" above):
   privacy policy, Delete my data, Report a problem) or Alerts. Rules in `src/ads/policy.ts`.
 - **Consent first**: Google UMP runs before the first ad request (`src/ads/consent.ts`); ads are non-personalized unless the
   member says yes in that form; max content rating T; Me → Settings → **Ad privacy choices** where Google asks for it.
-- **Test ads outside the store**: the real unit only when the binary's update channel is `production` and not `__DEV__`;
+- **Test ads outside the store**: the real unit only when the binary's update channel is a store one
+  (`production`, or `game` for Trash Pull) and not `__DEV__`;
   development and preview builds use Google's sample unit.
 - **OTA safety**: the library is required lazily by `src/ads/native.android.ts` only when its native modules exist, so an
   `eas update` reaching 0.7.0 or older never touches it. Two switches: `app.json` `extra.ads.android` and the website's

@@ -85,6 +85,7 @@ import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
 import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
 import { raidCheckForAddon } from "./services/raid-check-addon.js";
+import { fairBenchForAddon } from "./services/fair-bench-addon.js";
 import { raidSupplies, suppliesForAddon } from "./services/raid-supplies.js";
 import { goldCandleData } from "./services/goldcandle-prices.js";
 import { publicRaids } from "./services/public-raids.js";
@@ -259,12 +260,17 @@ const guildRecaps = createGuildRecapLookup({
   records: (guildId, start, end) => weeklyRecapExtras({ dungeonHighlight: prisma.dungeonHighlight }, guildId, start, end, end).then((extras) => extras.records ?? []),
   hidden: () => recapHidden.get()
 });
-const guildPages = createGuildPageServer(async (slug) => {
+// What officers turned on, plus the week's recap: the guild's leaderboard page shows it too (one page per guild, 31 Dec 2026).
+const loadGuildSections = async (slug: string) => {
   const view = await loadGuildPageView(prisma, slug, (id) => hostedPilot.allows(id));
   if (view?.guildId) view.recap = await guildRecaps.get(view.guildId, Boolean(view.dungeonPage)).catch((error: unknown) => { console.warn("Guild page weekly recap failed:", error); return null; });
   if (view?.dungeonPage && view.guildId && view.edition === "retail") {
     view.keystones = await publicKeystones(prisma, view.guildId, () => recapHidden.get()).catch((error: unknown) => { console.warn("Guild page Mythic+ section failed:", error); return null; });
   }
+  return view;
+};
+const guildPages = createGuildPageServer(async (slug) => {
+  const view = await loadGuildSections(slug);
   if (view?.dungeonPage && view.guildId) {
     const guildId = view.guildId;
     view.dungeons = await withEdition(gameEditionOf({ gameEdition: view.edition ?? "forever" }), async () => guildDungeonSummary(guildPageRuns, guildId, await loadOfficialWindows(prisma)))
@@ -363,7 +369,7 @@ export function createSiteApp(client?: Client) {
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
   // One set of last good board copies (WP7): the leaderboard pages' and the Raids board's, all dropped by the leaderboard cache's clear.
   const boardSnapshots = createLandingSnapshots({ dir: defaultLandingSnapshotDir() });
-  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: boardSnapshots });
+  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: boardSnapshots, guildSections: loadGuildSections });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
   // in the background: every minute while somebody asked for a leaderboard page in the last 10 minutes, else every 10 minutes (a cold load
   // takes longer than the website waits, so the first visitor after a quiet night got an error).
@@ -724,7 +730,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     ]);
     return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck, fairBench] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -739,7 +745,9 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
     groupPostResults(prisma, guild.id, access.memberId),
     // (24 Dec 2026) Officers only: the raid night check for the addon's Raid page (raid-check-addon.ts), read once per guild and shared.
-    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null)
+    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null),
+    // (31 Dec 2026) Officers only: who of the next core raids' sign-ups sat out lately (fair-bench-addon.ts), read once per guild and shared.
+    access.officer ? standingsFeed.shared(guild.id, "fairBench", () => fairBenchForAddon(prisma, guild.id)).catch(() => null) : Promise.resolve(null)
   ]);
   // Every addon turns each raid of `raids` into an in-game event that the whole guild sees, and passes the list on to guildmates without
   // a companion. So a private core raid is never in it, whatever the addon's version: it goes apart (`coreRaids`), and only to
@@ -780,6 +788,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       ...(access.officer && raidCheck ? { raidCheck } : {}),
+      ...(access.officer && fairBench ? { fairBench } : {}),
       ...(supplies ? { raidSupplies: supplies } : {}),
       bank,
       ...(Object.keys(groupPosts).length ? { groupPosts } : {}),
@@ -939,7 +948,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           return;
         }
       }
-      const page = await guildPages.respond(request.method ?? "GET", url.pathname);
+      const page = await guildPages.respond(request.method ?? "GET", url.pathname, url.searchParams);
       if (page) {
         response.writeHead(page.status, page.headers);
         response.end(request.method === "HEAD" ? undefined : page.body);

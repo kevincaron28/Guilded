@@ -6,7 +6,7 @@ Guilded records your dungeon runs in WoW Forever: time, bosses, deaths and who w
 earns a dungeon score and can put you, your group and your guild on the public
 [leaderboards](/leaderboards/). Nothing to type: play the dungeon.
 
-<figure><a href="/images/discord/dungeon-run-en.webp"><img src="/images/discord/dungeon-run-en.webp" alt="A Guilded dungeon run card: time, score, final boss, deaths and the five players (example, sample data)" width="1200" height="630" loading="lazy"></a><figcaption>A finished run as the bot posts it in a guild’s Discord (example, sample data).</figcaption></figure>
+<figure><a href="/images/discord/dungeon-run-en.webp"><img src="/images/discord/dungeon-run-en.webp" alt="A Guilded dungeon run card: time, score, final boss, deaths and the five players (example, sample data)" width="1200" height="630" loading="lazy"></a><figcaption>A finished run as the bot posts it in a guild’s Discord (example, sample data). The green “+41” is what the run added to a player’s season score, not a score for the run itself.</figcaption></figure>
 
 ## Record a run
 

@@ -24,7 +24,7 @@ const ROLE_LABEL: Record<RaidRoleName, "postTanks" | "postHealers" | "postDps"> 
 export const ROLE_COLOR: Record<RaidRoleName, string> = { TANK: "#6f9fd8", HEALER: "#7fc28a", DPS: "#e0705c" };
 
 export interface RaidPostProps {
-  lang: Lang; raidId: string; title: string; at: string; core: string | null;
+  lang: Lang; raidId: string; title: string; at: string; end?: string | undefined; core: string | null;
   /** The feed's rows for this raid (nearest raids only). */
   rows?: readonly RaidSignupRow[] | null | undefined;
   /** The feed's nextRaid block, when the raid has no rows. */
@@ -54,7 +54,7 @@ export interface RaidPostProps {
 }
 
 export function RaidPost(props: RaidPostProps) {
-  const { lang, raidId, title, at, core, rows, next, session, openRaid, closesAt, startOpen = false, kicker, highlight, reloadKey, links, children, answerFirst = false, footer, suggestedRole = null } = props;
+  const { lang, raidId, title, at, end, core, rows, next, session, openRaid, closesAt, startOpen = false, kicker, highlight, reloadKey, links, children, answerFirst = false, footer, suggestedRole = null } = props;
   const [open, setOpen] = useState(startOpen);
   const [roster, setRoster] = useState<OfficerRoster | null>(null);
   const [loading, setLoading] = useState(false);
@@ -106,7 +106,7 @@ export function RaidPost(props: RaidPostProps) {
       </View> : null}
       <Text style={styles.title} accessibilityRole="header">⚜️ {title}</Text>
       <View style={styles.tiles}>
-        <Tile icon="🕗" label={t(lang, "postStart")} value={postDay(at, lang)} sub={`${postTime(at, lang)} · ${startsIn(at, lang)}`} />
+        <Tile icon="🕗" label={t(lang, "postStart")} value={postDay(at, lang)} sub={`${postTime(at, lang)}${end ? ` – ${postTime(end, lang)}` : ""} · ${startsIn(at, lang)}`} />
         <Tile icon="👥" label={t(lang, "postSigned")} value={model.seats ? `${model.total}/${model.seats}` : String(model.total)}
           sub={model.maybe.length ? `+${model.maybe.length} ${t(lang, "postMaybe").toLowerCase()}` : undefined} />
         <Tile icon={shut ? "🔒" : "📋"} label={t(lang, "postStatus")} value={t(lang, shut ? "postClosed" : "postOpen")}

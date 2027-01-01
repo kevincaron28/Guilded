@@ -123,7 +123,8 @@ import { PROFESSION_CATEGORY_PREFIX } from "./services/profession-messages.js";
 import {
   cleanupDungeonGroups, DUNGEON_GROUP_PREFIX, handleDungeonGroupButton, handleDungeonGuideButton, handleDungeonGuideModal, handleDungeonGuideSelect
 } from "./commands/dungeon-group.js";
-import { DUNGEON_GUIDE_PREFIX } from "./services/dungeon-guide.js";
+import { DUNGEON_GUIDE_PREFIX, FINDER_RAID_PREFIX } from "./services/dungeon-guide.js";
+import { handleFinderRaidModal, handleFinderRaidSelect, releaseOpenRaids } from "./commands/finder-raid.js";
 import { answerCandidate, answerMessage, FAQ_MODAL_PREFIX, handleFaqModal } from "./commands/faq.js";
 import { GROUP_ALERT_OPEN_ID, GROUP_ALERT_PREFIX, handleGroupAlertComponent, openGroupAlerts } from "./commands/group-alerts.js";
 import { runDailyRecaps, runWeeklyRecords, runWeeklyReports } from "./commands/stats.js";
@@ -134,8 +135,8 @@ import { executeDeleteMyData } from "./commands/delete-my-data.js";
 import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
-import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
-import { runSetupReminders } from "./services/setup-welcome.js";
+import { greetNewGuild, halfSetup, handleFinishSetup, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
+import { FINISH_SETUP_PREFIX, runSetupReminders } from "./services/setup-welcome.js";
 import { scoreAbandonedDailyRuns } from "./services/daily-run.js";
 import { startReleasePosts } from "./services/release-feed.js";
 import { startLineMemory } from "./services/line-memory.js";
@@ -940,8 +941,8 @@ client.once(Events.ClientReady, (readyClient) => {
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
     // One private reminder to WoW members with no linked character (off by default; only where the welcome goes by DM).
     jobs.push(runLinkReminders(readyClient).catch(reportJobError("Link reminders")));
-    // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
-    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
+    // One reminder to the owner of a server that still has not run (or finished) /setup a day after the bot joined.
+    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id), halfSetup).catch(reportJobError("Setup reminders")));
     // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.
     jobs.push(scoreAbandonedDailyRuns(prisma).catch(reportJobError("Daily Dungeon Run scoring")));
     await Promise.all(jobs);
@@ -1026,7 +1027,11 @@ client.on(Events.GuildMemberUpdate, async (before, after) => {
 client.on(Events.GuildMemberRemove, async (member) => {
   if (!hostedPilot.allows(member.guild.id)) return;
   try {
-    await forEachGuildScope(prisma, member.guild.id, () => handleMemberLeave(member.guild, member));
+    await forEachGuildScope(prisma, member.guild.id, async () => {
+      await handleMemberLeave(member.guild, member);
+      const record = await prisma.guild.findUnique({ where: guildWhere(member.guild.id), select: { id: true } });
+      if (record && !member.user?.bot) await releaseOpenRaids(member.guild, record.id, member.id, text => postToLogChannel(member.guild, text));
+    });
   } catch (error) {
     console.error("GuildMemberRemove handling failed", error);
     void errorReportService.report(client, error, { source: "GuildMemberRemove", guildId: member.guild.id, guildName: member.guild.name, userId: member.id });
@@ -1112,7 +1117,7 @@ client.on(Events.InteractionCreate, async interaction => {
   // First and at once: collectors get this same interaction next, and their answers must be noticed too.
   watchPrivateReplies(interaction);
   try {
-    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
+    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX, FINISH_SETUP_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
     const globalCommand = ("commandName" in interaction && ((OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName) || interaction.commandName === ANYWHERE_COMMAND))
@@ -1309,6 +1314,14 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     });
     return;
   }
+  if (interaction.isButton() && interaction.customId.startsWith(FINISH_SETUP_PREFIX)) {
+    await handleFinishSetup(interaction).catch(async (error: unknown) => {
+      reportInteractionError("Finish setup", interaction, error);
+      const content = "That didn't work. Run `/setup start` on your server. / Ça n'a pas fonctionné. Lance `/setup start` sur ton serveur.";
+      if (interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
+    });
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith(GAME_REMINDER_PREFIX)) {
     await handleGameReminderButton(interaction).catch(async (error: unknown) => {
       reportInteractionError("Game reminders", interaction, error);
@@ -1346,6 +1359,18 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
         else if (!interaction.replied) await interaction.reply({ content, flags: MessageFlags.Ephemeral });
       }).catch(() => undefined);
     });
+    return;
+  }
+  if ((interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(FINDER_RAID_PREFIX)) {
+    try {
+      if (interaction.isModalSubmit()) await handleFinderRaidModal(interaction);
+      else await handleFinderRaidSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Group finder raid", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not post the raid.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(BANK_REQUEST_PREFIX)) {
@@ -1486,7 +1511,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
     try {
       await handleOfficerPanel(interaction);
     } catch (error) {

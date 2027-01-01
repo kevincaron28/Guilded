@@ -6,9 +6,10 @@ A list in the addon of items seen for sale on your auction house for the first t
 
 ## What works when
 
-- **Addon (`Trends.lua` `ns.newItems`, `Window.lua` Buy tab):** in the next GoldCandle version. By itself it shows nothing: it needs
+- **Addon (`Trends.lua` `ns.newItems`, `Window.lua` Buy tab):** in GoldCandle 0.9.0. By itself it shows nothing: it needs
   the companion's data.
-- **Companion (`companion/goldcandle-prices.mjs`):** in the next Guilded companion version. An older companion sends only the
+- **Companion (`companion/goldcandle-prices.mjs`):** in Guilded companion 10.4.0, when it is built from main 5013d641 or
+  later. An older companion sends only the
   prices: GoldCandle then leaves the list out and everything else works as before. A new companion with an older GoldCandle is
   fine too: the addon ignores the extra table.
 
@@ -38,10 +39,12 @@ already in `GoldCandleMarketData`.
 
 ## What the addon does with it
 
-- Items first seen in the last 3 days and listed now, 50 at most: what sells for the most gold a day first, then the newest.
+- Items first seen in the last 3 days and listed now, 50 at most: what sells for the most gold a day first, then the newest. With more
+  than 50, the line says "50 / 137".
 - Your own newer scan wins: its lowest price, and an item that a whole-house scan didn't find is left out.
 - The first price has its own column title. With great deals above, each part's line carries its title: Profit, then First price.
-- The percentage compares today's lowest price with the first price. Hover for when it was first seen and how many sell.
+- The percentage compares today's lowest price with the first price. Hover for when it was first seen, its exact first
+  price and how many sell; hover the list's own line for the age of the prices.
 - A click searches one of each, up to 20% over the price shown. It never shows a gain, because nobody knows yet what a new item is
   worth. Every buy still needs its clicks, and the spend limits hold.
 - Nothing shows without the companion's data, with `/gc market off`, or when the prices are more than a day old.

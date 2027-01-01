@@ -25,7 +25,12 @@ export function scheduleData(input: string, timezone: string, durationMinutes: n
   if (!isValidTimeZone(timezone)) throw new Error("Use an IANA timezone, for example America/Toronto.");
   if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) throw new Error("Duration must be 15–480 minutes.");
   const slots = parseWeeklySchedule(input);
-  return { weeklySchedule: slots.length ? weeklyScheduleText(slots) : null, timezone, durationMinutes };
+  // An end typed in the schedule ("tue 8pm to 10pm") is the team's session length, which is one for all its nights.
+  const lengths = new Set(slots.map(slot => slot.length ?? durationMinutes));
+  if (lengths.size > 1) throw new Error("A team's sessions all last the same time: type the same length for each night. / Les séances d'un groupe durent toutes le même temps.");
+  const typed = [...lengths][0] ?? durationMinutes;
+  if (typed < 15 || typed > 480) throw new Error("Duration must be 15–480 minutes.");
+  return { weeklySchedule: slots.length ? weeklyScheduleText(slots.map(({ weekday, hour, minute }) => ({ weekday, hour, minute }))) : null, timezone, durationMinutes: typed };
 }
 
 export async function findTeam(db: Pick<PrismaClient, "activityCore">, guildId: string, value: string) {

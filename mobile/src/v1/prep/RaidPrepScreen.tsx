@@ -8,6 +8,7 @@ import { clearSession, type Session } from "../../storage";
 import { Card, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
+import { SuppliesCard } from "./SuppliesCard";
 import { SAMPLE_PREP, countdown, parseRaidPrep, timeToIso, type RaidPrep } from "./prep";
 
 // Guild > Raids > "Raid prep" (December 2026): which raid attunements my characters have, with "mark done" (the same record as
@@ -137,6 +138,8 @@ export function RaidPrepScreen({ lang, session }: { lang: Lang; session: Session
         }) : null}
       </View>;
     })}</Card>}
+
+    <SuppliesCard lang={lang} session={session} />
 
     <Text style={common.label}>{w("buffs", lang)}</Text>
     {prep.drops.length === 0 ? <Text style={common.muted}>{w("noDrops", lang)}</Text> : prep.drops.map((drop) => <View key={drop.id} style={common.row}>

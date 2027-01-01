@@ -270,6 +270,21 @@ Tutorials, up to 60 s each, filmed on the 10.4.0 test build so they show the pol
 - Ways Guilded could earn money (companion, addon, website, bot): the plan is written. The tip request is off the addon's settings page since 10.4.0 (#1940): Blizzard's addon policy allows such requests only outside the game.
 - Trash Pull (launch 1.2.0, art, screens, sign-in bonuses): [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md), kept by its own channel. GoldCandle's shows: Trading-Wow `media/ROADMAP.md`.
 
+## Phone app audit, live dungeon finder and raid sheet: what is left (1 January 2027)
+
+Kevin, 1 January 2027: "do alll the plans as quickly as possible in parallel while saving credit". Checked against the code that day. The finder itself is live: groups on the phone, Discord and the website, the addon's Groups page, posting from the game. Built that day as drafts: open raids from the phone (#2156) and the game (#2159), each dungeon's best run and a run's page (#2157), raid supplies (#2165), the gank log and guild health (#2166), and the Windows app saying who joined the group you lead (#2164). The phone parts need the bot and the website first, then an app build.
+
+| # | Left | Where | Effort | Waits for |
+| --- | --- | --- | --- | --- |
+| PA1 | Death cards, graveyard and longest alive on the phone | Phone, one bot route | Small | Hardcore, 4 to 11 February: there is nothing to show before |
+| PA2 | GoldCandle prices: look up an item, price-drop alerts | Phone, bot | Medium | Nothing, buildable. Alerts need one new saved setting per phone |
+| PA3 | Alliance raids for small guilds, next to the board of raids looking for players | Phone, bot | Medium | Nothing, buildable. Core raids stay private: only raids an officer opened may show |
+| PA4 | Raid cheers and "a guildmate is live" on the phone | Phone | Small | Nothing, buildable |
+| PA5 | One-tap promotion and the recruit post for officers | Phone, bot | Medium | Nothing, buildable. Promotion in game stays the officer's own click |
+| LF1 | One list of groups for the whole realm: apply, accept, block, report. Kevin chose "on for every server, officers can turn it off" on 17 December | Bot, website, phone, Discord | Large, several weeks | Kevin: does he still want it before the addon's next version? |
+| LF2 | The game's own Group Finder: show our groups there, read its listings | Addon | Unknown | A short look in the game at what it answers on Forever |
+| RS1 | Raid Cores sheet: a raid leader for each core, and an "Excused" attendance that is not an absence | Bot, sheet; Excused needs a database change | Small to medium | Kevin: does he want them? Everything else of the sheet plan is live |
+
 ## Phone app changes for the website and leaderboards — requested 23 December 2026 (Kevin: "after the mahor guilded mobile app updates, when everything done analyse what we can use to update the website, leaderboards etc from the mobile application and all changes we did")
 
 Analysis of the phone app page review (46 PRs, #1812 to #1875, list in the guilded-mobile-application channel's `FINAL_PR_LIST.md`) and the other Guilded PRs of 22 and 23 December (#1871, #1872, #1874, #1876, #1877), compared with the live guildedwow.com pages on 23 December. Ranked by value to players, then effort. Nothing here is built yet: **Kevin picks which to build.** Because AdSense refused the site for low-value generated pages (#1816 keeps them out of Google), the picks favour making the main boards, guides and guild pages richer, not adding more thin pages. Every website change is served by the bot, so each one goes live with a bot redeploy after merge. Free tools only; dungeons, bosses and raids keep their English names.

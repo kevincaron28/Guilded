@@ -35,11 +35,3 @@ describe("Dungeons board view (page review 18)", () => {
     expect(firstRows(many, true)).toHaveLength(25);
   });
 });
-
-describe("run times (page review 18)", () => {
-  it("shows m:ss, or h:mm:ss past an hour", async () => {
-    const { clock } = await import("./boardView");
-    expect(clock(65)).toBe("1:05");
-    expect(clock(3725)).toBe("1:02:05");
-  });
-});

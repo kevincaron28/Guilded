@@ -202,6 +202,21 @@ scene("popup-milestone", popup(function()
   NS.milestones.reach("dungeon:preview", "preview", { kind = "dungeon", value = 1, label = "Stratholme" }); NS.milestones.offer() end))
 -- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
 scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
+-- The fair bench under the raid night check: two core raids, more damage dealers than places, one of them waiting again.
+local function benchPage(press2)
+  return page("Raid", function()
+    local function iso(at) return date("%Y-%m-%dT%H:%M:%SZ", at) end
+    local function row(i, role, out, of, now) return { ROSTER[i][1], role, ROSTER[i][2], out, of, now or "" } end
+    GuildedFairBench = {
+      { id = "b1", title = "Hyjal Summit", at = iso(NOW + 2 * DAY), nights = 8, signed = { T = 2, H = 4, D = 9 }, places = { T = 2, H = 3, D = 6 },
+        players = { row(3, "D", 3, 8, "W"), row(6, "D", 2, 7), row(9, "H", 1, 8), row(12, "D", 1, 5, "W") } },
+      { id = "b2", title = "Chillhowl 10", at = iso(NOW + 5 * DAY), nights = 4, signed = { T = 2, H = 2, D = 5 }, places = { T = 2, H = 2, D = 6 }, players = {} } }
+    NS.fairBench.at = 1; NS.fairBench.refresh()
+    if press2 then press("Next raid") end
+  end)
+end
+scene("page-raid-bench", benchPage())
+scene("page-raid-bench-none", benchPage(true))
 scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))
 -- The same evening with a long list, a real raid's names and notes: two pages of bids, one of them waiting for its second press.
 scene("page-loot-bids-long", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" })

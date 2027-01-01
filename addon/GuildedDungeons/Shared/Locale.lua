@@ -1236,6 +1236,7 @@ local DE = {
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
   -- 31 Dec 2026: the version check (Modules/AddonCheck.lua).
   ["Version"] = "Version",
+  -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
   -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
   ["On a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord."] = "Bei einem Hardcore-Charakter gehen sein Tod und seine Lebenszeit an deine Gilde: der Friedhof und die Rangliste der \195\156berlebenden in diesem Fenster und eine Todeskarte im Discord der Gilde.",
 }
@@ -2051,6 +2052,7 @@ local ES = {
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
   -- 31 Dec 2026: the version check (Modules/AddonCheck.lua).
   ["Version"] = "Versi\195\179n",
+  -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
   -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
   ["On a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord."] = "Con un personaje Hardcore, su muerte y su tiempo con vida llegan a tu hermandad: el cementerio y la clasificaci\195\179n de supervivientes en esta ventana, y una tarjeta de muerte en el Discord de la hermandad.",
 }
@@ -2618,5 +2620,6 @@ FR["Nov"] = "nov."
 FR["Dec"] = "d\195\169c."
 -- 31 Dec 2026: the version check (Modules/AddonCheck.lua).
 FR["Version"] = "Version"
+-- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
 -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
 FR["On a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord."] = "Avec un personnage Hardcore, sa mort et son temps en vie sont partag\195\169s avec ta guilde : le cimeti\195\168re et le classement des survivants dans cette fen\195\170tre, et une carte de mort dans le Discord de la guilde."

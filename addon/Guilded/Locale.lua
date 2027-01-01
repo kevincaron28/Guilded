@@ -5024,6 +5024,17 @@ local DE = {
   ["Newest: %s. On it: %d. On an older one: %d. Online, not heard: %d."] = "Neueste: %s. Aktuell: %d. Veraltet: %d. Online, nichts geh\195\182rt: %d.",
   ["Asked %s. An older Guilded cannot answer: it shows when its player next logs in."] = "Gefragt %s. Ein \195\164lteres Guilded kann nicht antworten: Es erscheint, wenn sein Spieler sich wieder einloggt.",
   ["Guilded says its version when a guildmate logs in. Not heard is no proof that the addon is missing."] = "Guilded nennt seine Version, wenn ein Gildenmitglied sich einloggt. Nichts geh\195\182rt beweist nicht, dass das Addon fehlt.",
+  -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
+  ["Fair bench"] = "Faire Bank",
+  ["Next raid"] = "N\195\164chster Raid",
+  ["Shows the next core raid's sign-ups."] = "Zeigt die Anmeldungen des n\195\164chsten Core-Raids.",
+  ["None of the sign-ups sat out in this core's last %d raids."] = "Keiner der Angemeldeten sa\195\159 in den letzten %d Raids dieses Cores auf der Bank.",
+  ["Who sat out in this core's last %d raids. Advice only: you choose who goes."] = "Wer in den letzten %d Raids dieses Cores auf der Bank sa\195\159. Nur ein Rat: Du entscheidest, wer mitkommt.",
+  ["%s %d for %d"] = "%s %d f\195\188r %d",
+  ["More sign-ups than places: %s."] = "Mehr Anmeldungen als Pl\195\164tze: %s.",
+  ["Give the names at the top a place first."] = "Gib den obersten Namen zuerst einen Platz.",
+  ["sat out %d of %d"] = "%d von %d auf der Bank",
+  ["on the waitlist now"] = "jetzt auf der Warteliste",
   -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
   ["on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord"] = "bei einem Hardcore-Charakter gehen sein Tod und seine Lebenszeit an deine Gilde: der Friedhof und die Rangliste der \195\156berlebenden in diesem Fenster und eine Todeskarte im Discord der Gilde",
   ["Hardcore"] = "Hardcore",
@@ -8330,6 +8341,17 @@ local ES = {
   ["Newest: %s. On it: %d. On an older one: %d. Online, not heard: %d."] = "M\195\161s reciente: %s. Al d\195\173a: %d. Atrasados: %d. En l\195\173nea, sin noticias: %d.",
   ["Asked %s. An older Guilded cannot answer: it shows when its player next logs in."] = "Preguntado %s. Un Guilded m\195\161s antiguo no puede responder: aparece cuando su jugador vuelve a conectarse.",
   ["Guilded says its version when a guildmate logs in. Not heard is no proof that the addon is missing."] = "Guilded dice su versi\195\179n cuando un miembro se conecta. Sin noticias no prueba que falte el addon.",
+  -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
+  ["Fair bench"] = "Banquillo justo",
+  ["Next raid"] = "Banda siguiente",
+  ["Shows the next core raid's sign-ups."] = "Muestra las inscripciones de la siguiente banda de un core.",
+  ["None of the sign-ups sat out in this core's last %d raids."] = "Ning\195\186n inscrito se qued\195\179 fuera en las \195\186ltimas %d bandas de este core.",
+  ["Who sat out in this core's last %d raids. Advice only: you choose who goes."] = "Qui\195\169n se qued\195\179 fuera en las \195\186ltimas %d bandas de este core. Es solo un consejo: t\195\186 eliges qui\195\169n va.",
+  ["%s %d for %d"] = "%s %d para %d",
+  ["More sign-ups than places: %s."] = "M\195\161s inscritos que plazas: %s.",
+  ["Give the names at the top a place first."] = "Da plaza primero a los nombres de arriba.",
+  ["sat out %d of %d"] = "fuera %d de %d",
+  ["on the waitlist now"] = "ahora en lista de espera",
   -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
   ["on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord"] = "con un personaje Hardcore, su muerte y su tiempo con vida llegan a tu hermandad: el cementerio y la clasificaci\195\179n de supervivientes en esta ventana, y una tarjeta de muerte en el Discord de la hermandad",
   ["Hardcore"] = "Hardcore",
@@ -10092,6 +10114,17 @@ FR["Opens the names and versions as text to copy (Ctrl+C). Nothing is sent."] = 
 FR["Newest: %s. On it: %d. On an older one: %d. Online, not heard: %d."] = "Plus r\195\169cente : %s. \195\128 jour : %d. En retard : %d. En ligne, sans nouvelles : %d."
 FR["Asked %s. An older Guilded cannot answer: it shows when its player next logs in."] = "Demand\195\169 %s. Un Guilded plus ancien ne peut pas r\195\169pondre : il s'affiche \195\160 la prochaine connexion de son joueur."
 FR["Guilded says its version when a guildmate logs in. Not heard is no proof that the addon is missing."] = "Guilded donne sa version quand un membre se connecte. Sans nouvelles ne prouve pas que l'addon manque."
+-- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
+FR["Fair bench"] = "Banc \195\169quitable"
+FR["Next raid"] = "Raid suivant"
+FR["Shows the next core raid's sign-ups."] = "Montre les inscriptions du raid suivant d'un core."
+FR["None of the sign-ups sat out in this core's last %d raids."] = "Aucun inscrit n'est rest\195\169 sur le banc dans les %d derniers raids de ce core."
+FR["Who sat out in this core's last %d raids. Advice only: you choose who goes."] = "Qui est rest\195\169 sur le banc dans les %d derniers raids de ce core. Un simple conseil : c'est toi qui choisis."
+FR["%s %d for %d"] = "%s %d pour %d"
+FR["More sign-ups than places: %s."] = "Plus d'inscrits que de places : %s."
+FR["Give the names at the top a place first."] = "Donne d'abord une place aux noms du haut."
+FR["sat out %d of %d"] = "sur le banc %d fois sur %d"
+FR["on the waitlist now"] = "en liste d'attente"
 -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
 FR["on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord"] = "avec un personnage Hardcore, sa mort et son temps en vie sont partag\195\169s avec ta guilde : le cimeti\195\168re et le classement des survivants dans cette fen\195\170tre, et une carte de mort dans le Discord de la guilde"
 FR["Hardcore"] = "Hardcore"

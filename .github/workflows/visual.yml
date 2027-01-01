@@ -1,5 +1,5 @@
 name: Website visual regression
-# Preview branch only (claude/site-clarity-preview, never merged): pictures of the five clarity fixes.
+# Preview branch only (claude/site-clarity-preview, never merged): a look at the live site after the restart.
 on:
   push:
     branches: [claude/site-clarity-preview]

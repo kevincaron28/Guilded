@@ -1,0 +1,35 @@
+name: French boards preview
+# Preview branch only (never merged): before and after pictures of the French leaderboards, with made-up players, on their own branch.
+on:
+  push:
+    branches: ["claude/french-boards-tu-preview"]
+permissions:
+  contents: read
+env:
+  DISCORD_TOKEN: placeholder
+  DISCORD_CLIENT_ID: '123'
+  DISCORD_GUILD_ID: '456'
+  DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/x
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 20 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run site:build
+      - run: npx tsx scripts/preview-tu.ts "$RUNNER_TEMP/out/after"
+      - run: git checkout ba0f237c8f924ce727d93325c236072218f47bb6 -- src && npm run prisma:generate && npx tsx scripts/preview-tu.ts "$RUNNER_TEMP/out/before"
+      - run: npx playwright install --with-deps chromium >/dev/null; node scripts/preview-tu.mjs "$RUNNER_TEMP/out"
+      - name: Pictures to their own throwaway branch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd "$RUNNER_TEMP/out" && git init -q -b pictures && git add *.png
+          git -c user.name=preview -c user.email=noreply@github.com commit -qm "Pictures for $GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" pictures:claude/french-boards-tu-pictures

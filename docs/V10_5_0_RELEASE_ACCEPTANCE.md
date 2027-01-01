@@ -1,15 +1,15 @@
 # 10.5.0 release acceptance
 
-Status: prepared 1 January 2027. Kevin typed "release" that day, for these fixes, GoldCandle 0.9.1 and the companion of #2169, which is tried on their PC first. Steps: docs/V10_5_0_RELEASE_PC_STEPS.md.
+Status: published 1 January 2027, except CurseForge (in review) and the Microsoft Store (not submitted). Kevin typed "release" that day, for these fixes, GoldCandle 0.9.1 and the companion of #2169, which is tried on their PC first. Steps: docs/V10_5_0_RELEASE_PC_STEPS.md.
 
 | Provider | State |
 | --- | --- |
-| GitHub | v10.5.0 to publish with every version's zips; site/releases.json to sign. |
-| Installer | Companion changed (#2169, #2164, #2116, Electron #1918): build the 10.5.0 installer. |
-| CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.5.0, five files each; GoldCandle 0.9.1 beta. |
-| Microsoft Store | 10.5.0.0, after 10.4.0.0 has passed. |
+| GitHub | v10.5.0 is out (Latest, 21 files, from bc273660). site/releases.json signed and merged (#2173); the website shows 10.5.0. |
+| Installer | On the server and the mirror: 123,211,962 bytes, SHA-256 8676cbc6159907f2e319552d87f31da19da808c8f7b2fdc75f6efd3018f1c86f. |
+| CurseForge | Uploaded, in review. Forever 10812052 to 10812054, Classic Era 10812055, 10812057, 10812058, TBC 10812059 to 10812061, Mists 10812062 to 10812064, Retail 10812065, 10812068, 10812069 (each Guilded, Dungeons, Duels); GoldCandle 0.9.1 beta 10812075. |
+| Microsoft Store | 10.4.0.0 is live. 10.5.0.0 is built (SHA-256 28c35fb7e3edccb184bdac44a2813f7e44e605529a1f87a98564df93331a781f); submission 37 is a draft without its package yet. |
 | Google Play | Not part of this release. |
-| Bot | Back up, deploy main head; no new migration since the deploy of 435f616f. One "Guilded 10.5.0 is live" post per server. |
+| Bot | On bc273660 since 22:11 UTC, 42 s offline, no migration. Dump /home/ubuntu/guilded-recovery/2027-01-01T22-09-44-509Z. |
 
 ## Already checked
 
@@ -28,4 +28,5 @@ Status: prepared 1 January 2027. Kevin typed "release" that day, for these fixes
 
 ## Checks owed after the deploy
 
-- `/health` ok, botVersion 10.5.0; one "Guilded 10.5.0 is live" post per server.
+- `/health` ok on 10.5.0 at 22:33 UTC. The log says the release post went to 3 servers; nobody looked at it in Discord yet.
+- Owed: a companion that updates itself to 10.5.0.

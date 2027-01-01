@@ -119,7 +119,7 @@ State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 
-State on 31 December 2026: merged (#2101, Kevin: "Merge and go live") and running since the same bot restart as the five upgrades above. No score, rank or formula changes.
+State on 31 December 2026: live (Kevin, 31 December: "Merge and go live"; PR 2101, one bot restart with the five upgrades above) and checked on guildedwow.com in both languages, phone and computer width. One part did not work there: the cut-off first letters (row 5). Its correction is on the branch `fix/lost-letters-live` and needs a merge and a bot restart. No score, rank or formula changes.
 
 | # | Fix | What it does |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ State on 31 December 2026: merged (#2101, Kevin: "Merge and go live") and runnin
 | 2 | **One page per guild** | The guild's leaderboard page also shows what its officers published (raid times, loot rules, week, rosters, recruitment), in the visitor's language. `/g/<name>/` leads there. A guild with private runs keeps `/g/<name>/` as its one page. The Worker must be live before the bot: the old Worker answers an error to the new redirect |
 | 3 | **Member counts** | "Members on Guilded" (people Guilded knows from the guild's Discord) and "Characters in the guild" (Blizzard's guild list, alts included) |
 | 4 | **Home page scores** | "score 358" with one line on what it means, and a line under the sample card about its "+41" |
-| 5 | **Names** | No last name printed twice on duels, player and run pages; no doubled first name on Race to 60 and in the role grades' data; cut-off first letters put back for a character Guilded knows ("Nø ubt" shows as "Nø Ðøubt") |
+| 5 | **Names** | No last name printed twice on duels, player and run pages; no doubled first name on Race to 60 and in the role grades' data; cut-off first letters put back for a character Guilded knows ("Nø ubt" shows as "Nø Ðøubt"). **Not working live yet:** Race to 60 still shows "Nø øubt" and the player ranking and role grades "Nø ubt", because the repair stops when a cut spelling is itself stored as a character, and never looks at characters an addon reported before anyone linked them. The correction covers both |
 
 **Left from these five:**
 

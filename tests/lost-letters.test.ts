@@ -24,6 +24,25 @@ describe("names whose first letter was cut off", () => {
     const hidden = { users: new Set(["1"]), keys: new Set<string>(), firsts: new Set<string>(), names: new Set(["élan vital"]), blankRealm: new Set<string>() };
     expect(lostLetterBook(["Élan Vital"], hidden).restore("Lan Vital")).toBe("Lan Vital");
   });
+  it("mends a cut spelling that is itself stored as a character", () => {
+    const stored = lostLetterBook(["Nø øubt", "Nø Ðøubt", "Nø ubt"]);
+    expect(stored.restore("Nø øubt")).toBe("Nø Ðøubt");
+    expect(stored.restore("Nø ubt")).toBe("Nø Ðøubt");
+    // Without the whole name nothing is guessed.
+    expect(lostLetterBook(["Nø øubt", "Nø ubt"]).restore("Nø ubt")).toBe("Nø ubt");
+  });
+  it("a name only an addon reported mends a visibly cut spelling and nothing else", () => {
+    const reported = lostLetterBook(["Amy Jones"], undefined, ["Nø Ðøubt", "Nø øubt", "ÐKevin Smith", "ÐAmy Jones"]);
+    expect(reported.restore("Nø øubt")).toBe("Nø Ðøubt");
+    expect(reported.restore("Nø ubt")).toBe("Nø Ðøubt");
+    expect(reported.restore("Kevin Smith")).toBe("Kevin Smith");
+    expect(reported.restore("Amy Jones")).toBe("Amy Jones");
+  });
+  it("finds the whole name when only an addon reported it", async () => {
+    const db = { character: { findMany: async () => [{ name: "Nø øubt", displayName: null }] }, deviceCharacter: { findMany: vi.fn(async () => [{ name: "Nø øubt", displayName: "Nø Ðøubt" }]) } };
+    expect((await loadLostLetters(db as never, "forever")).restore("Nø ubt")).toBe("Nø Ðøubt");
+    expect(db.deviceCharacter.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { gameEdition: "forever", device: { revokedAt: null } } }));
+  });
   it("reads the linked characters once and leaves names alone when the read fails", async () => {
     const findMany = vi.fn(async () => [{ name: "Nø Ðøubt", displayName: null }]);
     const db = { character: { findMany } };

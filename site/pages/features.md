@@ -17,13 +17,15 @@ Recipes, the guild map, attendance, loot and EP/GP standings, shared with your g
 
 ## Guilded in game, in pictures
 
-Captured in WoW Forever (Guilded 9.0.7 to 9.6). Click a picture to enlarge it.
+Captured in WoW Forever (Guilded 9.0.7 to 10.4). Click a picture to enlarge it.
+
+<figure class="shot-video"><a href="/images/addon/guilded-features.gif"><img src="/images/addon/guilded-features.webp" alt="A 16-second tour of Guilded" width="1080" height="900" loading="lazy"></a><figcaption><strong>Guilded in 16 seconds.</strong> Click the picture to play it.</figcaption></figure>
 
 ### The Guilded window
 
 <div class="shot-gallery">
 <figure><a href="/images/addon/01-home.webp"><img src="/images/addon/01-home.webp" alt="Guilded in game : Home" width="778" height="585" loading="lazy"></a><figcaption><strong>Home.</strong> What is going on right now, your gear check and the Discord link, on one page.</figcaption></figure>
-<figure><a href="/images/addon/02-guild-overview.webp"><img src="/images/addon/02-guild-overview.webp" alt="Guilded in game : Guild overview" width="778" height="585" loading="lazy"></a><figcaption><strong>Guild overview.</strong> Classes and levels of the whole guild at a glance.</figcaption></figure>
+<figure><a href="/images/addon/23-guild-overview.webp"><img src="/images/addon/23-guild-overview.webp" alt="Guilded in game : Guild overview" width="927" height="705" loading="lazy"></a><figcaption><strong>Guild overview.</strong> Classes and levels of the whole guild at a glance.</figcaption></figure>
 <figure><a href="/images/addon/04-crafting-orders.webp"><img src="/images/addon/04-crafting-orders.webp" alt="Guilded in game : Crafting orders" width="778" height="585" loading="lazy"></a><figcaption><strong>Crafting orders.</strong> Craft requests posted from Discord that you can fill in game.</figcaption></figure>
 <figure><a href="/images/addon/05-my-character.webp"><img src="/images/addon/05-my-character.webp" alt="Guilded in game : My character" width="778" height="585" loading="lazy"></a><figcaption><strong>My character.</strong> Your gear check and your attunements.</figcaption></figure>
 <figure><a href="/images/addon/06-open-raids.webp"><img src="/images/addon/06-open-raids.webp" alt="Guilded in game : Open raids" width="778" height="585" loading="lazy"></a><figcaption><strong>Open raids.</strong> Find a raid with room for you, by realm and role.</figcaption></figure>
@@ -37,7 +39,12 @@ Captured in WoW Forever (Guilded 9.0.7 to 9.6). Click a picture to enlarge it.
 <figure><a href="/images/addon/18-calendar.webp"><img src="/images/addon/18-calendar.webp" alt="Guilded in game : Officer calendar" width="778" height="585" loading="lazy"></a><figcaption><strong>Officer calendar.</strong> Raids from Discord become guild calendar events, and the answers given in game go back to Discord.</figcaption></figure>
 <figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Guilded in game : Local guild" width="778" height="585" loading="lazy"></a><figcaption><strong>Local guild.</strong> Run raid cores, loot rules and EP/GP right in game, with no Discord at all.</figcaption></figure>
 <figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Guilded in game : In the game's own windows" width="778" height="449" loading="lazy"></a><figcaption><strong>In the game's own windows.</strong> A Guilded tab on the guild window opens the same pages.</figcaption></figure>
-<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Guilded in game : Dungeon season" width="420" height="488" loading="lazy"></a><figcaption><strong>Dungeon season.</strong> Your season score, your best runs and the next improvement, dungeon by dungeon.</figcaption></figure>
+<figure><a href="/images/addon/24-dungeon-season.webp"><img src="/images/addon/24-dungeon-season.webp" alt="Guilded in game : Dungeon season" width="927" height="705" loading="lazy"></a><figcaption><strong>Dungeon season.</strong> Your season score, your best runs and the next improvement, dungeon by dungeon.</figcaption></figure>
+<figure><a href="/images/addon/25-crafting-request.webp"><img src="/images/addon/25-crafting-request.webp" alt="Guilded in game : Ask for a craft" width="927" height="705" loading="lazy"></a><figcaption><strong>Ask for a craft.</strong> Find a recipe, see who can make it and send the request.</figcaption></figure>
+<figure><a href="/images/addon/26-post-a-group.webp"><img src="/images/addon/26-post-a-group.webp" alt="Guilded in game : Post a group" width="927" height="705" loading="lazy"></a><figcaption><strong>Post a group.</strong> Look for dungeon, battleground or world PvP players; the group shows up on Discord.</figcaption></figure>
+<figure><a href="/images/addon/27-raid-supplies.webp"><img src="/images/addon/27-raid-supplies.webp" alt="Guilded in game : Raid supplies" width="536" height="675" loading="lazy"></a><figcaption><strong>Raid supplies.</strong> The flasks and food the next raid needs, and who brings what.</figcaption></figure>
+<figure><a href="/images/addon/28-raid-recap.webp"><img src="/images/addon/28-raid-recap.webp" alt="Guilded in game : Raid recap" width="405" height="421" loading="lazy"></a><figcaption><strong>Raid recap.</strong> Bosses, tries, loot and who came, shared only when you press Share (sample data).</figcaption></figure>
+<figure><a href="/images/addon/29-loot-main-spec.webp"><img src="/images/addon/29-loot-main-spec.webp" alt="Guilded in game : Main spec before off-spec" width="723" height="455" loading="lazy"></a><figcaption><strong>Main spec before off-spec.</strong> One loot method per raid core, with the next winner first in line.</figcaption></figure>
 <figure><a href="/images/addon/22-dungeon-run-complete.webp"><img src="/images/addon/22-dungeon-run-complete.webp" alt="Guilded Dungeons in game : Run complete" width="531" height="469" loading="lazy"></a><figcaption><strong>Run complete.</strong> Right after the last boss, Guilded Dungeons shows the run time and score, then the companion sends it to your guild.</figcaption></figure>
 </div>
 
@@ -47,6 +54,16 @@ Captured in WoW Forever (Guilded 9.0.7 to 9.6). Click a picture to enlarge it.
 <figure><a href="/images/addon/15-chat-tab.webp"><img src="/images/addon/15-chat-tab.webp" alt="Guilded in game : The Guilded chat tab" width="369" height="290" loading="lazy"></a><figcaption><strong>The Guilded chat tab.</strong> A chat tab of its own for Guilded messages, kept apart from General.</figcaption></figure>
 <figure><a href="/images/addon/16-call-for-help-confirm.webp"><img src="/images/addon/16-call-for-help-confirm.webp" alt="Guilded in game : Call for help" width="343" height="66" loading="lazy"></a><figcaption><strong>Call for help.</strong> Asking for help is confirmed first, so it is never sent by accident.</figcaption></figure>
 <figure><a href="/images/addon/17-world-map-guildmate-dots.webp"><img src="/images/addon/17-world-map-guildmate-dots.webp" alt="Guilded in game : Guildmates on the world map" width="330" height="251" loading="lazy"></a><figcaption><strong>Guildmates on the world map.</strong> Guildmates appear as dots on the world map.</figcaption></figure>
+</div>
+
+### GoldCandle, for gold
+
+Our free auction house addon (beta). It installs on its own. [More about GoldCandle](https://kcaron.top/goldcandle/)
+
+<div class="shot-gallery shot-gallery-small">
+<figure><a href="/images/addon/30-goldcandle-post.webp"><img src="/images/addon/30-goldcandle-post.webp" alt="GoldCandle in game: Post" width="969" height="685" loading="lazy"></a><figcaption><strong>Post.</strong> Checks each price against the auction house before you post.</figcaption></figure>
+<figure><a href="/images/addon/31-goldcandle-craft.webp"><img src="/images/addon/31-goldcandle-craft.webp" alt="GoldCandle in game: Craft" width="644" height="685" loading="lazy"></a><figcaption><strong>Craft.</strong> What each recipe costs, what it sells for and what you keep.</figcaption></figure>
+<figure><a href="/images/addon/32-goldcandle-new-items.webp"><img src="/images/addon/32-goldcandle-new-items.webp" alt="GoldCandle in game: New items" width="644" height="685" loading="lazy"></a><figcaption><strong>New items.</strong> What just appeared on the auction house, next to its first price.</figcaption></figure>
 </div>
 
 <a id="discord"></a>

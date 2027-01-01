@@ -1,6 +1,6 @@
 # Changelog
 
-## 10.5.0 — prepared 1 January 2027
+## 10.5.0 — 1 January 2027
 
 Fixes from the in-game test of 1 January with two accounts, and what was merged since 10.4.0. Migrations: 20270517090000_open_raids_leaders_only, 20270518090000_raid_planned_end and 20270519120000_role_grade_class. Each adds one column; the live bot already has them (322d1924 and later). Release notes: docs/V10_5_0_RELEASE_NOTES.md. Checks: docs/V10_5_0_RELEASE_ACCEPTANCE.md.
 

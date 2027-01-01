@@ -17,13 +17,15 @@ Recettes, carte de guilde, présence, butin et classements EP/GP sont partagés 
 
 ## Guilded en jeu, en images
 
-Capturé dans WoW Forever (Guilded 9.0.7 à 9.6). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
+Capturé dans WoW Forever (Guilded 9.0.7 à 10.4). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
+
+<figure class="shot-video"><a href="/images/addon/guilded-features.gif"><img src="/images/addon/guilded-features.webp" alt="Visite de Guilded en 16 secondes" width="1080" height="900" loading="lazy"></a><figcaption><strong>Guilded en 16 secondes.</strong> Cliquez l’image pour la lancer.</figcaption></figure>
 
 ### Les fenêtres de Guilded
 
 <div class="shot-gallery">
 <figure><a href="/images/addon/01-home.webp"><img src="/images/addon/01-home.webp" alt="Fenêtre Guilded en jeu : Accueil" width="778" height="585" loading="lazy"></a><figcaption><strong>Accueil.</strong> Ce qui se passe maintenant, la vérification de votre équipement et le lien Discord, sur une seule page.</figcaption></figure>
-<figure><a href="/images/addon/02-guild-overview.webp"><img src="/images/addon/02-guild-overview.webp" alt="Fenêtre Guilded en jeu : Aperçu de la guilde" width="778" height="585" loading="lazy"></a><figcaption><strong>Aperçu de la guilde.</strong> Les classes et les niveaux de toute la guilde en un coup d’œil.</figcaption></figure>
+<figure><a href="/images/addon/23-guild-overview.webp"><img src="/images/addon/23-guild-overview.webp" alt="Fenêtre Guilded en jeu : Aperçu de la guilde" width="927" height="705" loading="lazy"></a><figcaption><strong>Aperçu de la guilde.</strong> Les classes et les niveaux de toute la guilde en un coup d’œil.</figcaption></figure>
 <figure><a href="/images/addon/04-crafting-orders.webp"><img src="/images/addon/04-crafting-orders.webp" alt="Fenêtre Guilded en jeu : Commandes d’artisanat" width="778" height="585" loading="lazy"></a><figcaption><strong>Commandes d’artisanat.</strong> Les demandes d’artisanat publiées depuis Discord que vous pouvez remplir en jeu.</figcaption></figure>
 <figure><a href="/images/addon/05-my-character.webp"><img src="/images/addon/05-my-character.webp" alt="Fenêtre Guilded en jeu : Mon personnage" width="778" height="585" loading="lazy"></a><figcaption><strong>Mon personnage.</strong> Votre vérification d’équipement et vos accès (attunements).</figcaption></figure>
 <figure><a href="/images/addon/06-open-raids.webp"><img src="/images/addon/06-open-raids.webp" alt="Fenêtre Guilded en jeu : Raids ouverts" width="778" height="585" loading="lazy"></a><figcaption><strong>Raids ouverts.</strong> Trouvez un raid qui a de la place pour vous, par royaume et par rôle.</figcaption></figure>
@@ -37,7 +39,12 @@ Capturé dans WoW Forever (Guilded 9.0.7 à 9.6). Les fenêtres sont montrées e
 <figure><a href="/images/addon/18-calendar.webp"><img src="/images/addon/18-calendar.webp" alt="Fenêtre Guilded en jeu : Calendrier des officiers" width="778" height="585" loading="lazy"></a><figcaption><strong>Calendrier des officiers.</strong> Les raids de Discord deviennent des événements du calendrier de guilde, et les réponses données en jeu retournent sur Discord.</figcaption></figure>
 <figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Fenêtre Guilded en jeu : Guilde locale" width="778" height="585" loading="lazy"></a><figcaption><strong>Guilde locale.</strong> Gérez les équipes de raid, les règles de butin et l’EP/GP en jeu, sans Discord.</figcaption></figure>
 <figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Fenêtre Guilded en jeu : Dans les fenêtres du jeu" width="778" height="449" loading="lazy"></a><figcaption><strong>Dans les fenêtres du jeu.</strong> Un onglet Guilded sur la fenêtre de guilde ouvre les mêmes pages.</figcaption></figure>
-<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Fenêtre Guilded en jeu : Saison de donjons" width="420" height="488" loading="lazy"></a><figcaption><strong>Saison de donjons.</strong> Votre score de saison, vos meilleures parties et la prochaine amélioration, donjon par donjon.</figcaption></figure>
+<figure><a href="/images/addon/24-dungeon-season.webp"><img src="/images/addon/24-dungeon-season.webp" alt="Fenêtre Guilded en jeu : Saison de donjons" width="927" height="705" loading="lazy"></a><figcaption><strong>Saison de donjons.</strong> Votre score de la saison, vos meilleurs essais et la prochaine amélioration, donjon par donjon.</figcaption></figure>
+<figure><a href="/images/addon/25-crafting-request.webp"><img src="/images/addon/25-crafting-request.webp" alt="Fenêtre Guilded en jeu : Demander un objet" width="927" height="705" loading="lazy"></a><figcaption><strong>Demander un objet.</strong> Trouvez une recette, voyez qui peut la faire et envoyez la demande.</figcaption></figure>
+<figure><a href="/images/addon/26-post-a-group.webp"><img src="/images/addon/26-post-a-group.webp" alt="Fenêtre Guilded en jeu : Publier un groupe" width="927" height="705" loading="lazy"></a><figcaption><strong>Publier un groupe.</strong> Cherchez des joueurs pour un donjon, un champ de bataille ou du JcJ sauvage; le groupe apparaît sur Discord.</figcaption></figure>
+<figure><a href="/images/addon/27-raid-supplies.webp"><img src="/images/addon/27-raid-supplies.webp" alt="Fenêtre Guilded en jeu : Provisions de raid" width="536" height="675" loading="lazy"></a><figcaption><strong>Provisions de raid.</strong> Les flacons et la nourriture qu’il faut pour le prochain raid, et qui apporte quoi.</figcaption></figure>
+<figure><a href="/images/addon/28-raid-recap.webp"><img src="/images/addon/28-raid-recap.webp" alt="Fenêtre Guilded en jeu : Résumé de raid" width="405" height="421" loading="lazy"></a><figcaption><strong>Résumé de raid.</strong> Les boss, les essais, le butin et les présents, partagés seulement si vous appuyez sur Share (données fictives).</figcaption></figure>
+<figure><a href="/images/addon/29-loot-main-spec.webp"><img src="/images/addon/29-loot-main-spec.webp" alt="Fenêtre Guilded en jeu : Spécialisation principale d’abord" width="723" height="455" loading="lazy"></a><figcaption><strong>Spécialisation principale d’abord.</strong> Une méthode de butin par groupe de raid, avec le prochain gagnant en tête de liste.</figcaption></figure>
 <figure><a href="/images/addon/22-dungeon-run-complete.webp"><img src="/images/addon/22-dungeon-run-complete.webp" alt="Guilded Dungeons en jeu : Donjon terminé" width="531" height="469" loading="lazy"></a><figcaption><strong>Donjon terminé.</strong> Juste après le dernier boss, Guilded Dungeons affiche le temps et le score, puis le compagnon l’envoie à votre guilde.</figcaption></figure>
 </div>
 
@@ -47,6 +54,16 @@ Capturé dans WoW Forever (Guilded 9.0.7 à 9.6). Les fenêtres sont montrées e
 <figure><a href="/images/addon/15-chat-tab.webp"><img src="/images/addon/15-chat-tab.webp" alt="Fenêtre Guilded en jeu : Onglet de clavardage Guilded" width="369" height="290" loading="lazy"></a><figcaption><strong>Onglet de clavardage Guilded.</strong> Un onglet de clavardage à part pour les messages de Guilded, séparé de Général.</figcaption></figure>
 <figure><a href="/images/addon/16-call-for-help-confirm.webp"><img src="/images/addon/16-call-for-help-confirm.webp" alt="Fenêtre Guilded en jeu : Appel à l’aide" width="343" height="66" loading="lazy"></a><figcaption><strong>Appel à l’aide.</strong> L’appel à l’aide demande d’abord une confirmation, pour ne jamais partir par erreur.</figcaption></figure>
 <figure><a href="/images/addon/17-world-map-guildmate-dots.webp"><img src="/images/addon/17-world-map-guildmate-dots.webp" alt="Fenêtre Guilded en jeu : Les membres sur la carte du monde" width="330" height="251" loading="lazy"></a><figcaption><strong>Les membres sur la carte du monde.</strong> Les membres de la guilde apparaissent en points sur la carte du monde.</figcaption></figure>
+</div>
+
+### GoldCandle, pour l’or
+
+Notre addon gratuit pour l’hôtel des ventes (bêta). Il s’installe à part. [En savoir plus](https://kcaron.top/goldcandle/)
+
+<div class="shot-gallery shot-gallery-small">
+<figure><a href="/images/addon/30-goldcandle-post.webp"><img src="/images/addon/30-goldcandle-post.webp" alt="GoldCandle en jeu : Vendre" width="969" height="685" loading="lazy"></a><figcaption><strong>Vendre.</strong> Compare chaque prix à l’hôtel des ventes avant la mise en vente.</figcaption></figure>
+<figure><a href="/images/addon/31-goldcandle-craft.webp"><img src="/images/addon/31-goldcandle-craft.webp" alt="GoldCandle en jeu : Fabriquer" width="644" height="685" loading="lazy"></a><figcaption><strong>Fabriquer.</strong> Ce que coûte chaque recette, son prix de vente et votre profit.</figcaption></figure>
+<figure><a href="/images/addon/32-goldcandle-new-items.webp"><img src="/images/addon/32-goldcandle-new-items.webp" alt="GoldCandle en jeu : Nouveautés" width="644" height="685" loading="lazy"></a><figcaption><strong>Nouveautés.</strong> Ce qui vient d’arriver à l’hôtel des ventes, à côté de son premier prix.</figcaption></figure>
 </div>
 
 <a id="discord"></a>

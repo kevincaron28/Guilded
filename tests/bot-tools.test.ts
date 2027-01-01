@@ -123,8 +123,9 @@ describe("merit", () => {
     };
     const service = createMeritService({ raid, raidAttendance } as never);
     const rates = await service.getAttendanceRates("guild1", 30, new Date("2026-10-01T00:00:00Z"));
-    expect(rates.get("a")).toBe(1);
-    expect(rates.get("b")).toBe(0.25);
+    expect(rates.get("a")).toEqual({ rate: 1, raids: 2 });
+    // Recorded in one raid only: the other raid is another core's or was never recorded, so it is no miss.
+    expect(rates.get("b")).toEqual({ rate: 0.5, raids: 1 });
     expect(rates.has("c")).toBe(false);
   });
 

@@ -62,9 +62,9 @@ describe("/officer reports posts", () => {
 
 describe("/config answers", () => {
   it("name the setup screen with the same setting, in both languages", () => {
-    expect(setupStepName(SETUP_STEP.welcome!, "en")).toBe("Step 5 of 7 — Welcome message");
-    expect(setupStepName(SETUP_STEP.roles!, "en")).toContain("New member roles");
-    expect(setupStepName(SETUP_STEP.timezone!, "fr")).not.toBe(setupStepName(SETUP_STEP.timezone!, "en"));
+    expect(setupStepName(SETUP_STEP["welcome"]!, "en")).toBe("Step 5 of 7 — Welcome message");
+    expect(setupStepName(SETUP_STEP["roles"]!, "en")).toContain("New member roles");
+    expect(setupStepName(SETUP_STEP["timezone"]!, "fr")).not.toBe(setupStepName(SETUP_STEP["timezone"]!, "en"));
     const config = commands.find((command) => command.name === "config")!.toJSON() as any;
     for (const name of Object.keys(SETUP_STEP)) expect(config.options.some((option: any) => option.name === name), name).toBe(true);
   });

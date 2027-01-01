@@ -234,7 +234,9 @@ function S.sharePost(id)
   if not active() or type(post) ~= "table" or post.done or not sameName(post.name, me()) or not string.match(id, "^[%w_%-]+$") or #id > 40 then return false end
   local roles = ""
   for _, role in ipairs(type(post.roles) == "table" and post.roles or {}) do roles = roles .. (ROLE[role] or "") end
-  return send(string.format("P1|%s|%s|%s|%s|%s|%s|%s|%d|%s", id, plain(post.dungeon, 20), tonumber(post.size) and math.floor(tonumber(post.size)) or "", plain(post.levels, 9), plain(post.when, 20), roles,
+  -- An open raid has no levels: its day and loot travel in their place ("2027-01-02 SOFT_RES").
+  local levels = string.match(post.dungeon or "", "^raid%-") and plain((post.day or "") .. " " .. (post.loot or ""), 31) or plain(post.levels, 9)
+  return send(string.format("P1|%s|%s|%s|%s|%s|%s|%s|%d|%s", id, plain(post.dungeon, 20), tonumber(post.size) and math.floor(tonumber(post.size)) or "", levels, plain(post.when, 20), roles,
     ROLE[post.role] or "D", math.floor(tonumber(post.at) or 0), plain(post.note, 60)), "GUILD", nil, "interactive") and true or false
 end
 function S.withdrawPost(id)
@@ -282,7 +284,13 @@ local function onGroupPost(text, sender)
   if held and (tonumber(held.at) or 0) > at or not held and size(d.sharedGroupPosts) >= MAX_POSTS then return end
   local wanted = {}
   for letter in string.gmatch(roles, ".") do wanted[#wanted + 1] = ROLE_OF[letter] end
-  d.sharedGroupPosts[who] = { id = id, dungeon = place, size = tonumber(count), levels = levels ~= "" and plain(levels, 9) or nil, when = when ~= "" and plain(when, 20) or nil,
+  local day, loot
+  if string.match(place, "^raid%-") then
+    day, loot = string.match(levels, "^(%d%d%d%d%-%d%d%-%d%d) ?([%u%d_]*)$")
+    if not day or #loot > 20 then return end
+    levels = ""
+  end
+  d.sharedGroupPosts[who] = { id = id, dungeon = place, day = day, loot = loot ~= "" and loot or nil, size = tonumber(count), levels = levels ~= "" and plain(levels, 9) or nil, when = when ~= "" and plain(when, 20) or nil,
     roles = wanted, role = ROLE_OF[role], note = note ~= "" and plain(note, 60) or nil, at = at }
 end
 local function onForget(id, sender)

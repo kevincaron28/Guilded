@@ -22,6 +22,9 @@
 -- One post waits at a time; an answered post is marked done (the companion stops sending it).
 -- PvP groups (24 Dec 2026, roadmap AN2): the same form and record, with `dungeon` naming a battleground ("wsg", "bg" for any), "arena" or
 -- "worldpvp" (PVP_PLACES), and `size` for how many players. A bot from before this refuses the name, and the page says it needs an update.
+-- Open raids (1 Jan 2027, roadmap FR1): the same form and record, with `dungeon` = "raid-" and the bot's preset (RAIDS), `day` (a date), `when`
+-- (the hours, "20:00 to 23:00") and `loot`. The bot posts it in the raid signup channel, led by the player, with the rules of Discord's own
+-- form. Open raids only: a core's raid is planned in Discord by whoever runs the core and stays private.
 --
 --   /guilded groups                       the open groups
 --   /guilded groups join N [tank|healer|dps]
@@ -299,12 +302,56 @@ local PVP_PLACES = {
   WORLDPVP = { { key = "worldpvp", label = "World PvP", names = { "worldpvp", "world-pvp", "wpvp", "world" }, size = 20 } },
 }
 M.PVP_PLACES = PVP_PLACES
-local TYPE_TEXT = { DUNGEON = "Dungeon", BATTLEGROUND = "Battleground", ARENA = "Arena", WORLDPVP = "World PvP" }
+-- WoW Forever's raids (src/services/raid-presets.ts), and the loot methods of an open raid (src/services/open-raid.ts), the default first.
+local RAIDS = {
+  { key = "raid-barrow", name = "Barrow Deeps", size = 10 },
+  { key = "raid-hyjal", name = "Hyjal Summit", size = 20 },
+  { key = "raid-onyxia", name = "Onyxia's Lair", size = 40 },
+}
+M.RAIDS = RAIDS
+local RAID_LOOT = {
+  { key = "MS_OS_PLUS1", label = "MS > OS +1" },
+  { key = "MS_OS", label = "MS > OS" },
+  { key = "SOFT_RES", label = "Soft reserve" },
+  { key = "GROUP_LOOT", label = "Group loot" },
+  { key = "MASTER_LOOT", label = "Master looter" },
+  { key = "LOOT_COUNCIL", label = "Loot council" },
+}
+M.RAID_LOOT = RAID_LOOT
+local RAID_DAYS = 14
+local WEEKDAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+local function raidPlace(key)
+  for _, raid in ipairs(RAIDS) do if raid.key == key then return raid end end
+  return nil
+end
+
+-- The day `ahead` days from today: "2027-01-02" for the bot, and "Today", "Tomorrow" or "Sat 2" for the button.
+function M.raidDay(ahead)
+  -- From noon, so a change of clocks never lands on the same day twice.
+  local today = date("*t", epoch())
+  local day = date("*t", time({ year = today.year, month = today.month, day = today.day + ahead, hour = 12 }))
+  local label = ahead == 0 and L("Today") or ahead == 1 and L("Tomorrow") or L(WEEKDAYS[day.wday]) .. " " .. day.day
+  return string.format("%04d-%02d-%02d", day.year, day.month, day.day), label
+end
+
+-- The hours as typed, or nil with what to say: "7:00" alone can be the morning or the evening, and nobody is there to ask when the bot reads it.
+function M.raidHours(typed)
+  local text = string.lower(clean(typed, 20))
+  local hour, rest = string.match(text, "^(%d%d?)(.*)$")
+  hour = tonumber(hour)
+  if not hour or hour > 23 then return nil, L("Type when it starts, like 8pm or 20:00, or 8pm to 11pm.") end
+  -- "20h \195\160 23h" in French.
+  local starts = string.match(rest, "^(.-)%s+to%s+") or string.match(rest, "^(.-)%s+\195\160%s+") or string.match(rest, "^(.-)%s*%-") or rest
+  local both = string.find(starts, "[ap]m") or string.find(rest, "[ap]m%s*$")
+  if hour >= 1 and hour <= 11 and not both and not string.find(starts, "h") then return nil, L("Morning or evening? Type it like 8pm or 20:00.") end
+  return text
+end
+local TYPE_TEXT = { RAID = "Raid", DUNGEON = "Dungeon", BATTLEGROUND = "Battleground", ARENA = "Arena", WORLDPVP = "World PvP" }
 local SIZE_MIN, SIZE_MAX = 2, 40
 
 -- The kinds of group this client can post. WoW Forever has no arenas.
 function M.types()
-  if ns.util and ns.util.isForever and ns.util.isForever() then return { "DUNGEON", "BATTLEGROUND", "WORLDPVP" } end
+  if ns.util and ns.util.isForever and ns.util.isForever() then return { "DUNGEON", "BATTLEGROUND", "WORLDPVP", "RAID" } end
   return { "DUNGEON", "BATTLEGROUND", "ARENA", "WORLDPVP" }
 end
 
@@ -391,7 +438,7 @@ function M.posts()
       local result = resultFor(id)
       local entry = { id = id, post = post, state = "pending", at = tonumber(post.at) or 0 }
       -- Without a companion no answer comes back: the group itself, in the list an officer brought, says it was posted.
-      if not result and not hasApp() then
+      if not result and not hasApp() and not raidPlace(post.dungeon) then
         for _, group in ipairs(M.groups()) do
           if group.leaderIsMe and group.made and group.made >= entry.at - 60 and group.made <= entry.at + POST_WAIT + 3600 then result = { status = "posted", title = group.title } end
         end
@@ -423,11 +470,15 @@ local REFUSALS = {
   ["invalid"] = "Pick a dungeon, or name it in the note.",
   ["too-old"] = "It waited too long for the companion: post it again.",
   ["not-member"] = "You are not an active member of the guild's Discord server.",
+  ["raid-time"] = "The day or the time was not understood, or it has passed. Type it like 8pm or 20:00.",
 }
 
 local OLD_BOT = "Your guild's bot can't post PvP groups yet: it needs an update."
+local OLD_BOT_RAID = "Your guild's bot can't post raids from the game yet: it needs an update."
 
 local function dungeonText(post)
+  local raid = raidPlace(post.dungeon)
+  if raid then return raid.name end
   local place = pvpPlace(post.dungeon)
   if place then return place.name or L(place.key == "bg" and "Battleground" or place.label) end
   local i = M.dungeonIndex(post.dungeon)
@@ -442,10 +493,11 @@ function M.postText(entry)
   local name = dungeonText(entry.post)
   if entry.state == "posted" then
     local title = entry.result and type(entry.result.title) == "string" and entry.result.title ~= "" and entry.result.title or name
+    if raidPlace(entry.post.dungeon) then return string.format(L("Posted on Discord: %s. You lead it: sign up on the Sign-ups page after the next companion refresh."), title) end
     return string.format(L("Posted on Discord: %s. It shows in this list after the next companion refresh."), title)
   elseif entry.state == "refused" then
     local result = entry.result or {}
-    local why = result.code == "invalid" and pvpPlace(entry.post.dungeon) and L(OLD_BOT) or REFUSALS[result.code] and L(REFUSALS[result.code]) or (type(result.message) == "string" and result.message ~= "" and result.message) or L("The bot refused it.")
+    local why = result.code == "invalid" and (raidPlace(entry.post.dungeon) and L(OLD_BOT_RAID) or pvpPlace(entry.post.dungeon) and L(OLD_BOT)) or REFUSALS[result.code] and L(REFUSALS[result.code]) or (type(result.message) == "string" and result.message ~= "" and result.message) or L("The bot refused it.")
     return string.format(L("Not posted: %s"), why)
   elseif entry.state == "expired" and not hasApp() then
     return string.format(L("No answer for %s: no officer's app took it in time, or Discord refused it. Look on Discord before you post it again."), name)
@@ -455,11 +507,34 @@ function M.postText(entry)
   return string.format(L("Posting %s."), name) .. " " .. M.routeText(entry.post)
 end
 
+-- Saves an open raid for the companion. form = { dungeon = a raid's key, day = "2027-01-02", when, loot, note }.
+function M.postRaid(form)
+  local raid = type(form) == "table" and raidPlace(form.dungeon)
+  if not raid or not active() then return false end
+  local name, d = me(), db()
+  if not name or not d then return false end
+  if M.waitingPost() then say(L("Your last group is still on its way to Discord: wait for the bot's answer.")) return false end
+  local hours, problem = M.raidHours(form.when)
+  if not hours then say(problem) return false end
+  local loot
+  for _, method in ipairs(RAID_LOOT) do if method.key == form.loot then loot = method.key end end
+  local note, at = clean(form.note, NOTE_MAX), epoch()
+  local id = "p" .. tostring(at) .. tostring(math.random(100, 999))
+  d.groupPosts = d.groupPosts or {}
+  d.groupPosts[id] = { dungeon = raid.key, day = string.match(form.day or "", "^%d%d%d%d%-%d%d%-%d%d$") or M.raidDay(0), when = hours, loot = loot, roles = {}, note = note ~= "" and note or nil, at = at, name = name }
+  if ns.util and ns.util.noteClick then ns.util.noteClick(d.groupPosts[id]) end
+  say(string.format(L("Posting %s."), raid.name) .. " " .. M.routeText())
+  if ns.signupSync and ns.signupSync.sharePost then pcall(ns.signupSync.sharePost, id) end
+  if M.refreshView then M.refreshView() end
+  return true, id
+end
+
 -- Saves a new group for the companion. form = { dungeon = key, levels, when, roles = { TANK = true, ... }, role, note, size }; the key is
 -- a dungeon's or a PvP place's, and the size counts for PvP only.
 function M.post(form)
   if not active() then say(L("The guild group finder is turned off.")) return false end
   if type(form) ~= "table" then return false end
+  if raidPlace(form.dungeon) then return M.postRaid(form) end
   local name = me()
   if not name then return false end
   local waiting = M.waitingPost()
@@ -622,14 +697,14 @@ function M.buildPostForm(page, ui, view)
   frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -52)
   frame:SetWidth(ui.width or 560)
   frame:SetHeight(336)
-  local form = { frame = frame, kind = "DUNGEON", battleground = 1, dungeon = M.dungeonFor(type(UnitLevel) == "function" and UnitLevel("player") or nil), role = M.role(), roles = {} }
+  local form = { frame = frame, kind = "DUNGEON", battleground = 1, raid = 1, day = 0, loot = 1, dungeon = M.dungeonFor(type(UnitLevel) == "function" and UnitLevel("player") or nil), role = M.role(), roles = {} }
   view.form = form
   -- What kind of group: a dungeon, or PvP as in the Discord and phone finder.
   at(newLabel(frame, "Type"), frame, 0, -4)
   form.typeButtons = {}
   local left = 90
   for _, kind in ipairs(M.types()) do
-    local width = kind == "ARENA" and 80 or kind == "DUNGEON" and 90 or 140
+    local width = kind == "RAID" and 70 or kind == "ARENA" and 80 or kind == "DUNGEON" and 90 or 140
     form.typeButtons[kind] = at(newButton(frame, TYPE_TEXT[kind], width, function() form.kind = kind; form.refresh() end), frame, left, 0)
     left = left + width + 6
   end
@@ -641,24 +716,30 @@ function M.buildPostForm(page, ui, view)
   form.placeLabel = at(newLabel(frame, "Dungeon"), frame, 0, -40)
   form.dungeonText = at(newLabel(frame, "", "GameFontHighlight"), frame, 280, -40)
   local function step(by)
-    if form.kind == "BATTLEGROUND" then form.battleground = (form.battleground - 1 + by) % #PVP_PLACES.BATTLEGROUND + 1
+    if form.kind == "RAID" then form.raid = (form.raid - 1 + by) % #RAIDS + 1
+    elseif form.kind == "BATTLEGROUND" then form.battleground = (form.battleground - 1 + by) % #PVP_PLACES.BATTLEGROUND + 1
     else form.dungeon = ((form.dungeon or 1) - 1 + by) % #DUNGEONS + 1 end
     form.refresh()
   end
   form.prevPlace = at(newButton(frame, "Previous", 90, function() step(-1) end), frame, 90, -36)
   form.nextPlace = at(newButton(frame, "Next", 90, function() step(1) end), frame, 186, -36)
-  at(newLabel(frame, "Levels (optional)"), frame, 0, -76)
+  form.levelsLabel = at(newLabel(frame, "Levels (optional)"), frame, 0, -76)
   form.levels = at(newEdit(frame, 70), frame, 150, -72)
-  at(newLabel(frame, "Time (optional)"), frame, 240, -76)
+  -- A raid's day, in the place of the levels: each press is the next day, two weeks ahead at most.
+  form.dayButton = at(newButton(frame, "Today", 84, function() form.day = (form.day + 1) % RAID_DAYS; form.refresh() end), frame, 150, -72)
+  form.whenLabel = at(newLabel(frame, "Time (optional)"), frame, 240, -76)
   form.when = at(newEdit(frame, 120), frame, 370, -72)
-  at(newLabel(frame, "Roles wanted"), frame, 0, -110)
+  form.rolesLabel = at(newLabel(frame, "Roles wanted"), frame, 0, -110)
   form.checks = {
     TANK = at(newCheck(frame, "Tank"), frame, 150, -104),
     HEALER = at(newCheck(frame, "Healer"), frame, 230, -104),
     DPS = at(newCheck(frame, "DPS"), frame, 320, -104),
   }
-  at(newLabel(frame, "Empty: every role", "GameFontDisableSmall"), frame, 400, -110)
-  at(newLabel(frame, "Your role"), frame, 0, -144)
+  form.rolesHint = at(newLabel(frame, "Empty: every role", "GameFontDisableSmall"), frame, 400, -110)
+  form.raidSeats = at(newLabel(frame, "", "GameFontDisableSmall"), frame, 0, -110)
+  if ui.width and form.raidSeats.SetWidth then form.raidSeats:SetWidth(ui.width) end
+  form.roleLabel = at(newLabel(frame, "Your role"), frame, 0, -144)
+  form.lootButton = at(newButton(frame, "MS > OS +1", 160, function() form.loot = form.loot % #RAID_LOOT + 1; form.refresh() end), frame, 150, -140)
   local order = { "TANK", "HEALER", "DPS" }
   form.roleButton = at(newButton(frame, "DPS", 100, function()
     local pick = 1
@@ -680,6 +761,7 @@ function M.buildPostForm(page, ui, view)
     return type(value) == "string" and value or ""
   end
   form.read = function()
+    if form.kind == "RAID" then return { dungeon = RAIDS[form.raid].key, day = (M.raidDay(form.day)), when = text(form.when), loot = RAID_LOOT[form.loot].key, note = text(form.note) } end
     local roles = {}
     for role, box in pairs(form.checks) do if box.GetChecked and box:GetChecked() == true then roles[role] = true end end
     local place = form.place()
@@ -700,13 +782,27 @@ function M.buildPostForm(page, ui, view)
   end), frame, 282, -212)
   form.status = at(newLabel(frame, "", "GameFontHighlightSmall"), frame, 0, -246)
   if ui.width and form.status.SetWidth then form.status:SetWidth(ui.width) end
-  local hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP.", "GameFontDisableSmall"), frame, 0, -282)
-  if ui.width and hint.SetWidth then hint:SetWidth(ui.width) end
+  form.hint = at(newLabel(frame, "The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP.", "GameFontDisableSmall"), frame, 0, -282)
+  if ui.width and form.hint.SetWidth then form.hint:SetWidth(ui.width) end
+  local groupHint = L("The bot posts it in the guild's group finder channel with the same rules as Discord and the phone: your own linked character, at most three open groups, two of them PvP.")
+  local raidOnly, groupOnly = { form.dayButton, form.lootButton, form.raidSeats }, { form.levelsLabel, form.levels, form.rolesLabel, form.rolesHint, form.checks.TANK, form.checks.HEALER, form.checks.DPS, form.roleButton }
   form.refresh = function()
     frame:Show()
     for kind, button in pairs(form.typeButtons) do lit(button, kind == form.kind) end
-    local place = form.place()
-    if place then
+    local place, raid = form.place(), form.kind == "RAID" and RAIDS[form.raid] or nil
+    for _, widget in ipairs(raidOnly) do if raid then widget:Show() else widget:Hide() end end
+    for _, widget in ipairs(groupOnly) do if raid then widget:Hide() else widget:Show() end end
+    form.whenLabel:SetText(raid and L("Hours") or L("Time (optional)"))
+    form.roleLabel:SetText(raid and L("Loot") or L("Your role"))
+    form.postButton:SetText(raid and L("Post this raid") or L("Post this group"))
+    form.hint:SetText(raid and L("An open raid: the bot posts it in the raid signup channel and the whole guild can sign up. You lead it. Two planned at a time. A core's own raids are made on Discord.") or groupHint)
+    if raid then
+      form.placeLabel:SetText(L("Raid"))
+      form.dungeonText:SetText(string.format("%s (%d)", raid.name, raid.size))
+      form.dayButton:SetText(select(2, M.raidDay(form.day)))
+      form.lootButton:SetText(L(RAID_LOOT[form.loot].label))
+      form.raidSeats:SetText(L("Hours of your Discord server, like 8pm or 20:00 to 23:00. Press the day for the next one."))
+    elseif place then
       form.placeLabel:SetText(L("Where"))
       form.dungeonText:SetText(form.kind == "BATTLEGROUND" and (place.name or L(place.label)) or L("Say where in the note, if you like."))
       -- The usual size of the place, until the player types another.
@@ -716,7 +812,7 @@ function M.buildPostForm(page, ui, view)
       form.placeLabel:SetText(L("Dungeon"))
       form.dungeonText:SetText(dungeon.min and string.format("%s (%d-%d)", dungeon.name, dungeon.min, dungeon.max) or L(dungeon.name))
     end
-    local listed = form.kind == "DUNGEON" or form.kind == "BATTLEGROUND"
+    local listed = raid ~= nil or form.kind == "DUNGEON" or form.kind == "BATTLEGROUND"
     for _, button in ipairs({ form.prevPlace, form.nextPlace }) do if listed then button:Show() else button:Hide() end end
     anchor(form.dungeonText, "TOPLEFT", frame, "TOPLEFT", listed and 280 or 92, -40)
     for _, widget in ipairs({ form.sizeLabel, form.size }) do if place then widget:Show() else widget:Hide() end end

@@ -320,6 +320,15 @@ describe("SignupSync.lua: the group finder", () => {
     expect(kept(boss)).toBe("g1:Bob:JOIN:TANK");
   });
 
+  it("brings an open raid with its day, hours and loot", () => {
+    const boss = player("Boss", { app: true, officer: true }), bob = player("Bob");
+    bob.session.run(`NS.groupFinder.post({ dungeon = "raid-barrow", day = "2027-01-09", when = "20:00 to 23:00", loot = "SOFT_RES", note = "alts welcome" })`); settle();
+    expect(boss.session.run(`local p = DB.sharedGroupPosts.Bob; return table.concat({ p.dungeon, p.day, p.when, p.loot, tostring(p.levels), p.note }, "/")`)).toBe("raid-barrow/2027-01-09/20:00 to 23:00/SOFT_RES/nil/alts welcome");
+    // A raid without a readable day is dropped, never posted for today.
+    hear(boss, `P1|p1234567|raid-hyjal||soon|8pm||D|${NOW}|`, "GUILD", "Ann");
+    expect(boss.session.run(`return tostring(DB.sharedGroupPosts.Ann)`)).toBe("nil");
+  });
+
   it("brings a post with everything the form holds, one per player, and forgets it when its maker does", () => {
     const boss = player("Boss", { app: true, officer: true }), bob = player("Bob");
     const post = (form: string) => bob.session.run(`local ok, id = NS.groupFinder.post(${form}); return tostring(ok) .. ":" .. tostring(id)`);

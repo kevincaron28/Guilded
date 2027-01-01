@@ -141,7 +141,7 @@ describe("GroupFinder.lua: posting a new group", () => {
     }
     expect(s.run(`return table.concat(NS.groupFinder.types(), " ")`)).toBe("DUNGEON BATTLEGROUND ARENA WORLDPVP");
     s.run(`FOREVER = true; DB.groupPosts = nil`);
-    expect(s.run(`return table.concat(NS.groupFinder.types(), " ")`)).toBe("DUNGEON BATTLEGROUND WORLDPVP");
+    expect(s.run(`return table.concat(NS.groupFinder.types(), " ")`)).toBe("DUNGEON BATTLEGROUND WORLDPVP RAID");
     s.run(`NS.commandHandlers.groups({ "post", "arena" })`);
     expect(s.run(`return tostring(DB.groupPosts)`)).toBe("nil");
   });
@@ -196,5 +196,32 @@ describe("GroupFinder.lua: posting a new group", () => {
     expect(s.run(shown)).toBe("Arathi Basin 25");
     s.run(`BUTTONS["Post this group"].scripts.OnClick()`);
     expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.size .. " " .. post.role .. " " .. #post.roles`)).toBe("ab 25 TANK 0");
+    // An open raid (roadmap FR1): the day instead of the levels, the loot instead of the role, and no roles wanted.
+    s.run(`FOREVER = true; NS.util = { isForever = function() return true end }; DB.groupPosts = nil; PAGE = CreateFrame(); NS.groupFinder.buildPage(PAGE, UI); BUTTONS["Post a group"].scripts.OnClick(); BUTTONS["Raid"].scripts.OnClick()`);
+    expect(s.run(`return NS.groupFinder.view.form.dungeonText.value .. " " .. NS.groupFinder.view.form.roleLabel.value`)).toBe("Barrow Deeps (10) Loot");
+    s.run(`BUTTONS["Next"].scripts.OnClick(); BUTTONS["Today"].scripts.OnClick(); BUTTONS["Today"].scripts.OnClick(); BUTTONS["MS > OS +1"].scripts.OnClick(); BUTTONS["MS > OS +1"].scripts.OnClick()`);
+    s.run(`NS.groupFinder.view.form.when:SetText("7:00"); BUTTONS["Post this group"].scripts.OnClick()`);
+    expect(s.run(`return CHAT[#CHAT] .. tostring(DB.groupPosts)`)).toBe("Morning or evening? Type it like 8pm or 20:00.nil");
+    s.run(`NS.groupFinder.view.form.when:SetText("20:00 to 23:00"); BUTTONS["Post this group"].scripts.OnClick()`);
+    expect(s.run(`${onlyPost.replace("return id, post", "")} return table.concat({ post.dungeon, post.day, post.when, post.loot, tostring(post.levels), tostring(post.role) }, " ")`))
+      .toBe("raid-hyjal 2026-12-25 20:00 to 23:00 SOFT_RES nil nil");
+    expect(s.run(`return NS.groupFinder.view.mode .. " " .. NS.groupFinder.postText(NS.groupFinder.posts()[1])`)).toMatch(/^list Posting Hyjal Summit\./);
+  });
+
+  it("reads a raid's hours, and says what to type when they can be two things", () => {
+    const s = module();
+    const hours = (text: string) => s.run(`local read, problem = NS.groupFinder.raidHours("${text}"); return tostring(read) .. "|" .. tostring(problem)`);
+    for (const good of ["8pm", "20:00", "8pm to 11pm", "20:00 to 23:00", "7 to 10pm", "20h", "19h30", "12:00", "0:30"]) expect(hours(good)).toBe(`${good}|nil`);
+    for (const unclear of ["7", "7:00", "7:30 to 10:30"]) expect(hours(unclear)).toBe("nil|Morning or evening? Type it like 8pm or 20:00.");
+    for (const bad of ["", "tonight", "29:00"]) expect(hours(bad)).toBe("nil|Type when it starts, like 8pm or 20:00, or 8pm to 11pm.");
+    expect(s.run(`return table.concat({ NS.groupFinder.raidDay(0) }, " ") .. ", " .. table.concat({ NS.groupFinder.raidDay(1) }, " ") .. ", " .. table.concat({ NS.groupFinder.raidDay(9) }, " ")`)).toBe("2026-12-23 Today, 2026-12-24 Tomorrow, 2027-01-01 Fri 1");
+  });
+
+  it("says what became of a raid, and that an older bot can't post one", () => {
+    const s = module(`DB.groupPosts = { p1 = { dungeon = "raid-barrow", day = "2026-12-26", when = "8pm", roles = {}, at = NOW - 60, name = "Lebowski" } }`);
+    const answer = (lua: string) => { s.run(`GuildedGroupPosts = { p1 = ${lua} }`); return s.run(`return NS.groupFinder.postText(NS.groupFinder.posts()[1])`); };
+    expect(answer(`{ status = "posted", title = "Barrow Deeps" }`)).toBe("Posted on Discord: Barrow Deeps. You lead it: sign up on the Sign-ups page after the next companion refresh.");
+    expect(answer(`{ status = "refused", code = "invalid", message = "Pick a dungeon" }`)).toBe("Not posted: Your guild's bot can't post raids from the game yet: it needs an update.");
+    expect(answer(`{ status = "refused", code = "other", message = "Only Raid Leaders post raids here." }`)).toBe("Not posted: Only Raid Leaders post raids here.");
   });
 });

@@ -11,6 +11,7 @@ ns = ns or {}
 local FR = {
   -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
+  -- 1 Jan 2027: an open raid from the Post a group form (Modules/GroupFinder.lua)
   -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -438,6 +439,7 @@ local FR = {
 local DE = {
   -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
+  -- 1 Jan 2027: an open raid from the Post a group form (Modules/GroupFinder.lua)
   -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -715,7 +717,6 @@ local DE = {
   ["Last season"] = "Letzte Saison",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "Fl\195\164schchen und Essen werden aus den St\195\164rkungszaubern jedes Spielers gelesen. Alle um Pr\195\188fung bitten aktualisiert auch Ausr\195\188stung und Verzauberungen.",
   ["Free"] = "Frei",
-  ["Fri"] = "Fr",
   ["Friday"] = "Freitag",
   ["Fun and runs"] = "Spa\195\159 und L\195\164ufe",
   ["Give loot"] = "Beute vergeben",
@@ -781,7 +782,6 @@ local DE = {
   ["Milestones: honorable kills"] = "Meilensteine: ehrenhafte Kills",
   ["Milestones: level 10, 20..."] = "Meilensteine: Stufe 10, 20...",
   ["Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer."] = "Minikartenknopf verborgen? /guilded minimap show. Problem? Klicke auf Diagnose und sende einem Offizier einen Screenshot.",
-  ["Mon"] = "Mo",
   ["Monday"] = "Montag",
   ["My progress"] = "Mein Fortschritt",
   ["Newer season"] = "Neuere Saison",
@@ -888,7 +888,6 @@ local DE = {
   ["Armory"] = "Waffenkammer",
   ["Cathedral"] = "Kathedrale",
   ["Run not completed"] = "Lauf nicht abgeschlossen",
-  ["Sat"] = "Sa",
   ["Saturday"] = "Samstag",
   ["Save"] = "Speichern",
   ["Save alerts"] = "Benachrichtigungen speichern",
@@ -913,7 +912,6 @@ local DE = {
   ["Skull, cross, square... on the group's tanks (from the roles in the raid frame, or main tanks)."] = "Totenkopf, Kreuz, Quadrat ... auf den Tanks der Gruppe (laut Rollen im Raidfenster oder Haupttanks).",
   ["Start duel"] = "Duell starten",
   ["Start now"] = "Jetzt starten",
-  ["Sun"] = "So",
   ["Sunday"] = "Sonntag",
   ["switch parts on or off, diagnostics"] = "Teile ein- oder ausschalten, Diagnose",
   ["Switches for you only. Officers turn modules off for the whole guild with /guilded modules guild."] = "Nur deine eigenen Schalter. Offiziere deaktivieren Module gildenweit mit /guilded modules guild.",
@@ -937,11 +935,9 @@ local DE = {
   ["This month"] = "Dieser Monat",
   ["This week"] = "Diese Woche",
   ["throttled"] = "gedrosselt",
-  ["Thu"] = "Do",
   ["Thursday"] = "Donnerstag",
   ["today %s"] = "heute %s",
   ["Top by PR (from Discord, %s):"] = "Beste nach PR (von Discord, %s):",
-  ["Tue"] = "Di",
   ["Tuesday"] = "Dienstag",
   ["Undo GRM import"] = "GRM-Import r\195\188ckg\195\164ngig machen",
   ["unknown"] = "unbekannt",
@@ -953,7 +949,6 @@ local DE = {
   ["View plan / status"] = "Plan / Status ansehen",
   ["waiting for the first pull"] = "warte auf den ersten Pull",
   ["waiting to sync"] = "warte auf Synchronisierung",
-  ["Wed"] = "Mi",
   ["Wednesday"] = "Mittwoch",
   ["who can craft what, cooldowns"] = "wer was herstellen kann, Abklingzeiten",
   ["Win rate"] = "Siegquote",
@@ -1262,6 +1257,7 @@ local DE = {
 local ES = {
   -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
+  -- 1 Jan 2027: an open raid from the Post a group form (Modules/GroupFinder.lua)
   -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -1539,7 +1535,6 @@ local ES = {
   ["Last season"] = "Temporada pasada",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "El frasco y la comida se leen de los beneficios de cada jugador. Pedir que todos revisen tambi\195\169n actualiza el equipo y los encantamientos.",
   ["Free"] = "Libre",
-  ["Fri"] = "Vie",
   ["Friday"] = "viernes",
   ["Fun and runs"] = "Diversi\195\179n y recorridos",
   ["Give loot"] = "Dar bot\195\173n",
@@ -1605,7 +1600,6 @@ local ES = {
   ["Milestones: honorable kills"] = "Hitos: muertes honorables",
   ["Milestones: level 10, 20..."] = "Hitos: nivel 10, 20...",
   ["Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer."] = "\194\191Bot\195\179n del minimapa oculto? /guilded minimap show. \194\191Problemas? Pulsa Diagn\195\179stico y env\195\173a una captura a un oficial.",
-  ["Mon"] = "Lun",
   ["Monday"] = "lunes",
   ["My progress"] = "Mi progreso",
   ["Newer season"] = "Temporada m\195\161s reciente",
@@ -1712,7 +1706,6 @@ local ES = {
   ["Armory"] = "Armer\195\173a",
   ["Cathedral"] = "Catedral",
   ["Run not completed"] = "Recorrido sin completar",
-  ["Sat"] = "S\195\161b",
   ["Saturday"] = "s\195\161bado",
   ["Save"] = "Guardar",
   ["Save alerts"] = "Guardar avisos",
@@ -1737,7 +1730,6 @@ local ES = {
   ["Skull, cross, square... on the group's tanks (from the roles in the raid frame, or main tanks)."] = "Calavera, cruz, cuadrado... sobre los tanques del grupo (seg\195\186n las funciones del marco de banda o los tanques principales).",
   ["Start duel"] = "Iniciar duelo",
   ["Start now"] = "Empezar ahora",
-  ["Sun"] = "Dom",
   ["Sunday"] = "domingo",
   ["switch parts on or off, diagnostics"] = "activar o desactivar partes, diagn\195\179stico",
   ["Switches for you only. Officers turn modules off for the whole guild with /guilded modules guild."] = "Estas opciones solo te afectan a ti. Los oficiales desactivan m\195\179dulos para toda la hermandad con /guilded modules guild.",
@@ -1761,11 +1753,9 @@ local ES = {
   ["This month"] = "Este mes",
   ["This week"] = "Esta semana",
   ["throttled"] = "limitado",
-  ["Thu"] = "Jue",
   ["Thursday"] = "jueves",
   ["today %s"] = "hoy %s",
   ["Top by PR (from Discord, %s):"] = "Mejores por PR (de Discord, %s):",
-  ["Tue"] = "Mar",
   ["Tuesday"] = "martes",
   ["Undo GRM import"] = "Deshacer importaci\195\179n de GRM",
   ["unknown"] = "desconocido",
@@ -1777,7 +1767,6 @@ local ES = {
   ["View plan / status"] = "Ver plan / estado",
   ["waiting for the first pull"] = "esperando al primer combate",
   ["waiting to sync"] = "esperando sincronizaci\195\179n",
-  ["Wed"] = "Mi\195\169",
   ["Wednesday"] = "mi\195\169rcoles",
   ["who can craft what, cooldowns"] = "qui\195\169n fabrica qu\195\169, reutilizaciones",
   ["Win rate"] = "Porcentaje de victorias",
@@ -2299,13 +2288,6 @@ FR["Reopen: /guilded dungeon results"] = "Rouvrir : /guilded dungeon results"
 FR["Free"] = "Disponible"
 FR["Busy"] = "Occup\195\169"
 FR["Away"] = "Absent"
-FR["Mon"] = "Lun"
-FR["Tue"] = "Mar"
-FR["Wed"] = "Mer"
-FR["Thu"] = "Jeu"
-FR["Fri"] = "Ven"
-FR["Sat"] = "Sam"
-FR["Sun"] = "Dim"
 FR["ANY"] = "TOUS"
 FR["DPS"] = "DPS"
 

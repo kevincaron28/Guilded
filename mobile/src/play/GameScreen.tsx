@@ -173,6 +173,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const watch = useMemo(() => new FrameWatch(playPrefs().slow && playPrefs().crowd === "auto"), []);
   // the fight waits for its first pictures to be on the screen (not online: the party does not wait)
   const gate = useMemo(() => new StartGate(), []);
+  // the loading page stays until the phone shows the arena: the first picture unpacks the sheets, a black second or more on a weak phone
+  const [arenaIn, setArenaIn] = useState(false);
   const pace = useMemo(() => new FramePace(), []);
   const meter = useMemo(() => new FrameMeter(), []);
   const [meterOn, setMeterOn] = useState(false);
@@ -352,7 +354,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   useEffect(() => {
     if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4)) return;
     const images: Images = { atlas, atlas2, atlas3, atlas4, skin, floor, wall };
-    let raf = 0, last = 0, lastWork = 0;
+    let raf = 0, last = 0, lastWork = 0, shown = false;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -363,6 +365,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const dtMs = last ? now - last : 16.7;
       last = now;
       const open = gate.open(now, dtMs);
+      if (open && !shown) { shown = true; setArenaIn(true); }
       const lowEnd = open ? watch.tick(dt) : watch.low;
       fx.lowEnd = lowEnd;
       const run = session.run;
@@ -647,7 +650,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
+    {!arenaIn ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />

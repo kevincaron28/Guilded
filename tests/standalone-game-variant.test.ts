@@ -69,6 +69,11 @@ describe("standalone game variant", () => {
     const ads = config.plugins.find((p) => Array.isArray(p) && p[0] === "react-native-google-mobile-ads") as [string, { androidAppId: string }];
     expect(ads[1].androidAppId).toBe("ca-app-pub-6948243189424271~7090557809");
     expect(plugins).not.toContain("react-native-android-widget");
+    // the title letters are in the app itself, under the name the titles ask for, so the first page never waits for them
+    const font = config.plugins.find((p) => Array.isArray(p) && p[0] === "expo-font") as [string, { android: { fonts: string[] } }];
+    const name = /GAME_FONT = "(\w+)"/.exec(readFileSync("mobile/src/play/font.ts", "utf8"))![1];
+    expect(font[1].android.fonts).toEqual([`./assets/play/fonts/${name}.ttf`]);
+    expect(existsSync(`mobile/assets/play/fonts/${name}.ttf`)).toBe(true);
     expect(config.icon).toBe("./assets/game/icon.png");
     expect(config.android["versionCode"]).toBe(1);
     // 1.1: the opt-in daily crypt reminder is a local notification; still no push.

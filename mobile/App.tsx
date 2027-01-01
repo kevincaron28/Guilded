@@ -52,11 +52,12 @@ const TABS: { tab: Tab; label: CopyKey }[] = [
 ];
 
 export default function App() {
-  // Apply a downloaded over-the-air update before the first screen (src/updates.ts), then show the app.
+  // Apply a downloaded over-the-air update before the first screen (src/updates.ts), then show the app. The game waits less: what
+  // does not arrive in time goes on downloading behind the game and is there the next time it opens.
   const [launched, setLaunched] = useState(false);
   useEffect(() => {
     let active = true;
-    void prepareLaunchUpdate().catch(() => "unavailable").finally(() => { if (active) setLaunched(true); });
+    void prepareLaunchUpdate(IS_GAME ? 4_000 : 8_000).catch(() => "unavailable").finally(() => { if (active) setLaunched(true); });
     return () => { active = false; };
   }, []);
   return <SafeAreaProvider><CalmMotion><ErrorBoundary origin={WEB_ORIGIN}>{launched ? (IS_GAME ? <GameApp origin={WEB_ORIGIN} /> : <GuildedApp />) : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></CalmMotion></SafeAreaProvider>;

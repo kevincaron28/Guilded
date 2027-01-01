@@ -265,6 +265,17 @@ function page.allEntries()
     end
   end
 
+  if ns.lootRoll and ns.lootRoll.TIMES then
+    add({ tab = "officers", group = "Loot rolls", kind = "cycle", label = "Time to roll", who = "officer", saved = "settings.lootRollSeconds", officer = true,
+      desc = "How long players have to /roll when you start a roll for an item. Who has not rolled by then is out.",
+      text = function() return string.format(L("%d seconds"), ns.lootRoll.seconds()) end,
+      next = function()
+        local times, now = ns.lootRoll.TIMES, ns.lootRoll.seconds()
+        for _, value in ipairs(times) do if value > now then ns.lootRoll.setSeconds(value); return end end
+        ns.lootRoll.setSeconds(times[1])
+      end })
+  end
+
   -- ----- One switch per optional part: yours in its tab, the guild-wide one in Officers -----
   for _, entry in ipairs(ns.MODULES or {}) do
     local key = entry.key

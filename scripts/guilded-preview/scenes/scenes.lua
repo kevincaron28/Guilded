@@ -276,5 +276,12 @@ scene("page-council-rows", page("Council", function() NS.getSettings().lootMode 
 for name, mode in pairs({ ["page-loot-plus1"] = "MS_OS_PLUS1", ["page-loot-priority"] = "PRIORITY" }) do
   scene(name, page("Council", function() NS.council.current = nil; NS.getSettings().lootMode = mode; NS.onLootChange(); NS.windowState().selectTabByName("Loot") end))
 end
+-- Priority loot, two raiders with exactly the same PR: they roll, with the time left in the head line.
+scene("page-council-roll", page("Council", function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+  NS.loot.prFor = function(name) return name == "Petit Voleur" and 1.2 or 2.75 end
+  NS.getSettings().lootMode = "PRIORITY"; NS.council.startPriority("Lionheart Helm", 120, 60)
+  for _, name in ipairs({ "Oona Brackenfoot", "Alder Ashwood", "Petit Voleur" }) do NS.council.addResponse(name, "want", "") end
+  NS.commandHandlers["council"]({ "close" }); NS.onLootChange(); NS.windowState().selectTabByName("Council") end))
+scene("window-game-options-loot-rolls", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show(); press("Officers") end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

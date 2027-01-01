@@ -19,7 +19,7 @@
 -- who want it wins and pays that price (an off-spec answer only wins when nobody wants it for
 -- their main spec, and pays the core's off-spec share, 50% unless Discord says otherwise). A core
 -- can set a minimum EP: players below it rank after everyone who has it. It is awarded by itself
--- when time runs out.
+-- when time runs out; players with exactly the same PR roll for it first, so a quick click is never worth more than a slow one.
 --
 -- A third kind, "msos" (MS > OS rolls, +1), has no price: "I want it" is main spec. Main spec comes
 -- before off-spec, then whoever has the fewest +1 in this raid, and players still level roll 100.
@@ -237,6 +237,8 @@ local function rankedResponses(session)
       if ra ~= rb then return ra < rb end
       if a.belowMin ~= b.belowMin then return not a.belowMin end
       if a.pr ~= b.pr then return a.pr > b.pr end
+      local wa, wb = session.eligibleWinner == a.name, session.eligibleWinner == b.name
+      if wa ~= wb then return wa end
       return a.at < b.at
     end
     if session.kind == "msos" then
@@ -282,9 +284,12 @@ local awardSession
 local function startPriorityRoll(session)
   if not (session.tiePlayers and ns.lootRoll and ns.lootRoll.start) then return end
   session.rollStarted = ns.lootRoll.start(session.tiePlayers, nil, function(winner)
-    if council.current == session then session.eligibleWinner = winner; changed() end
-  end, session.kind == "msos" and string.format(L("%s: %s /roll 100. Ties roll again."), session.item, table.concat(session.tiePlayers, ", "))
-    or L("EPGP tie: eligible players /roll 100. Ties roll again.")) or session.rollStarted
+    if council.current ~= session then return end
+    session.eligibleWinner = winner
+    changed()
+    -- Priority loot at a set price: the roll was the last thing to decide.
+    if session.kind == "priority" and not session.pricing then awardSession({ winner }) end
+  end, string.format(L("%s: %s /roll 100. Ties roll again."), session.item, table.concat(session.tiePlayers, ", "))) or session.rollStarted
 end
 
 local function closeSession(id)
@@ -328,7 +333,18 @@ local function closeSession(id)
       changed()
       return
     end
-    -- The set price goes to the highest PR: no decision left to make.
+    -- The set price goes to the highest PR. Exactly the same PR (and the same answer): they roll, the first click does not win.
+    local first, level = ranked[1], {}
+    for _, row in ipairs(ranked) do
+      if row.pr == first.pr and row.tier == first.tier and row.belowMin == first.belowMin then table.insert(level, row.name) end
+    end
+    if #level > 1 and session.channel ~= "TEST" then
+      session.tiePlayers = level
+      startPriorityRoll(session)
+      if not session.rollStarted then ns.message(L("The roll could not start. Name the winner: /guilded council award <player>.")) end
+      changed()
+      return
+    end
     changed()
     awardSession({})
     return
@@ -452,8 +468,10 @@ awardSession = function(args)
     if name and name ~= session.eligibleWinner then ns.message(L("Award the highest-priority player or the visible roll winner.")); return end
     name = session.eligibleWinner
   end
-  if session.kind == "msos" and not name then
+  if session.tiePlayers and not session.pricing and not name then
     if not session.eligibleWinner then
+      -- Nobody rolled in time: the same players roll again.
+      if ns.lootRoll and not ns.lootRoll.session then startPriorityRoll(session); return end
       ns.message(L("The roll is not finished. Wait for it, or name the winner: /guilded council award <player>.")); return
     end
     name = session.eligibleWinner
@@ -482,8 +500,8 @@ awardSession = function(args)
     gp = 0
     -- Only somebody who asked for it as main spec gets a +1: not the enchanter or the bank it was handed to.
     ns.lootAwardResponse = offspecAnswer and "offspec" or (answer and answer.tier == "want" and "main") or "other"
-    if session.rollStarted and ns.lootRoll then ns.lootRoll.session = nil end
   end
+  if session.rollStarted and ns.lootRoll then ns.lootRoll.session = nil end
   ns.runCommand("loot " .. ns.util.nameArg(name) .. " " .. item .. " " .. gp)
   ns.lootAwardQuote, ns.lootAwardResponse = nil, nil
   -- Points kept per raid core with none picked: the price could not be charged, so it is not announced (see Bidding.lua).
@@ -534,7 +552,7 @@ function council.restore()
   session.responses = type(session.responses) == "table" and session.responses or {}
   session.endsAt = clock() + math.max(0, left)
   council.current = session
-  if (session.pricing or session.kind == "msos") and not session.open and not session.eligibleWinner then startPriorityRoll(session) end
+  if session.tiePlayers and not session.open and not session.eligibleWinner then startPriorityRoll(session) end
   if session.open and C_Timer and C_Timer.After then
     C_Timer.After(math.max(5, left), function() closeSession(session.id) end)
   end
@@ -563,10 +581,11 @@ function council.headText()
   local session = council.current
   if not session then return council.idleText() end
   local left = math.max(0, math.floor(session.endsAt - clock()))
+  local rolling = session.rollStarted and not session.eligibleWinner and ns.lootRoll and ns.lootRoll.left and ns.lootRoll.left() or nil
   local passes = passCount(session)
   return string.format("%s%s - %s", "|cffffd100" .. plainItem(session.item) .. "|r",
     session.kind == "priority" and string.format(L(" (%d GP, priority)"), session.price or 0) or session.kind == "msos" and " (MS > OS, +1)" or "",
-    session.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")) ..
+    session.open and string.format(L("%ds left"), left) or rolling and string.format(L("rolling, %ds left"), rolling) or L("closed, waiting for Award")) ..
     (passes > 0 and ("  |cff999999" .. string.format(L("%d passed."), passes) .. "|r") or "")
 end
 

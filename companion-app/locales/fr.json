@@ -1340,7 +1340,7 @@
   "Streamer mode is on in the Guilded addon: your Discord name and account details are hidden here.": "Le mode streamer est activé dans l’addon Guilded : votre nom Discord et les détails de votre compte sont masqués ici.",
   "Hidden for streaming": "Masqué pour le stream",
   "{0} accounts, all synced here": "{0} comptes, tous synchronisés ici",
-  "{0} of {1} accounts synced here": "{0} comptes sur {1} synchronisés ici",
+  "{0} of {1} accounts synced here": "{0} sur {1} synchronisé(s) ici",
   "{0} has a problem": "{0} a un problème",
   "See accounts": "Voir les comptes",
   "Not mine": "Pas à moi",

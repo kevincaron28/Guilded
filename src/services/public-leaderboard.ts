@@ -2076,8 +2076,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       ];
       const roleName = (role: string | null) => role === "TANK" ? t("Tank", "Tank") : role === "HEALER" ? t("Healer", "Soigneur") : role === "DPS" ? t("DPS", "DPS") : null;
       return scoreCardResponse({ eyebrow: t("Guilded · Dungeons · Run", "Guilded · Donjons · Essai"), title, subtitle, stats,
-        rows: people.map((p) => ({ name: p.displayName || p.character, color: classColor(p.className), sub: p.className ? classLabel(p.className, lang) : undefined, right: roleName(p.role) ?? undefined })),
-        rowsLabel: `${t("Party", "Groupe")} · ${people.length} ${t("players", "joueurs")}`,
+        rows: people.map((p) => ({ name: showHiddenMarks(p.displayName || p.character, lang), color: classColor(p.className), sub: p.className ? classLabel(p.className, lang) : undefined, right: roleName(p.role) ?? undefined })),
+        rowsLabel: `${t("Party", "Groupe")} · ${people.length} ${t("players", "joueurs")}`, moreLabel: t("more", "autres"),
         badges: [
           ...(cardBosses ? [{ text: t(`Bosses ${cardBosses.killed}/${cardBosses.total}`, `Boss ${cardBosses.killed}/${cardBosses.total}`), tone: cardBosses.killed < cardBosses.total ? "warn" as const : "ok" as const }] : []),
           ...(!run.challenge && run.deaths !== null ? [{ text: run.deaths === 1 ? t("1 death", "1 mort") : t(`${run.deaths} deaths`, `${run.deaths} morts`), tone: "muted" as const }] : []),

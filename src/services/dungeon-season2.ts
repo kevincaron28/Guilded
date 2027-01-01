@@ -1,5 +1,5 @@
 import { BOSS_SCORING_V3, type SkipPart } from "./dungeon-boss-scoring.js";
-import { createBracketedDungeonRules, type BracketRoute, type BracketedRules } from "./dungeon-november-rules.js";
+import { createBracketedDungeonRules, ONE_ROW_APPROVED, type BracketRoute, type BracketedRules } from "./dungeon-november-rules.js";
 import type { RouteObservation } from "./dungeon-season-observations.js";
 import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_ROUTES, endgameRoutes, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
 
@@ -87,7 +87,7 @@ export type Season2Policy = "current-v1" | "current-v2";
 export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.02, minParty: 3, maxOver: 3 };
 /** Best-N per bracket that Season 2 sets whatever the base rules say (owner decision, 30 November 2026: 45-59 counts the best 3 of its 4 routes). */
 export const SEASON2_BEST_COUNT: Readonly<Record<string, number>> = { "45-59": 3 };
-export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring?: BracketedRules["bossScoring"] | null): Season2Proposal {
+export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring?: BracketedRules["bossScoring"] | null, oneRow = ONE_ROW_APPROVED): Season2Proposal {
   // `since` is the day a rule was switched on in a running season; a new season has it from its first run.
   // The next season scores skips against a target that matches the bosses killed (version 3; Kevin, 26 December 2026) unless told otherwise.
   const picked = bossScoring === null ? null : bossScoring ?? (base.bossScoring?.version === 3 ? base.bossScoring : BOSS_SCORING_V3);
@@ -134,6 +134,8 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     routes: [...running, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
     brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossRule ? { bossScoring: bossRule } : {}),
     ...(base.curve ? { curve: { version: base.curve.version, exponent: base.curve.exponent } } : {}),
+    // One row per player from the first season after Season 2, once approved (ROADMAP WS18), and in every season that follows one.
+    ...(afterSeason2 && oneRow || base.onePlayer ? { onePlayer: 1 as const } : {}),
     ...(base.fastReview ? { fastReview: { version: base.fastReview.version, share: base.fastReview.share } } : {}),
     // Season 1's leniency (50% presence, the wider level window) comes along on current-v1 (owner decision, 30 November 2026): "current-v1"
     // means Season 1's window. It never applies to current-v2 (leniencyOf).

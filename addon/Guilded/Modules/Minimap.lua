@@ -2450,6 +2450,29 @@ local function sendsToDiscord()
   return state.linked and true or false
 end
 ns.sendsToDiscord = sendsToDiscord
+-- What a player whose PC has no Windows app, and who got nothing from Discord yet, can use in the game at once (1 January 2027), so they
+-- don't find the empty pages one by one. Each line names its page and is left out when the page is off or hidden. Everybody else keeps the one line on the standings.
+local NO_APP_LINES = {
+  { page = "Dungeon runs", text = "Dungeons: a timer and a result card for every run." },
+  { page = "Crafting", text = "Crafting: who in the guild can make an item, and a request to them." },
+  { page = "Duels", text = "Duels: your guild's own duel ladder." },
+  { page = "Layer invite", text = "Change layer: ask guildmates to bring you to theirs." },
+  { page = "Me", text = "My character: your gear check and attunements." },
+}
+function ns.firstPageLines(officer)
+  local state = ns.verifyStatus and ns.verifyStatus() or {}
+  if state.linked or state.pending or not (ns.companionLink and ns.companionLink.needed()) then
+    return { L("Standings: none received yet (they arrive with the next sync).") }
+  end
+  local out = { "|cffffd100" .. L("Ready in the game now, without the Windows app:") .. "|r" }
+  for _, line in ipairs(NO_APP_LINES) do
+    for _, tab in ipairs(ui.tabs or {}) do
+      if tab.name == line.page and tabListed(tab, officer) then out[#out + 1] = "- " .. L(line.text) end
+    end
+  end
+  out[#out + 1] = L("With the free Windows app: your runs on the leaderboards, the guild's standings, and everything you click here on Discord.")
+  return out
+end
 local function refreshHome(db, officer, me)
   if not ui.homeGreeting then return end
   local localOnly = ns.isInGameOnly and ns.isInGameOnly()
@@ -2490,7 +2513,7 @@ local function refreshHome(db, officer, me)
   if source then
     table.insert(now, string.format(L("Standings: %s, %s."), source, ns.util.whenText(madeAt) or madeAt))
   elseif not localOnly then
-    table.insert(now, L("Standings: none received yet (they arrive with the next sync)."))
+    for _, line in ipairs(ns.firstPageLines(officer)) do table.insert(now, line) end
   end
   -- Officers' ledgers that still differ (in-game-only guilds with ledger sync on).
   local waiting = officer and ns.ledgerSync and ns.ledgerSync.active and ns.ledgerSync.active() and ns.ledgerSync.waiting() or {}

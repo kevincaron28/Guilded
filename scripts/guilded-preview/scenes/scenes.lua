@@ -84,6 +84,13 @@ for _, p in ipairs({ "Home", "Me", "Guild overview", "Standings", "Dungeon board
   "Open raids", "Ready", "Reserves", "Signups", "Raid", "Loot", "Council", "Crafting", "Layer invite", "Gear", "Calendar", "EPGP", "Local guild", "Officer tools", "Tools", "Info" }) do
   scene("page-" .. p:lower():gsub("%s+", "-"), page(p))
 end
+-- Home for a member whose PC has no Windows app and no data from Discord yet.
+scene("page-home-no-app", page("Home", function()
+  NS.companionLink.needed = function() return true end
+  NS.verifyStatus = function() return {} end
+  NS.standingsFreshness = function() return nil end
+  NS.openToolsPage("Me"); NS.openToolsPage("Home")
+end))
 -- Who runs which version, before anybody was heard and with a guild on three versions (two pages, asked a moment ago).
 scene("page-versions", page("Officer tools", function() press("Who runs which version") end))
 scene("page-versions-heard", page("Officer tools", function()

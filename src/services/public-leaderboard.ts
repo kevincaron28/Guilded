@@ -147,6 +147,8 @@ export interface LeaderboardStore {
   characterRuns(character: string, realm: string | null): Promise<LeaderRun[]>;
   /** The Blizzard character id (from the addon's GUID) of a linked character with this exact name, or null when none or several match. */
   characterWowId?(names: string[]): Promise<bigint | null>;
+  /** The cut spellings a whole name may be stored under (lost-letters.ts), for a page address that carries the whole name. */
+  cutSpellings?(name: string): Promise<string[]>;
   /** Guilds that publish their runs; slug is their public guild page, when published. */
   guilds(): Promise<PublicGuild[]>;
   guildRuns(guildId: string, query: RunQuery): Promise<LeaderRun[]>;
@@ -824,6 +826,9 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
         armory: armoryGuild && members ? { memberCount: armoryGuild.memberCount ?? members, at60, achievementPoints: armoryGuild.achievementPoints, classes, fetchedAt: armoryGuild.fetchedAt } : null,
         raids
       };
+    },
+    async cutSpellings(name) {
+      return (await loadLostLetters(database as never, currentEdition(), hiddenSet ? hiddenNow : undefined)).spellings?.(name) ?? [];
     },
     async characterWowId(names) {
       const wanted = [...new Set(names.map((n) => n.trim()).filter((n) => n.length >= 2))].slice(0, 4);
@@ -1783,9 +1788,19 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const name = (dash > 0 ? decoded.slice(0, dash) : decoded).slice(0, 40);
     const realm = dash > 0 ? decoded.slice(dash + 1).slice(0, 60) : null;
     if (!name) return kit.page(404, t("Not found", "Introuvable"), `<h1>${t("Character not found", "Personnage introuvable")}</h1>` + emptyPage(t("Nobody by that name", "Personne sous ce nom"), [t("Check the spelling, or find the character in the Players tab.", "Vérifiez l'orthographe, ou cherchez le personnage dans l'onglet Joueurs.")], "notfound"), { noindex: true });
-    const runs = await cached(`c:${name.toLowerCase()}:${realm?.toLowerCase() ?? ""}`, () => deps.store.characterRuns(name, realm));
-    const isMe = (player: LeaderPlayer) => [player.character, ...(player.aliases ?? [])].some((n) => n.toLowerCase() === name.toLowerCase())
+    const runsOf = (spelling: string) => cached(`c:${spelling.toLowerCase()}:${realm?.toLowerCase() ?? ""}`, () => deps.store.characterRuns(spelling, realm));
+    const isUnder = (spelling: string) => (player: LeaderPlayer) => [player.character, ...(player.aliases ?? [])].some((n) => n.toLowerCase() === spelling.toLowerCase())
       && (realm === null || player.realm.toLowerCase() === realm.toLowerCase());
+    let runs = await runsOf(name), isMe = isUnder(name);
+    // A whole name whose runs were stored under a cut spelling (the pages print and link the whole one): the spelling that holds most of them is this page.
+    if (!runs.some((run) => run.players.some(isMe))) {
+      let most = 0;
+      for (const spelling of await deps.store.cutSpellings?.(name).catch(() => []) ?? []) {
+        const mine = isUnder(spelling), found = await runsOf(spelling);
+        const held = found.filter((run) => run.players.some((p) => !(p as LeaderPlayer).repeat && mine(p as LeaderPlayer) && (p as LeaderPlayer).displayName?.toLowerCase() === name.toLowerCase())).length;
+        if (held > most) { most = held; runs = found; isMe = mine; }
+      }
+    }
     const me = runs.flatMap((run) => run.players.filter(isMe))[0];
     // A player with no public dungeon run but duels on the global ladder (an addon-only player whose duels another player's companion carried) still has a page.
     const duelsAll = globalOpen() ? await cached("duels:global", () => deps.store.globalDuelRows!()) : [];
@@ -1894,9 +1909,11 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     let duelPanel = "";
     let duelRank = 0;
     if ((me || duelSide) && globalOpen()) {
-      const key = me ? duelKey(me.character, me.realm ?? realm ?? "") : duelSide!.key;
       const all = duelsAll.length ? duelsAll : await cached("duels:global", () => deps.store.globalDuelRows!());
       const seasonId = seasonOf(now(), RATING_START).id;
+      // Duels can be stored under the whole name while the runs hold a cut one.
+      const keys = me ? [...new Set([me.character, me.displayName || me.character])].map((own) => duelKey(own, me.realm ?? realm ?? "")) : [duelSide!.key];
+      const key = keys.find((own) => playerDuelTrend(all, seasonId, RATING_START, own).length) ?? keys[0]!;
       const trend = playerDuelTrend(all, seasonId, RATING_START, key);
       if (trend.length) {
         const row = (await cached(`duels:board:${seasonId}::`, async () => buildGlobalBoard(all, seasonId, RATING_START, { className: null, levels: null }))).rows.find((r) => r.key === key);
@@ -1914,7 +1931,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     }
     const pvpForMe = pvpOpen() ? await pvpDataSafe() : null;
     // A player with PvP or duels but no public dungeon run still has a page (the PvP boards and the duel ladder link to it).
-    const pvpPanel = pvpForMe ? playerPvpPanel(await pvpEnv(ctx), pvpForMe, me?.character ?? name, me?.realm ?? realm ?? null) : "";
+    const pvpUnder = async (own: string) => pvpForMe ? playerPvpPanel(await pvpEnv(ctx), pvpForMe, own, me?.realm ?? realm ?? null) : "";
+    const pvpPanel = await pvpUnder(me?.character ?? name) || (me?.displayName && me.displayName !== me.character ? await pvpUnder(me.displayName) : "");
     // Badges drawn from what the page already shows: standing among this season's ranked characters, duel standing, dungeons cleared.
     const badgeList: { img: string; text: string }[] = [];
     if (me && current.length) {
@@ -2656,7 +2674,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const wanted = playerKey(ctx.request.query.get("player"));
     const detail = ctx.request.query.get("detail") === "1";
     const playerPart = wanted ? (() => {
-      const isWanted = (p: LeaderPlayer) => !p.hidden && [p.displayName ?? "", p.character, ...(p.aliases ?? [])].some((name) => name && playerKey(name) === wanted);
+      const isWanted = (p: LeaderPlayer) => !p.hidden && !p.repeat && [p.displayName ?? "", p.character, ...(p.aliases ?? [])].some((name) => name && playerKey(name) === wanted);
       const brackets = rules.brackets.flatMap((b) => {
         const rows = scores.filter((row) => row.bracket === b.key);
         const at = rows.findIndex((row) => isWanted(row.player as LeaderPlayer));

@@ -107,7 +107,7 @@ describe("mainStatus: four lines and one needs-you line", () => {
     const accounts = (rows: object[]) => mainStatus({ config: signedIn, savedFile: okAddon, accounts: rows }).lines.find((entry) => entry.id === "accounts");
     expect(accounts([row("A")])).toBeUndefined();
     expect(accounts([row("A", { characters: ["Lebowski Banker", "X"] }), row("B")])).toMatchObject({ tone: "ok", text: ["{0} accounts, all synced here", 2], detail: ["{0}", "Lebowski Banker +1 · B"], button: { action: "accounts" } });
-    expect(accounts([row("A"), row("B", { on: false })])).toMatchObject({ tone: "ok", text: ["{0} of {1} accounts synced here", 1, 2] });
+    expect(accounts([row("A"), row("B", { on: false })])).toMatchObject({ tone: "ok", text: ["{0} of {1} accounts synced here", 1, 2], detail: ["{0}", "A"] });
     expect(accounts([row("A"), row("B", { error: true })])).toMatchObject({ tone: "warn", text: ["{0} has a problem", "B"] });
   });
 

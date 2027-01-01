@@ -30,7 +30,7 @@ const line = (id, tone, text, detail = null, button = null) => ({ id, tone, text
 const has = (problems, id) => problems.find((problem) => problem.id === id) ?? null;
 
 function wowLine({ config, problems, savedFile, setupAccounts = [] }) {
-  if (setupAccounts.length) return line("wow", "warn", ["Found, with {0} accounts", setupAccounts.length], ["Choose yours below."]);
+  if (setupAccounts.length) return line("wow", "warn", ["Found, with {0} accounts", setupAccounts.length], ["Choose yours above."]);
   const path = shortGamePath(config.watchFile);
   const none = has(problems, "saved-file-missing");
   if (config.wowEnabled === false) return line("wow", "warn", ["World of Warcraft is switched off."], null, { action: "pick-wow-folder", label: "Choose folder" });
@@ -107,7 +107,7 @@ function accountsLine(accounts) {
   const on = accounts.filter((row) => row.on);
   const failed = on.find((row) => row.error);
   const text = failed ? ["{0} has a problem", accountLabel(failed)] : on.length === accounts.length ? ["{0} accounts, all synced here", on.length] : ["{0} of {1} accounts synced here", on.length, accounts.length];
-  return [line("accounts", failed ? "warn" : "ok", text, ["{0}", accounts.map(accountLabel).join(" · ")], { action: "accounts", label: "See accounts" })];
+  return [line("accounts", failed ? "warn" : "ok", text, ["{0}", on.map(accountLabel).join(" · ")], { action: "accounts", label: "See accounts" })];
 }
 
 /** The one thing that needs the member, most urgent first; null when nothing does. */

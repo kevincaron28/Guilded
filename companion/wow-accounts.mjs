@@ -122,9 +122,9 @@ export function switchAccount(config = {}, file, on) {
 
 /**
  * One row per account for Settings and the Sync page: the synced ones with what each is doing
- * (from the profile engine's state.accounts), then the ones found and
- * not answered yet (offered), the ones switched off, and the ones with characters where Guilded has not
- * saved anything yet (waiting). Text is an English key with {0} slots;
+ * (from the profile engine's state.accounts), the ones found and
+ * not answered yet (offered), the ones switched off, and the ones that cannot be added now (waiting: no
+ * Guilded data yet, or the limit is reached). The first account leads, the others go by name. Text is an English key with {0} slots;
  * an { ago } value is a time the window words ("2 min ago").
  * @param {Record<string, any>} config
  * @param {{ file: string, running?: boolean, lastUpload?: { at: string } | null, syncPhase?: string | null, error?: string | null }[]} [accounts]
@@ -145,17 +145,22 @@ export function accountRows(config = {}, accounts = [], found = []) {
       : ["{0}: not syncing yet", account];
     return { file, account, on: true, first: index === 0, offered: false, waiting: false, error: Boolean(state?.error), characters: names(file), text };
   });
+  // At the limit nothing can be added: every other account with data says so instead of vanishing or ignoring a tick.
+  const full = rows.length >= MAX_ACCOUNTS;
+  const fullRow = (file) => ({ file, account: accountName(file), on: false, first: false, offered: false, waiting: true, error: false, characters: names(file), text: ["{0}: not synced. At most {1} accounts sync here; untick one first.", accountName(file), MAX_ACCOUNTS] });
   const off = (Array.isArray(config.accountsDeclined) ? config.accountsDeclined : [])
     .filter((file) => accountsFolder(file) === folder && !rows.some((row) => key(row.file) === key(file)))
-    .map((file) => ({ file, account: accountName(file), on: false, first: false, offered: false, waiting: false, error: false, characters: names(file), text: ["{0}: off", accountName(file)] }));
+    .map((file) => full ? fullRow(file) : ({ file, account: accountName(file), on: false, first: false, offered: false, waiting: false, error: false, characters: names(file), text: ["{0}: off", accountName(file)] }));
   const offered = newAccounts(config, found)
     .map(({ path, account }) => ({ file: path, account, on: false, first: false, offered: true, waiting: false, error: false, characters: names(path), text: ["{0}: found, not synced", account] }));
   const listed = new Set([...rows, ...offered, ...off].map((row) => key(row.file)));
   // An account folder without characters (a login that never played) would only be noise.
   const waiting = found
-    .filter((entry) => folder && accountsFolder(entry.path) === folder && entry.hasDatabase !== true && names(entry.path).length > 0 && !listed.has(key(entry.path)))
-    .map((entry) => ({ file: entry.path, account: accountName(entry.path), on: false, first: false, offered: false, waiting: true, error: false, characters: names(entry.path), text: ["{0}: no Guilded data yet. Log in on that account with Guilded enabled and type /reload once; you can then add it here.", accountName(entry.path)] }));
-  return [...rows, ...offered, ...off, ...waiting];
+    .filter((entry) => folder && accountsFolder(entry.path) === folder && (entry.hasDatabase === true ? full : names(entry.path).length > 0) && !listed.has(key(entry.path)))
+    .map((entry) => entry.hasDatabase === true ? fullRow(entry.path) : ({ file: entry.path, account: accountName(entry.path), on: false, first: false, offered: false, waiting: true, error: false, characters: names(entry.path), text: ["{0}: no Guilded data yet. Log in on that account with Guilded enabled and type /reload once; you can then add it here.", accountName(entry.path)] }));
+  // A fixed order after the first account: unticking one must not move another account's Add under the pointer.
+  const all = [...rows, ...offered, ...off, ...waiting];
+  return [...all.slice(0, 1), ...all.slice(1).sort((a, b) => a.account.localeCompare(b.account, "en", { numeric: true }))];
 }
 
 /** What the member recognises an account by: its last played character ("Guldal Foecrusher", "Lebowski Banker +11"), else the folder name. */

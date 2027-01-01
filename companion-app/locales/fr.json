@@ -1344,6 +1344,7 @@
   "See accounts": "Voir les comptes",
   "Not mine": "Pas à moi",
   "Each WoW account on this PC. A new one is found by itself, and nothing from it is sent until you add it. Untick one to stop syncing it, tick it to sync again.": "Chaque compte WoW de ce PC. Un nouveau compte est trouvé tout seul, et rien n’en est envoyé tant que vous ne l’ajoutez pas. Décochez-en un pour arrêter de le synchroniser, cochez-le pour reprendre.",
+  "{0}: not synced. At most {1} accounts sync here; untick one first.": "{0} : non synchronisé. Au plus {1} comptes se synchronisent ici ; décochez-en un d’abord.",
   "{0}: no Guilded data yet. Log in on that account with Guilded enabled and type /reload once; you can then add it here.": "{0} : pas encore de données Guilded. Connectez-vous sur ce compte avec Guilded activé et tapez /reload une fois ; vous pourrez ensuite l’ajouter ici.",
   "{0}: found, not synced": "{0} : trouvé, pas synchronisé",
   "New WoW account found: {0}": "Nouveau compte WoW trouvé : {0}",
@@ -1354,7 +1355,7 @@
   "WoW account {0} does not sync.": "Le compte WoW {0} ne se synchronise pas.",
   "Several WoW accounts were found. Go back to the main window and choose yours.": "Plusieurs comptes WoW ont été trouvés. Revenez à la fenêtre principale et choisissez le vôtre.",
   "Found, with {0} accounts": "Trouvé, avec {0} comptes",
-  "Choose yours below.": "Choisissez le vôtre ci-dessous.",
+  "Choose yours above.": "Choisissez le vôtre ci-dessus.",
   "Waiting for you to choose your WoW account": "En attente : choisissez votre compte WoW",
   "Which WoW account is yours?": "Quel compte WoW est le vôtre ?",
   "Nothing is sent until you choose. If another one is yours too, you can add it right after.": "Rien n’est envoyé tant que vous n’avez pas choisi. Si un autre est aussi à vous, vous pourrez l’ajouter juste après."

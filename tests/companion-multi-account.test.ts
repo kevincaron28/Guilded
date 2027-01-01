@@ -184,7 +184,7 @@ describe("per-account status and switches (step 2)", () => {
     expect(switchAccount(two, "C:/Other/WTF/Account/X/SavedVariables/Guilded.lua", true)).toBe(two);
   });
 
-  it("one line per account with what it is doing; switched-off accounts last", () => {
+  it("one line per account with what it is doing; the first account leads", () => {
     const rows = accountRows({ ...two, accountsDeclined: [wow3] }, [
       { file: wow1, running: true, lastUpload: { at: "2026-11-07T17:00:00Z" } },
       { file: wow2, running: true, lastUpload: null }
@@ -194,6 +194,25 @@ describe("per-account status and switches (step 2)", () => {
     expect(rows[1]!.text[0]).toBe("{0}: waiting for WoW to save Guilded's data. Log in on that account and type /reload once.");
     expect(accountRows({ ...two, wowEnabled: false })).toEqual([]);
     expect(accountRows(two, [{ file: wow2, error: "Missing folder" }])[1]!.text).toEqual(["{0}: {1}", "WOW2", "Missing folder"]);
+  });
+
+  it("keeps every account in its place when one is switched off or added", () => {
+    const found = [entry(wow1), entry(wow2), entry(wow3)];
+    const order = (config: object) => accountRows(config, [], found).map((row) => row.account);
+    expect(order(two)).toEqual(["WOW1", "WOW2", "WOW3"]);
+    expect(order(switchAccount(two, wow2, false))).toEqual(["WOW1", "WOW2", "WOW3"]);
+    expect(order(answerAccount(two, wow3, true))).toEqual(["WOW1", "WOW2", "WOW3"]);
+  });
+
+  it("says why another account cannot be added at the limit, switched off or new", () => {
+    const files = Array.from({ length: MAX_ACCOUNTS + 2 }, (_, index) => file(`WOW${index + 1}`));
+    const full = { ...guild, watchFile: files[0], watchFiles: files.slice(1, MAX_ACCOUNTS), accountsDeclined: [files.at(-1)!] };
+    const rows = accountRows(full, [], files.map((path) => entry(path)));
+    expect(rows).toHaveLength(MAX_ACCOUNTS + 2);
+    for (const row of rows.slice(-2)) {
+      expect(row).toMatchObject({ on: false, offered: false, waiting: true });
+      expect(row.text).toEqual(["{0}: not synced. At most {1} accounts sync here; untick one first.", row.account, MAX_ACCOUNTS]);
+    }
   });
 
   it("names accounts by their characters, and lists one that has no Guilded data yet", () => {

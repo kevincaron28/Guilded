@@ -17,8 +17,8 @@ glance. Quebec Gold is the first one: its page replaces the hand-copied
    private preview link.
 2. **Officers choose what to show** and publish. Nothing is public until they do.
    They can unpublish at any time; the address then answers 404.
-3. **Visitors** see a fast, read-only page in the guild's language (`/config`
-   language, English or French).
+3. **Visitors** see a fast, read-only page in their own language (English or
+   French; the guild's language until 31 December 2026).
 
 ## Sections officers can turn on
 
@@ -40,6 +40,12 @@ figures (raid bosses, dungeon clears, new level 60s, duels, new members, against
 fastest clears and the week's dungeon records. Character names appear only when the guild publishes its runs (the dungeon and
 level boards' switch), never a hidden member's; Discord names (players of the week, raid cores) are left out. A quiet week shows
 nothing. The bot keeps each guild's week for an hour and drops it with every leaderboard cache (a "hide my profile" toggle).
+
+**One page per guild** (31 December 2026): a guild that publishes its dungeon runs shows these sections on its leaderboard page
+(`/leaderboards/guild/<name>`, `guildPage` in `src/services/public-leaderboard.ts`), and `/g/<name>/` leads there with a 301. A guild with
+private runs keeps `/g/<name>/`. Both follow the visitor's language (`?lang=fr`, or a browser set to French), never the guild's. Google may
+list the leaderboard page of a guild that published its page and allows indexing (`src/services/index-policy.ts`). `/g/<name>/guild.json`
+is unchanged.
 
 ## Technical shape
 

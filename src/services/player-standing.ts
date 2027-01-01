@@ -97,7 +97,14 @@ export const STANDING_CSS = `<style>.psum{display:grid;grid-template-columns:rep
   + `.psum .ptile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}.psum .k{color:var(--muted);font-size:13px}`
   + `.psum .v{font-size:24px;font-weight:700;color:var(--gold);line-height:1.2}.psum .s{font-size:13px;overflow-wrap:anywhere}`
   + `.topbar{display:inline-block;width:80px;height:6px;border-radius:3px;background:rgba(128,128,128,.28);overflow:hidden;vertical-align:middle}.topbar>span{display:block;height:100%;background:var(--gold)}`
-  + `.best-run{background:var(--gold);color:#111;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700;white-space:nowrap}.cmp-ahead{color:var(--gold);font-weight:700}</style>`;
+  + `.best-run{background:var(--gold);color:#111;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700;white-space:nowrap}.cmp-ahead{color:var(--gold);font-weight:700}`
+  // The top of a character's page (leaderboards upgrade 3): the score, its place, the runs behind it as bars, the easiest next points.
+  + `.phead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 12px}.phead h1{margin:0;font-size:clamp(25px,4vw,34px);line-height:1.15}.phead .pline{flex-basis:100%;margin:0;color:var(--muted)}`
+  + `.pscore{margin:0 0 14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.pbig{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 12px}.pbig .score{font-size:46px;line-height:1}.pbig b{display:block;font-size:18px}.pbig .muted{font-size:14px}`
+  + `.pruns{list-style:none;margin:0;padding:0}.pruns a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;min-height:44px;align-content:center;color:inherit;text-decoration:none}.pruns a:hover{color:var(--gold)}.pruns b{font-variant-numeric:tabular-nums}.pruns i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold) var(--w),rgba(128,128,128,.25) var(--w))}`
+  + `.pnext{margin:14px 0 0;padding:12px 14px;border-left:3px solid var(--gold);border-radius:0 8px 8px 0;background:rgba(232,196,124,.08)}.pnext p{margin:0}.pnext .k{color:var(--gold);font-weight:700}`
+  + `details.pfold{margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel)}details.pfold>summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 16px;cursor:pointer;font-weight:700;list-style:none}details.pfold>summary::-webkit-details-marker{display:none}details.pfold>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg)}details.pfold[open]>summary::after{transform:rotate(225deg)}details.pfold>div{padding:0 14px 14px}`
+  + `@media(min-width:760px){.pruns{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}}</style>`;
 
 /** A short gold bar: full for the very top of a range, shorter further down. Decorative: the percent is written beside it. */
 export const topBar = (percent: number | null) => percent === null ? "" : `<span class="topbar" aria-hidden="true"><span style="width:${Math.max(4, 101 - percent)}%"></span></span>`;
@@ -106,6 +113,13 @@ export const topBar = (percent: number | null) => percent === null ? "" : `<span
 export function placeText(row: BracketStanding, words: Words): string {
   const top = topPercent(row.rank, row.of);
   return `#${row.rank} ${words.t(`of ${row.of}`, `sur ${row.of}`)}${top !== null ? ` · ${topText(top, words.lang)}` : ""}`;
+}
+
+/** "1st of 2,299" / "1er sur 2 299": a place in plain words. */
+export function placeWords(row: Pick<BracketStanding, "rank" | "of">, words: Words): string {
+  const count = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, words.t(",", "\u00a0"));
+  const tail = row.rank % 100 >= 11 && row.rank % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][row.rank % 10] ?? "th";
+  return words.t(`${count(row.rank)}${tail} of ${count(row.of)}`, `${count(row.rank)}${row.rank === 1 ? "er" : "e"} sur ${count(row.of)}`);
 }
 
 /** The rank table: one row per level range, with the place, Top N%, the gold bar and the score (and whose it is on a profile). */

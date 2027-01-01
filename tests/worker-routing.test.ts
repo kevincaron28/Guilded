@@ -257,6 +257,27 @@ describe("unified website and companion", () => {
     expect(await response.text()).toContain("Quebec Gold");
   });
 
+  it("opens a guild page in the visitor's language: the one asked for, else French for a French browser", async () => {
+    const upstream = vi.fn(async () => new Response("<h1>x</h1>", { headers: { "content-type": "text/html; charset=utf-8" } }));
+    vi.stubGlobal("fetch", upstream);
+    const sent = async (path: string, language?: string) => {
+      await worker.fetch(new Request(base + path, { headers: language ? { "accept-language": language } : {} }), env);
+      return new URL((upstream.mock.calls.at(-1)! as unknown as [string])[0]).search;
+    };
+    expect(await sent("/g/quebec-gold/")).toBe("");
+    expect(await sent("/g/quebec-gold/?lang=fr&utm=x")).toBe("?lang=fr");
+    expect(await sent("/g/quebec-gold/", "fr-CA,fr;q=0.9,en;q=0.8")).toBe("?lang=fr");
+    expect(await sent("/g/quebec-gold/?lang=en", "fr-CA")).toBe("");
+    expect(await sent("/g/quebec-gold/", "en-US,fr;q=0.5")).toBe("");
+  });
+
+  it("lets a guild's /g/ address lead to its leaderboard page", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 301, headers: { location: "/forever/leaderboards/guild/quebec-gold?lang=fr" } })));
+    const response = await worker.fetch(new Request(base + "/g/quebec-gold/?lang=fr"), env);
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("/forever/leaderboards/guild/quebec-gold?lang=fr");
+  });
+
   it("keeps guild pages on the Guilded host, read-only and within /g/", async () => {
     const upstream = vi.fn(async () => new Response(null, { status: 301, headers: { location: "https://guildedqc.duckdns.org/g/quebec-gold/" } }));
     vi.stubGlobal("fetch", upstream);

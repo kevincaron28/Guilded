@@ -21,6 +21,10 @@ describe("generated pages kept out of Google's index (AdSense low value content,
     expect(generatedPageNoindex("/leaderboards/", q("edition=forever&lang=fr"))).toBe(false);
     expect(generatedPageNoindex("/leaderboards/dungeons/", q("edition=forever&dungeon=230"))).toBe(true);
   });
+  it("lists a guild's page once its officers published it, never with filters", () => {
+    expect(generatedPageNoindex("/leaderboards/guild/quebec-gold", q("edition=forever&lang=fr"), true)).toBe(false);
+    expect(generatedPageNoindex("/leaderboards/guild/quebec-gold", q("edition=forever&period=week"), true)).toBe(true);
+  });
   it("leaves guides, articles, written guild pages and the rest alone", () => {
     for (const path of ["/", "/guide/start/", "/articles/forever-raids/", "/g/quebec-gold/", "/players/", "/recruitment/", "/me/"]) {
       expect(generatedPageNoindex(path, q("utm_source=x"))).toBe(false);

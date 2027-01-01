@@ -36,8 +36,8 @@ de deviner, et nous corrigeons les pages quand le jeu change. Si vous repérez u
 ## Comment le site est financé
 
 Guilded est gratuit. Les serveurs sont payés par des dons volontaires et, sur les pages de lecture comme les guides et
-les articles, par de la publicité affichée seulement après que vous avez fait un choix de consentement. Les
-supporteurs peuvent [désactiver les publicités](/supporter/). Les publicités n’apparaissent jamais sur les
+les articles, par de la publicité. Ces publicités ne sont pas personnalisées, sauf si vous appuyez sur Accepter dans la
+bannière (voir l’[avis de confidentialité](/docs/PRIVACY.html)). Les supporteurs peuvent [désactiver les publicités](/supporter/). Les publicités n’apparaissent jamais sur les
 téléchargements, la connexion ou les pages de compte, et un soutien financier ne change jamais un score ni un classement.
 
 ## Vos données

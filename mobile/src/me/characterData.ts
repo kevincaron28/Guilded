@@ -5,9 +5,12 @@ import type { Lang } from "../i18n";
 // (GET /leaderboards/boards.json?player=<name>), its duel record (GET /leaderboards/duels.json?player=<name>) and my badges
 // (the album the Me tab already reads). Public numbers only: the same ones the website's leaderboards show.
 
-export interface BracketRank { key: string; name: string; rank: number; points: number; of: number }
+export interface CountedRun { runId: string; dungeon: string; points: number; durationSec: number }
+/** `counted`: the runs the score adds up, best first (asked for with detail=1; missing from an older server). */
+export interface BracketRank { key: string; name: string; rank: number; points: number; of: number; counted?: CountedRun[] }
 export interface CharacterRun { dungeon: string; bracket: string | null; points: number | null; durationSec: number; endedAt: string }
-export interface DungeonStanding { season: string; brackets: BracketRank[]; runs: CharacterRun[] }
+/** `next`: the easiest next points, in the website's own sentence; null when nothing can add any or the season is over. */
+export interface DungeonStanding { season: string; brackets: BracketRank[]; runs: CharacterRun[]; next?: string | null }
 export interface DuelRecord { rank: number | null; rating: number; wins: number; losses: number; streak: number; bestStreak: number; ranked: boolean; lastDuelAt: string | null }
 
 const obj = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -22,8 +25,10 @@ export function parseStanding(body: unknown): DungeonStanding | null {
   if (!data || !player) return null;
   return {
     season: str(data.season) ?? "",
-    brackets: arr(player.brackets).flatMap((raw) => { const b = obj(raw); return b && str(b.key) && num(b.rank) > 0 ? [{ key: str(b.key)!, name: str(b.name) ?? str(b.key)!, rank: num(b.rank), points: num(b.points), of: num(b.of) }] : []; }),
-    runs: arr(player.runs).flatMap((raw) => { const r = obj(raw); return r && str(r.dungeon) && str(r.endedAt) ? [{ dungeon: str(r.dungeon)!, bracket: str(r.bracket), points: typeof r.points === "number" ? r.points : null, durationSec: num(r.durationSec), endedAt: str(r.endedAt)! }] : []; })
+    brackets: arr(player.brackets).flatMap((raw) => { const b = obj(raw); return b && str(b.key) && num(b.rank) > 0 ? [{ key: str(b.key)!, name: str(b.name) ?? str(b.key)!, rank: num(b.rank), points: num(b.points), of: num(b.of),
+      ...(Array.isArray(b.counted) ? { counted: b.counted.flatMap((entry) => { const c = obj(entry); return c && str(c.dungeon) ? [{ runId: str(c.runId) ?? "", dungeon: str(c.dungeon)!, points: num(c.points), durationSec: num(c.durationSec) }] : []; }) } : {}) }] : []; }),
+    runs: arr(player.runs).flatMap((raw) => { const r = obj(raw); return r && str(r.dungeon) && str(r.endedAt) ? [{ dungeon: str(r.dungeon)!, bracket: str(r.bracket), points: typeof r.points === "number" ? r.points : null, durationSec: num(r.durationSec), endedAt: str(r.endedAt)! }] : []; }),
+    ...("next" in player ? { next: str(player.next) } : {})
   };
 }
 
@@ -34,8 +39,9 @@ export function parseDuelRecord(body: unknown): DuelRecord | null {
     streak: num(player.streak), bestStreak: num(player.bestStreak), ranked: player.ranked === true, lastDuelAt: str(player.lastDuelAt) };
 }
 
-export async function fetchStanding(origin: string, name: string, lang: Lang): Promise<DungeonStanding | null> {
-  return parseStanding(await getJsonBounded(`${origin}/leaderboards/boards.json?lang=${lang}&player=${encodeURIComponent(name)}`));
+/** `detail`: also the runs each score adds up and the easiest next points (the character page; a list of followed players needs neither). */
+export async function fetchStanding(origin: string, name: string, lang: Lang, detail = false): Promise<DungeonStanding | null> {
+  return parseStanding(await getJsonBounded(`${origin}/leaderboards/boards.json?lang=${lang}&player=${encodeURIComponent(name)}${detail ? "&detail=1" : ""}`));
 }
 /** Null before the duel ladder opens (404) or when the character has no counted duel. */
 export async function fetchDuelRecord(origin: string, name: string, lang: Lang): Promise<DuelRecord | null> {

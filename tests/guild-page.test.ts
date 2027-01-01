@@ -208,6 +208,21 @@ describe("guild page data", () => {
     expect(await loadGuildPageView(fakeDatabase(published), "quebec-gold", () => false)).toBeNull();
   });
 
+  it("puts cut-off first letters back in the guild's member list and its rosters", async () => {
+    const members = [{ wowId: 1n, name: "Nø", level: 60, classId: 8, rank: 3 }, { wowId: 2n, name: "Amy", level: 50, classId: 5, rank: 3 }];
+    const database = Object.assign(fakeDatabase({ slug: "quebec-gold", published: true, sections: ["rosters"], guild }, [{ ...core, members: [{ memberId: "m1", role: "DPS", bench: false, trial: false, character: { name: "Nø øubt", className: "Mage" }, member: { characters: [] } }] }]), {
+      webCharacter: { findMany: async () => [] },
+      character: { findMany: async () => [{ name: "Nø Ðøubt", displayName: null }] },
+      armoryGuild: { findUnique: async () => ({ guildId: "g1", fetchedAt: new Date("2026-12-31T10:00:00Z"), memberCount: 2, faction: "HORDE", achievementPoints: null }) },
+      armoryRosterEntry: { findMany: async () => members },
+      guildRosterEntry: { findMany: async () => [{ name: "Nø øubt", level: 60, className: "MAGE", rankName: "Alt", rankIndex: 3, wowId: 1n }] }
+    });
+    const result = (await loadGuildPageView(database as never, "quebec-gold", () => true))!;
+    expect(result.armory!.rows.map((row) => [row.name, row.level, row.rankLabel])).toEqual([["Nø Ðøubt", 60, "Alt"], ["Amy", 50, "Alt"]]);
+    expect(result.cores[0]!.roster!.map((row) => row.name)).toEqual(["Nø Ðøubt"]);
+    expect(JSON.stringify(guildPageJson(result))).not.toContain("Nø øubt");
+  });
+
   it("points to the guild's leaderboard page by its stored address, never for private runs or a test server", async () => {
     const load = async (settings: object, extra: object = {}) => (await loadGuildPageView(fakeDatabase({ slug: "quebec-gold", published: true, sections: [], guild: { ...guild, ...extra, settings: { ...guild.settings, ...settings } } }), "quebec-gold", () => true))!.dungeonPage;
     expect(await load({ publicDungeonRuns: true, publicSlug: "quebec-gold" })).toBe("/forever/leaderboards/guild/quebec-gold");

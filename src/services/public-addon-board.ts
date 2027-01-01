@@ -1,4 +1,5 @@
-import { characterId, characterScores, periodRules, rateRun, type PublicPeriod, type ScorePlayer, type ScoreRun } from "./public-score.js";
+import { isCharacter } from "./one-row.js";
+import { characterScores, periodRules, rateRun, type PublicPeriod, type ScorePlayer, type ScoreRun } from "./public-score.js";
 import { routeTargetAt } from "./dungeon-november-rules.js";
 import { snapshotGuidance } from "./dungeon-snapshot-guidance.js";
 import { addonLevelRule, withRouteBosses } from "./addon-season-rules.js";
@@ -9,7 +10,7 @@ import { integrityRole, UPLOAD_GRACE_MS } from "./dungeon-integrity.js";
 
 /** Personal public scores only. Never include guild standings or claim a global rank. */
 export function publicAddonBoard(runs: ScoreRun[], me: Pick<ScorePlayer, "character" | "realm">, periods: PublicPeriod[], now = new Date()) {
-  const mine = (p: ScorePlayer) => characterId(p) === characterId(me);
+  const mine = (p: ScorePlayer) => isCharacter(p, me);
   const levels = runs.flatMap(r => r.players.filter(mine).flatMap(p => p.level === null ? [] : [p.level]));
   const level = levels.length ? Math.max(...levels) : undefined;
   const seasons = periods.slice(0, 11).map(period => {

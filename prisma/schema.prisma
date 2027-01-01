@@ -2153,6 +2153,8 @@ model DungeonRunPlayer {
   roleGrade       Int?
   /// How many players' runs the grade was compared with.
   roleGradeOf     Int?
+  /// (Role grades version 4) How many of those runs were of the player's own class, counted up to 20; null on a grade from before it.
+  roleGradeClassOf Int?
   // 9.3: the in-game guild the addon saw this player in (GetGuildInfo(unit)); null when none or unknown. Guild rankings read it.
   guild      String?
   run        DungeonRun @relation(fields: [runId], references: [id], onDelete: Cascade)

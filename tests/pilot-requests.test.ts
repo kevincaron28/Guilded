@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ButtonInteraction, Client, Guild } from "discord.js";
 import { createPilotRequests } from "../src/services/pilot-requests.js";
-import { pilotFilePolicy } from "../src/services/pilot-admin.js";
+import { editPilotApprovals, pilotFilePolicy } from "../src/services/pilot-admin.js";
 
 const primary = "111111111111111111", guest = "222222222222222222", owner = "333333333333333333";
 const dirs: string[] = [];
@@ -167,5 +167,108 @@ describe("instant approval (owner, 12 December 2026)", () => {
     await manager.request(f.guild as unknown as Guild);
     expect(f.ids).not.toContain(guest); expect(f.activate).not.toHaveBeenCalled();
     expect(f.send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("access request") }));
+  });
+});
+
+describe("a server the owner took away is never approved again by itself", () => {
+  const instant = { days: 0, members: 5, instant: true, ready: async () => true };
+  async function approved(overrides: Record<string, unknown> = {}) {
+    const f = await fixture();
+    const boot = () => createPilotRequests(f.client as unknown as Client, { ...f.options, approved: () => f.ids, liteLimit: 5, autoApprove: instant, ...overrides });
+    const manager = boot();
+    await manager.request(f.guild as unknown as Guild);
+    expect(f.ids).toContain(guest);
+    const settled = () => { expect(f.ids).not.toContain(guest); expect(f.activate).toHaveBeenCalledTimes(1); };
+    // What a restart, the hourly check and a new invite do.
+    const everyWayBack = async () => {
+      const next = boot();
+      await next.restore(); await next.request(f.guild as unknown as Guild); await next.sweepAutoApprove(); settled();
+      await next.forget(guest); await next.request(f.guild as unknown as Guild); await next.sweepAutoApprove(); settled();
+      return next;
+    };
+    const lastMessage = () => (f.send.mock.calls.at(-1) as unknown as [{ content: string; components: { components: { data: { custom_id: string; label: string } }[] }[] }])[0];
+    const press = (on: ReturnType<typeof boot>, customId: string, userId = owner) => {
+      const interaction = { customId, guildId: null, user: { id: userId }, message: { id: "message", edit: vi.fn(async () => undefined) },
+        reply: vi.fn(async () => undefined), deferReply: vi.fn(async () => undefined), editReply: vi.fn(async () => undefined) };
+      return on.handle(interaction as unknown as ButtonInteraction).then(() => interaction);
+    };
+    return { f, manager, boot, everyWayBack, lastMessage, press };
+  }
+
+  it("after the owner console moved it back to Lite", async () => {
+    const t = await approved();
+    expect(await t.manager.setTier(guest, "lite")).toContain("Guilded Lite");
+    await t.manager.sweepAutoApprove();
+    await t.everyWayBack();
+    expect(t.lastMessage().content).toContain("never approved by itself");
+  });
+  it("after the revoke command and a restart", async () => {
+    const t = await approved();
+    t.f.ids.splice(0, t.f.ids.length, primary);
+    await writeFile(t.f.envPath, editPilotApprovals(await readFile(t.f.envPath, "utf8"), "revoke", guest));
+    await t.everyWayBack();
+  });
+  it("after the revoke command on a server approved from the command line only", async () => {
+    const f = await fixture(); f.ids.push(guest);
+    const boot = () => createPilotRequests(f.client as unknown as Client, { ...f.options, approved: () => f.ids, liteLimit: 5, autoApprove: instant });
+    await boot().restore();
+    f.ids.splice(0, f.ids.length, primary);
+    const next = boot(); await next.restore(); await next.request(f.guild as unknown as Guild); await next.sweepAutoApprove();
+    expect(f.ids).not.toContain(guest); expect(f.activate).not.toHaveBeenCalled();
+  });
+  it("after the owner console made the bot leave it", async () => {
+    const t = await approved();
+    await t.manager.remove(guest, "Test");
+    expect(pilotFilePolicy(await readFile(t.f.envPath, "utf8")).allows(guest)).toBe(false);
+    await t.everyWayBack();
+  });
+  it("after it idled on Lite and the bot left", async () => {
+    let at = Date.parse("2027-01-01T00:00:00Z");
+    const t = await approved({ now: () => at });
+    await t.manager.setTier(guest, "lite");
+    at += 31 * 86_400_000; await t.manager.sweepIdle(); at += 8 * 86_400_000; await t.manager.sweepIdle();
+    expect(t.f.guild.leave).toHaveBeenCalledTimes(1);
+    await t.everyWayBack();
+  });
+  it("also with approval after some days", async () => {
+    let at = Date.parse("2027-01-01T00:00:00Z");
+    const t = await approved({ now: () => at });
+    await t.manager.setTier(guest, "lite");
+    const daily = t.boot();
+    const slow = createPilotRequests(t.f.client as unknown as Client, { ...t.f.options, liteLimit: 5, now: () => at, autoApprove: { days: 1, members: 5, ready: async () => true } });
+    at += 2 * 86_400_000; await slow.touch(guest); await slow.sweepAutoApprove(); await daily.sweepAutoApprove();
+    expect(t.f.ids).not.toContain(guest);
+  });
+  it("until the owner approves it again, from the message or the console", async () => {
+    const t = await approved();
+    await t.manager.remove(guest, "Test");
+    const next = await t.everyWayBack();
+    await t.press(next, t.lastMessage().components[0]!.components[0]!.data.custom_id);
+    expect(t.f.ids).toContain(guest);
+    await next.setTier(guest, "lite"); expect(await next.setTier(guest, "approved")).toContain("Approved");
+    await next.sweepAutoApprove(); expect(t.f.ids).toContain(guest);
+  });
+  it("the automatic approval message has a Block button that takes access away for good", async () => {
+    const t = await approved();
+    const buttons = t.lastMessage().components[0]!.components;
+    expect(buttons.map((button) => button.data.label)).toEqual(["Bloquer / Block"]);
+    const id = buttons[0]!.data.custom_id;
+    await t.press(t.manager, id, guest); expect(t.f.ids).toContain(guest);
+    // Still there after a restart, and an Approve press made up for it does nothing.
+    const next = t.boot(); await next.restore();
+    await t.press(next, id);
+    expect(t.f.guild.leave).toHaveBeenCalledTimes(1);
+    expect(pilotFilePolicy(await readFile(t.f.envPath, "utf8")).allows(guest)).toBe(false);
+    await t.press(next, id.replace(":block:", ":approve:"));
+    await t.everyWayBack();
+    expect(t.f.guild.leave).toHaveBeenCalledTimes(3);
+  });
+  it("a new server and one that left by itself are still approved at once", async () => {
+    const f = await fixture(1), auto = { ...f.options, liteLimit: 5, autoApprove: instant };
+    const full = createPilotRequests(f.client as unknown as Client, auto);
+    await full.request(f.guild as unknown as Guild); await full.forget(guest);
+    await writeFile(f.envPath, (await readFile(f.envPath, "utf8")).replace("HOSTED_GUILD_LIMIT=1", "HOSTED_GUILD_LIMIT=5"));
+    await full.request(f.guild as unknown as Guild);
+    expect(f.ids).toContain(guest);
   });
 });

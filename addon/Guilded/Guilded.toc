@@ -3,7 +3,7 @@
 ## Notes: Raid attendance, EPGP and four loot systems, soft reserves, recipes, guild calendar, gear checks, guild map, dungeon scores for WoW Forever
 ## Notes-frFR: Présences de raid, EPGP et quatre systèmes de butin, réserves, recettes, calendrier de guilde, vérification d'équipement, carte de guilde, scores de donjon pour WoW Forever
 ## Author: Kevin Caron
-## Version: 10.3.0
+## Version: 10.4.0
 ## IconTexture: Interface\AddOns\Guilded\Media\GuildedLogo
 ## Category: Raid
 ## AddonCompartmentFunc: Guilded_OnAddonCompartmentClick
@@ -49,6 +49,7 @@ Modules\RaidBuffCatalog.lua
 Modules\ConsumableData.lua
 Modules\Consumables.lua
 Modules\RaidCheck.lua
+Modules\FairBench.lua
 Modules\RaidSupplies.lua
 Modules\Digest.lua
 Modules\CompanionLink.lua
@@ -76,6 +77,7 @@ Modules\LayerInvite.lua
 Modules\WorldPvP.lua
 Modules\EnemyList.lua
 Modules\Hardcore.lua
+Modules\Graveyard.lua
 Modules\GuildOverview.lua
 Modules\CraftCatalog.lua
 Modules\CraftOrders.lua
@@ -107,6 +109,10 @@ Modules\PasteBox.lua
 Modules\LootImports.lua
 Modules\SettingsPage.lua
 Modules\NativeUI.lua
+Modules\StandingsTable.lua
+Modules\AddonCheck.lua
+Modules\LootAnswers.lua
 Modules\Minimap.lua
 Modules\Options.lua
+Modules\LeaderSetup.lua
 Modules\FirstRunSetup.lua

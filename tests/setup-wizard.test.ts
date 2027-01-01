@@ -17,7 +17,8 @@ vi.mock("../src/commands/context.js", () => ({
 }));
 vi.mock("../src/database.js", () => ({ prisma: { character: { count: vi.fn(async () => 0) }, companionCredential: { count: vi.fn(async () => 0) }, guild: { findUnique: vi.fn(async () => null) } } }));
 
-const roles = [{ id: "r1", name: "Officer", comparePositionTo: () => -1 }];
+const plain = { managed: false, permissions: { bitfield: 0n }, comparePositionTo: () => -1 };
+const roles = [{ id: "r1", name: "Officer", ...plain }, { id: "r2", name: "Member", ...plain }];
 const rolesCache = {
   some: (fn: (r: unknown) => boolean) => roles.some(fn),
   map: (fn: (r: { name: string }) => string) => roles.map(fn),
@@ -87,11 +88,11 @@ describe("setup wizard screens", () => {
       await executeSetup({ guild, guildId: "discord", user: { id: "owner" }, member: { permissions: { has: () => true } },
         options: { getBoolean: () => false }, deferReply: vi.fn(), editReply,
         fetchReply: async () => ({ createMessageComponentCollector: () => collector }) } as never);
-      listeners.get("collect")!({ customId: "setup:role-member", user: { id: "owner" }, values: ["r1"], deferUpdate,
+      listeners.get("collect")!({ customId: "setup:role-member", user: { id: "owner" }, values: ["r2"], deferUpdate,
         isChannelSelectMenu: () => false, isRoleSelectMenu: () => true, isStringSelectMenu: () => false } as never);
       expect(deferUpdate).toHaveBeenCalledTimes(1);
       await vi.waitFor(() => expect(editReply).toHaveBeenCalledTimes(2));
-      expect(guildService.updateSettings).toHaveBeenCalledWith("g1", { memberRoleId: "r1" });
+      expect(guildService.updateSettings).toHaveBeenCalledWith("g1", { memberRoleId: "r2" });
     } finally {
       vi.mocked(guildService.updateSettings).mockReset();
       vi.mocked(requireGuildContext).mockReset();
@@ -150,8 +151,8 @@ describe("setup wizard screens", () => {
     // The next steps have their own field, so a long checklist never cuts them off.
     const text = embed.fields?.find((field) => field.name === "Next steps")?.value ?? "";
     expect(embed.description).not.toContain("Next steps");
-    expect(text).toContain("WoW linking is only for WoW players");
-    expect(text).toContain("Character linking and the companion are optional");
+    expect(text).toContain("WoW players only: install the addon");
+    expect(text).toContain("the companion (optional");
   });
 
   it("explains the actual applicant-role timing when rules are required", async () => {
@@ -252,7 +253,7 @@ describe("setup wizard progress and permissions", () => {
 describe("setup wizard final screen", () => {
   it("keeps the checklist with a long quick setup note within Discord's 6000-character embed limit", async () => {
     const { embedTextLength, EMBED_TOTAL_LIMIT } = await import("../src/commands/setup.js");
-    const extraRoles = ["Guild Master", "Raid Leader", "DKP Officer"].map((name, index) => ({ id: `rr${index}`, name, comparePositionTo: () => -1 }));
+    const extraRoles = ["Guild Master", "Raid Leader", "DKP Officer"].map((name, index) => ({ id: `rr${index}`, name, ...plain }));
     roles.push(...extraRoles);
     const saved = { raidSignupChannelId: settings.raidSignupChannelId, logChannelId: settings.logChannelId };
     Object.assign(settings, { raidSignupChannelId: "c2", logChannelId: "c3" });

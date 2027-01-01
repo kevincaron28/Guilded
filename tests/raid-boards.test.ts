@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- minimal in-memory database fakes */
 import { describe, expect, it, vi } from "vitest";
 import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidEmbedFields, perRaidJson, rolesText } from "../src/services/raid-boards.js";
-import { applyRaidKills, bossAllowed, buildRaidBoard, checkRaidKill, difficultyName, knownBossCounts, parseRaidKills, publicBoardKills, RAID_CATALOG, RAID_NAME_HINTS,
+import { applyRaidKills, bossAllowed, buildRaidBoard, checkRaidKill, difficultyName, knownBossCounts, parseRaidKills, publicBoardKills, RAID_CATALOG,
   bossProgress, firstsByRaid, newestKills, raidBoardBody, raidBoardJson, singleRaidBody, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
 import { exportRaidKills, raidComposition } from "../companion/lua-export-content.mjs";
 
@@ -88,22 +88,31 @@ describe("storing the fight length and the group", () => {
 });
 
 describe("the raid catalog (research of 4 December 2026)", () => {
-  it("knows Barrow Deeps' eight bosses and Onyxia, and refuses another boss id in them", () => {
-    expect(Object.keys(RAID_CATALOG[3052]!.bosses)).toHaveLength(8);
+  it("knows Barrow Deeps' eight bosses, its secret ninth and Onyxia, and refuses another boss id in them", () => {
+    expect(Object.keys(RAID_CATALOG[3052]!.bosses)).toHaveLength(9);
     expect(RAID_CATALOG[3052]!.bosses[3490]!.en).toBe("Sonya Darkhallow");
     expect(RAID_CATALOG[249]!.bosses[1084]!.en).toBe("Onyxia");
-    expect(bossAllowed(3052, 3488)).toBe(false);
-    expect(checkRaidKill(upload({ encounterId: 3488 }), NOW, "member")).toEqual({ ok: false, reason: "unknown-boss" });
+    expect(bossAllowed(3052, 3492)).toBe(false);
+    expect(checkRaidKill(upload({ encounterId: 3492 }), NOW, "member")).toEqual({ ok: false, reason: "unknown-boss" });
     expect(checkRaidKill(upload(), NOW, "member").ok).toBe(true);
   });
-  it("leaves Hyjal Summit open (some of its ids are unknown), with names for the approval only", () => {
-    expect(RAID_CATALOG[2981]).toBeUndefined();
-    expect(bossAllowed(2981, 3343)).toBe(true);
-    expect(RAID_NAME_HINTS[2981]!.bosses[3349]).toBe("The Wild King");
-    // Hints never put a kill on the public board by themselves.
+  it("takes a kill of Umbrinoth (3488), Barrow Deeps' secret boss, and shows it on the public board", () => {
+    expect(checkRaidKill(upload({ encounterId: 3488, boss: "Umbrinoth" }), NOW, "member").ok).toBe(true);
+    const kill: BoardKill = { guildId: "a", instanceId: 3052, instanceName: "x", encounterId: 3488, bossName: "x", difficultyId: 0, difficultyName: null, killedAt: NOW, reporters: 1 };
+    expect(publicBoardKills([kill], [])[0]).toMatchObject({ instanceName: "Barrow Deeps", bossName: "Umbrinoth" });
+  });
+  it("lists Hyjal Summit's thirteen bosses, so its kills reach the public board without an approval", () => {
+    expect(Object.keys(RAID_CATALOG[2981]!.bosses)).toHaveLength(13);
+    expect([3337, 3343, 3344].map((id) => RAID_CATALOG[2981]!.bosses[id]!.en)).toEqual(["Bandalar", "Tracker Stillwind", "Ancient of Decay"]);
     const kill: BoardKill = { guildId: "a", instanceId: 2981, instanceName: "x", encounterId: 3349, bossName: "x", difficultyId: 0, difficultyName: null, killedAt: NOW, reporters: 1 };
+    expect(publicBoardKills([kill], [])[0]).toMatchObject({ bossName: "The Wild King", difficultyName: "20 players" });
+  });
+  it("keeps a raid it does not know yet off the public board until the owner approves the boss", () => {
+    expect(RAID_CATALOG[9001]).toBeUndefined();
+    expect(bossAllowed(9001, 1)).toBe(true);
+    const kill: BoardKill = { guildId: "a", instanceId: 9001, instanceName: "x", encounterId: 1, bossName: "x", difficultyId: 0, difficultyName: null, killedAt: NOW, reporters: 1 };
     expect(publicBoardKills([kill], [])).toHaveLength(0);
-    expect(publicBoardKills([kill], [{ instanceId: 2981, encounterId: 3349, instanceName: "Hyjal Summit", bossName: "The Wild King" }])[0]).toMatchObject({ bossName: "The Wild King", difficultyName: "20 players" });
+    expect(publicBoardKills([kill], [{ instanceId: 9001, encounterId: 1, instanceName: "New Raid", bossName: "First Boss" }])[0]).toMatchObject({ bossName: "First Boss" });
   });
   it("names an unknown difficulty by the raid's size", () => {
     expect(difficultyName(9, 2981, "en")).toBe("40 players");
@@ -111,11 +120,12 @@ describe("the raid catalog (research of 4 December 2026)", () => {
     expect(difficultyName(201, 2981, "fr")).toBe("20 joueurs");
     expect(difficultyName(201, 9001, "en")).toBeNull();
   });
-  it("counts the known bosses of each raid from the catalog and the approvals", () => {
-    const counts = knownBossCounts([{ instanceId: 2981, encounterId: 3339 }, { instanceId: 2981, encounterId: 3340 }, { instanceId: 3052, encounterId: 3491 }]);
+  it("counts the bosses a full clear takes from the catalog and the approvals, without the secret boss", () => {
+    const counts = knownBossCounts([{ instanceId: 9001, encounterId: 1 }, { instanceId: 9001, encounterId: 2 }, { instanceId: 3052, encounterId: 3491 }, { instanceId: 3052, encounterId: 3488 }]);
     expect(counts.get(3052)).toBe(8);
     expect(counts.get(249)).toBe(1);
-    expect(counts.get(2981)).toBe(2);
+    expect(counts.get(2981)).toBe(13);
+    expect(counts.get(9001)).toBe(2);
   });
 });
 
@@ -279,6 +289,30 @@ describe("raid speed (Warcraft Logs style, 10 Dec 2026)", () => {
   });
 });
 
+describe("a raid's secret boss (Umbrinoth, 31 December 2026)", () => {
+  const guilds = new Map<string, BoardGuild>([["a", { id: "a", name: "Alpha", slug: null }], ["b", { id: "b", name: "Beta", slug: null }]]);
+  const eight = Object.keys(RAID_CATALOG[3052]!.bosses).map(Number).filter((id) => id !== 3488);
+  const at = (hour: number) => new Date(Date.UTC(2026, 11, 10, hour));
+  const kill = (guildId: string, encounterId: number, hour: number): BoardKill => ({ guildId, instanceId: 3052, instanceName: "Barrow Deeps", encounterId, bossName: RAID_CATALOG[3052]!.bosses[encounterId]!.en,
+    difficultyId: 175, difficultyName: null, killedAt: at(hour), reporters: 1 });
+  const board = buildRaidBoard([...eight.map((id, i) => kill("a", id, i)), ...eight.map((id, i) => kill("b", id, i + 1)), kill("b", 3488, 12)], guilds, knownBossCounts([]));
+  const raid = board.raids[0]!;
+
+  it("ranks the guild that killed him first, and eight bosses still clear the raid", () => {
+    expect(raid.knownBosses).toBe(8);
+    expect(raid.rows.map((row) => [row.guild.name, row.bosses])).toEqual([["Beta", 9], ["Alpha", 8]]);
+    // The clear is the eighth boss, not the secret one that fell hours later.
+    expect(raid.rows.map((row) => row.fullClearAt)).toEqual([at(8), at(7)]);
+  });
+  it("shows 9/9 for that guild, 8/8 for the others, and names him as the secret boss", () => {
+    const html = singleRaidBody(raid, { t: (en: string) => en, lang: "en", now: NOW });
+    expect(html).toContain("9/9<div");
+    expect(html).toContain("8/8<div");
+    expect(html).not.toContain("9/8");
+    expect(html).toContain('Umbrinoth <span class="muted">(secret boss)</span>');
+  });
+});
+
 describe("the raid pages' boss list, figures and links (WS12)", () => {
   const T0 = Date.UTC(2026, 11, 10);
   const guilds = new Map<string, BoardGuild>([["a", { id: "a", name: "Alpha <One>", slug: "alpha" }], ["b", { id: "b", name: "Beta", slug: null }]]);
@@ -293,8 +327,9 @@ describe("the raid pages' boss list, figures and links (WS12)", () => {
     ]);
   });
   it("lists every known boss of the raid, the ones still standing last, with guild names escaped", () => {
-    const html = singleRaidBody(board.raids[0]!, ctx("en")), list = html.slice(html.indexOf('id="bosses"'), html.indexOf('id="ranking"'));
-    expect(list.match(/<tr><td>/g)).toHaveLength(8);
+    const html = singleRaidBody(board.raids[0]!, ctx("en")), list = html.slice(html.indexOf('id="bosses"'), html.indexOf('id="guild-kills"'));
+    // The eight, and the secret ninth.
+    expect(list.match(/<tr><td>/g)).toHaveLength(9);
     expect(list.indexOf("Chillhowl")).toBeLessThan(list.indexOf("Amethrax"));
     expect(list).toContain("Not killed yet");
     expect(html).toContain("<dd>2/8</dd>");
@@ -309,7 +344,7 @@ describe("the raid pages' boss list, figures and links (WS12)", () => {
     }
   });
   it("a guild search shows its results first, without the figures", () => {
-    expect(raidBoardBody(board, ctx("en"), "beta")).not.toContain("raid-stats");
+    expect(raidBoardBody(board, ctx("en"), "beta")).not.toContain('<dl class="raid-stats">');
   });
   it("Onyxia's Lair keeps its English name in French", () => {
     expect(RAID_CATALOG[249]!.name.fr).toBe("Onyxia's Lair");

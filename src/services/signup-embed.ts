@@ -4,6 +4,7 @@ import { t, type Lang } from "../i18n.js";
 import { characterDisplayLine, hasStaleGear, staleGearNote, type ClassEmojis, type DisplayCharacter } from "./character-display.js";
 import { boundRosterEmbed } from "./roster-embed-limits.js";
 import { DPS_KINDS, type DpsKind } from "./dps-kind.js";
+import { discordEnd } from "./raid-time.js";
 
 // The live raid signup post: who signed up in each role (with the count and
 // "FULL" when a role is at its limit), who is maybe or waiting, and for a
@@ -17,7 +18,7 @@ export interface CoreRow { memberId: string; characterId?: string | null; charac
 export interface SignupEmbedInput {
   lang: Lang;
   raid: {
-    id: string; title: string; description: string | null; status: RaidStatus; scheduledAt: Date;
+    id: string; title: string; description: string | null; status: RaidStatus; scheduledAt: Date; plannedEndAt?: Date | null;
     tankLimit: number | null; healerLimit: number | null; dpsLimit: number | null;
     meleeLimit?: number | null; rangedLimit?: number | null;
     signupsCloseAt?: Date | null;
@@ -25,7 +26,8 @@ export interface SignupEmbedInput {
   signups: SignupRow[];
   classEmojis?: ClassEmojis;
   now?: Date;
-  core?: { name: string; members: CoreRow[] } | undefined;
+  // `loot`: the core's loot method in the guild's language (services/core-loot.ts), the same as on its card.
+  core?: { name: string; members: CoreRow[]; loot?: string | null } | undefined;
   // A private core raid (core-privacy.ts): its open spots are the core's, not the whole guild's.
   coreOnly?: boolean | undefined;
   // Open raids (services/open-raid.ts): the loot method's label and the leader's name (null: one is wanted).
@@ -97,13 +99,14 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
     .setTitle(`⚜️ ${raid.title}`)
     .addFields(
       { name: t(lang, "signup.status"), value: t(lang, `status.${raid.status}` as const), inline: true },
-      { name: t(lang, "signup.start"), value: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>`, inline: true },
+      { name: t(lang, "signup.start"), value: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>${discordEnd(raid.plannedEndAt, lang)}`, inline: true },
       { name: t(lang, "signup.total"), value: String(signed.length), inline: true }
     )
     .setFooter({ text: raid.status === "PLANNED" ? t(lang, "signup.footer.open") : t(lang, "signup.footer.closed", { id: raid.id }) });
   if (raid.description) embed.setDescription(raid.description);
+  if (core?.loot) embed.addFields({ name: t(lang, "signup.loot"), value: core.loot, inline: true });
   if (input.openRaid) {
-    if (input.openRaid.loot) embed.addFields({ name: t(lang, "signup.loot"), value: input.openRaid.loot, inline: true });
+    if (input.openRaid.loot && !core) embed.addFields({ name: t(lang, "signup.loot"), value: input.openRaid.loot, inline: true });
     if (input.openRaid.open) embed.addFields({ name: `👑 ${t(lang, "signup.leader")}`, value: input.openRaid.leader ?? t(lang, "signup.leaderWanted"), inline: true });
   }
   // Discord renders <t:…:R> as a live "in 3 hours" / "2 hours ago", so the post needs no refresh at the deadline.

@@ -80,7 +80,7 @@ function M.view()
         if type(row) == "table" and type(row[1]) == "string" then item.others[#item.others + 1] = { name = row[1], count = tonumber(row[2]) or 0 } end
       end
       local answer = answerFor(data.id, id)
-      if answer and (tonumber(answer.at) or 0) + GRACE > stamp then
+      if answer and not ns.util.listKnowsClick(answer, stamp, GRACE) then
         if answer.qty ~= item.mine then item.pending = true; view.pending = true end
         item.mine = answer.qty
       end
@@ -99,6 +99,7 @@ function M.offer(raidId, itemId, count)
   count = math.max(0, math.min(MAX_OFFER, math.floor(tonumber(count) or 0)))
   d.supplyAnswers = type(d.supplyAnswers) == "table" and d.supplyAnswers or {}
   d.supplyAnswers[answerKey(raidId, itemId)] = { qty = count, at = epoch(), name = name }
+  ns.util.noteClick(d.supplyAnswers[answerKey(raidId, itemId)])
   M.refresh()
   return count
 end

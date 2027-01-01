@@ -11,28 +11,61 @@ import type { GuildSettings, PrismaClient, RaidCore } from "../generated/prisma/
 //   COUNCIL   raiders say how much they want it (BiS / upgrade / off-spec), officers decide
 //   RESERVE   soft reserves: reservers roll for the item they reserved
 //   PRIORITY  every item has a set GP price; it goes to the highest PR of those who want it
-export type LootMode = "EPGP" | "COUNCIL" | "RESERVE" | "PRIORITY";
-export const LOOT_MODES: LootMode[] = ["EPGP", "COUNCIL", "RESERVE", "PRIORITY"];
+//   MS_OS_PLUS1  need rolls, main spec before off-spec; who already won a main-spec item in the raid (+1) rolls after
+//             those who have not. No points. The same id and rule as the open raids' method (services/open-raid.ts).
+export type LootMode = "EPGP" | "COUNCIL" | "RESERVE" | "PRIORITY" | "MS_OS_PLUS1";
+export const LOOT_MODES: LootMode[] = ["EPGP", "COUNCIL", "RESERVE", "PRIORITY", "MS_OS_PLUS1"];
 export const LOOT_MODE_LABEL: Record<LootMode, string> = {
-  EPGP: "GP bids", COUNCIL: "loot council", RESERVE: "soft reserves", PRIORITY: "EPGP priority (set prices)"
+  EPGP: "GP bids", COUNCIL: "loot council", RESERVE: "soft reserves", PRIORITY: "EPGP priority (set prices)",
+  MS_OS_PLUS1: "MS > OS rolls, +1"
 };
 export const LOOT_MODE_HELP: Record<LootMode, string> = {
   EPGP: "Players bid GP; the highest bid wins and pays it.",
   COUNCIL: "Raiders answer BiS / upgrade / off-spec; officers decide. GP only if you give a price.",
   RESERVE: "Players reserve items before the raid; the reservers of a dropped item roll for it.",
-  PRIORITY: "Every item has a set GP price. It goes to the highest PR of the players who want it, and they pay that price."
+  PRIORITY: "Every item has a set GP price. It goes to the highest PR of the players who want it, and they pay that price.",
+  MS_OS_PLUS1: "Players roll for it, main spec before off-spec. +1: whoever already won a main-spec item in the raid rolls after those who have not. No GP."
 };
 // The same two texts in French: the Discord core editor and the public guild page use them.
 export const LOOT_MODE_LABEL_FR: Record<LootMode, string> = {
-  EPGP: "Enchères en GP", COUNCIL: "Conseil de butin", RESERVE: "Réservations souples", PRIORITY: "Priorité EPGP — prix fixes"
+  EPGP: "Enchères en GP", COUNCIL: "Conseil de butin", RESERVE: "Réservations souples", PRIORITY: "Priorité EPGP — prix fixes",
+  MS_OS_PLUS1: "Jets MS > OS, +1"
 };
 export const LOOT_MODE_HELP_FR: Record<LootMode, string> = {
   EPGP: "Les joueurs misent des GP; la plus haute mise l'emporte et la paie.",
   COUNCIL: "Les raiders répondent BiS / amélioration / hors spé; les officiers décident. Des GP seulement si un prix est donné.",
   RESERVE: "Les joueurs réservent des objets avant le raid; ceux qui ont réservé un objet tombé le tirent aux dés.",
-  PRIORITY: "Chaque objet a un prix fixe en GP. Il va au joueur qui le veut avec la plus haute priorité (EP ÷ GP), qui paie ce prix."
+  PRIORITY: "Chaque objet a un prix fixe en GP. Il va au joueur qui le veut avec la plus haute priorité (EP ÷ GP), qui paie ce prix.",
+  MS_OS_PLUS1: "Les joueurs tirent l'objet aux dés, spé principale avant spé secondaire. +1 : qui a déjà gagné un objet de spé principale pendant le raid passe après ceux qui n'en ont pas. Aucun GP."
 };
 export const asLootMode = (value: string | null | undefined): LootMode => (LOOT_MODES as string[]).includes(value ?? "") ? (value as LootMode) : "EPGP";
+/** The methods that spend EP and GP. The others keep a core's points and prices as they are, unused. */
+export const usesPoints = (mode: LootMode): boolean => mode === "EPGP" || mode === "PRIORITY";
+
+/** The one loot line of a core, the same on its card, its raids and its recruiting post: "soft reserves (2 reserves/player)". */
+export function coreLootText(lang: "en" | "fr", mode: LootMode, reservesPerPlayer?: number | null): string {
+  const label = lang === "fr" ? LOOT_MODE_LABEL_FR[mode] : LOOT_MODE_LABEL[mode];
+  if (mode !== "RESERVE" || !reservesPerPlayer) return label;
+  const many = reservesPerPlayer === 1 ? "" : "s";
+  return `${label} (${lang === "fr" ? `${reservesPerPlayer} réserve${many}/joueur` : `${reservesPerPlayer} reserve${many}/player`})`;
+}
+
+// A core's free text ("Extra loot rules" in the core card's Officer menu) comes on top of its method and is never one itself.
+// Before 31 December 2026 the form asked for a "loot rules summary", so many cores hold a method there ("MS>OS +1") that
+// contradicts the setting next to it: a text made only of these words names a method and nothing more.
+const METHOD_WORDS = new Set(["ms", "os", "mainspec", "offspec", "epgp", "ep", "gp", "dkp", "pr", "sr", "lc", "council", "conseil", "softres", "soft", "reserve", "reserves",
+  "reservation", "reservations", "priority", "priorite", "roll", "rolls", "jet", "jets", "need", "greed", "besoin", "cupidite", "bid", "bids", "enchere", "encheres", "master", "+1"]);
+const FILLER_WORDS = new Set(["loot", "butin", "main", "off", "spec", "spe", "principale", "secondaire", "res", "souple", "souples", "group", "groupe", "maitre", "looter", "des", "set", "price", "prices",
+  "prix", "fixe", "fixes", "over", "before", "avant", "puis", "then", "and", "et", "with", "avec", "the", "le", "la", "les", "de", "du", "d", "en", "a", "par", "by", "system", "systeme", "method", "methode", "rules", "regles", "+", "1", "100"]);
+export function namesOnlyAMethod(text: string): boolean {
+  const words = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/\+?[a-z0-9]+|\+/g) ?? [];
+  return words.some((word) => METHOD_WORDS.has(word)) && words.every((word) => METHOD_WORDS.has(word) || FILLER_WORDS.has(word));
+}
+/** The extra rules to show under a core's method, or null when there are none (or the text only names a method). */
+export function extraLootRules(note: string | null | undefined): string | null {
+  const text = note?.trim();
+  return text && !namesOnlyAMethod(text) ? text : null;
+}
 
 export interface EffectiveRules {
   attendanceEp: number;
@@ -96,7 +129,7 @@ export function describeRules(rules: EffectiveRules, coreName: string): string {
     `• Base GP ${rules.baseGp} (${mark("base GP")}) · decay ${Math.round(rules.decayPercent * 100)}% (${mark("decay")})`,
     `• Loot: ${LOOT_MODE_LABEL[rules.lootMode]} (${mark("loot mode")})${rules.lootMode === "RESERVE" ? ` · ${rules.reservesPerPlayer} reserve(s) per player (${mark("reserves")})` : ""}`,
     `• Off-spec pays ${rules.offspecPercent}% of the GP (${mark("off-spec")}) · minimum EP for priority ${rules.minEp || "off"} (${mark("minimum EP")})`,
-    `• Points: ${rules.separatePool ? "this core has its **own point pool**" : "shared guild pool"}`
+    `• Points: ${rules.separatePool ? "this core has its **own point pool**" : "shared guild pool"}${usesPoints(rules.lootMode) ? "" : " (kept, not used for loot by this method)"}`
   ].join("\n");
 }
 

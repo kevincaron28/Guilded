@@ -40,7 +40,7 @@ local sheetBuilders = {
     local out = { { "Date (UTC)", "Raid", "Item", "Player", "GP", "Boss" } }
     for i = #(db.loot or {}), 1, -1 do
       local row = db.loot[i]
-      table.insert(out, { sheetTime(row.at), row.raid and titles[row.raid] or "", row.item, row.player, row.cost or 0, row.boss or "" })
+      if not row.voided then table.insert(out, { sheetTime(row.at), row.raid and titles[row.raid] or "", row.item, row.player, row.cost or 0, row.boss or "" }) end
     end
     return out
   end,
@@ -63,7 +63,7 @@ local sheetBuilders = {
       local raid = db.raids[i]
       local present, loot = 0, 0
       for _, row in pairs(db.attendance[raid.id] or {}) do if row.status ~= "ABSENT" then present = present + 1 end end
-      for _, row in ipairs(db.loot or {}) do if row.raid == raid.id then loot = loot + 1 end end
+      for _, row in ipairs(db.loot or {}) do if row.raid == raid.id and not row.voided then loot = loot + 1 end end
       table.insert(out, { raid.title or "Raid", sheetTime(raid.startedAt), sheetTime(raid.endedAt), present, #(db.bosses[raid.id] or {}), loot })
     end
     return out

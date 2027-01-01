@@ -46,7 +46,7 @@ local function build(db, since)
   local raids = count(db.raids, function(e) return after(e.endedAt, since) end)
   if raids > 0 then table.insert(lines, string.format(L("%d raid(s) finished"), raids)) end
 
-  local loot = count(db.loot, function(e) return after(e.at, since) end)
+  local loot = count(db.loot, function(e) return after(e.at, since) and not e.voided end)
   if loot > 0 then table.insert(lines, string.format(L("%d item(s) looted"), loot)) end
   return lines
 end

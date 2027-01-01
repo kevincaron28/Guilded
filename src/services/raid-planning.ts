@@ -42,7 +42,7 @@ export function raidPlanningStore(db: PrismaClient, members: GuildDashboardAcces
   async function authorize(user: string, guildId: string, raidId: string, write = false) {
     const guild = await (write ? officers : members).authorize(user, guildId);
     if (!guild || !client?.isReady()) return null;
-    const raid = await db.raid.findFirst({ where: { id: raidId, guildId, isTest: false }, select: { id: true, title: true, status: true, scheduledAt: true, signupChannelId: true, guild: { select: { discordId: true } } } });
+    const raid = await db.raid.findFirst({ where: { id: raidId, guildId, isTest: false }, select: { id: true, title: true, status: true, scheduledAt: true, plannedEndAt: true, signupChannelId: true, guild: { select: { discordId: true } } } });
     if (!raid?.signupChannelId) return null;
     const discord = await client.guilds.fetch(raid.guild.discordId);
     const member = await discord.members.fetch({ user, force: true });

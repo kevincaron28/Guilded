@@ -2,7 +2,7 @@ import type { PrismaClient } from "../src/generated/prisma/client.js";
 import { describe, expect, it, vi } from "vitest";
 import { guildBannerTheme } from "../src/services/guild-banner.js";
 import {
-  checkInviteUrl, createGuildPageServer, editGuildPage, guildPageJson, isPageSlug, loadGuildPageView, parseSections, renderGuildPage, slugFromName,
+  checkInviteUrl, createGuildPageServer, editGuildPage, guildPageJson, guildPageSections, isPageSlug, loadGuildPageView, parseSections, renderGuildPage, slugFromName,
   type GuildPageView
 } from "../src/services/guild-page.js";
 
@@ -65,38 +65,34 @@ describe("guild page rendering", () => {
     expect(renderGuildPage(view())).not.toContain("noindex");
   });
 
-  it("carries the site menu, a way back to the guild list and the guild's dungeon scores", () => {
-    const html = renderGuildPage(view({ language: "fr", dungeonPage: "/leaderboards/guild/g1" }));
+  it("carries the site menu, a way back to the guild list and the join steps when it has an invite", () => {
+    const html = renderGuildPage(view({ language: "fr" }));
     expect(html).toContain('<nav aria-label="Navigation principale">');
     expect(html).toContain(">Classements</a>");
     expect(html).toContain('href="/recruitment/guilds/?lang=fr">Guildes</a>');
-    expect(html).toContain('href="/leaderboards/guild/g1?lang=fr">Scores de donjon</a>');
-    expect(renderGuildPage(view())).not.toContain("Dungeon scores");
-  });
-
-  it("shows the guild's top characters, recent runs and records when it publishes its runs", () => {
-    const dungeons = { season: { en: "Season 1", fr: "Saison 1" },
-      top: [{ name: "Kev <b>", realm: "Doomhowl", className: "Warrior", bracket: "15-29", points: 185, path: "/leaderboards/character/Kev-Doomhowl" }],
-      recent: [{ dungeon: "Ragefire Chasm", time: "21:40", date: "2026-11-10", points: 185, path: "/leaderboards/run/b" }],
-      records: [{ dungeon: "Ragefire Chasm", time: "21:40", date: "2026-11-10", path: "/leaderboards/run/b" }] };
-    const html = renderGuildPage(view({ dungeonPage: "/leaderboards/guild/g1", dungeons, edition: "forever", guildId: "secret-id" }));
-    expect(html).toContain("Top characters");
-    expect(html).toContain("Guild records");
-    expect(html).toContain('class="c-warrior" href="/forever/leaderboards/character/Kev-Doomhowl?lang=en"');
-    expect(html).toContain("Kev &lt;b&gt;");
-    expect(html).not.toContain("secret-id");
+    expect(html).toContain("Comment nous rejoindre");
+    expect(renderGuildPage(view({ recruitment: null }))).not.toContain("How to join");
     expect(guildPageJson(view({ guildId: "secret-id" }))).not.toHaveProperty("guildId");
-    expect(renderGuildPage(view())).not.toContain("Top characters");
   });
 
-  it("lists only the boards the guild already publishes, and the join steps when it has an invite", () => {
-    const fr = renderGuildPage(view({ language: "fr", dungeonPage: "/leaderboards/guild/g1", recruitment: { text: null, inviteUrl: "https://discord.gg/abc" } }));
-    expect(fr).toContain("Tableaux publics");
-    expect(fr).toContain('href="/leaderboards/guild/g1/duels?lang=fr"');
-    expect(fr).toContain("Comment nous rejoindre");
-    const closed = renderGuildPage(view({ recruitment: null }));
-    expect(closed).not.toContain("Public boards");
-    expect(closed).not.toContain("How to join");
+  it("follows the visitor's language, not the guild's: labels, class names and raid times change, officers' own words stay", () => {
+    const french = view({ language: "fr", cores: [{ ...view().cores[0]!, schedule: "mercredi 19:00", schedules: { en: "Wednesday 19:00", fr: "mercredi 19:00" } }] });
+    const en = renderGuildPage(french, "en");
+    expect(en).toContain('<html lang="en">');
+    expect(en).toContain("Raid cores and times");
+    expect(en).toContain("Wednesday 19:00");
+    expect(en).not.toContain("mercredi");
+    expect(en).toContain("Francophone guild.");
+    expect(en).toContain('href="/g/quebec-gold/?lang=fr"');
+    expect(renderGuildPage(french, "fr")).toContain("mercredi 19:00");
+  });
+
+  it("gives the leaderboard page the same sections: what a visitor reads first, then the long lists", () => {
+    const sections = guildPageSections(view());
+    expect(sections.about).toContain("Raid cores and times");
+    expect(sections.about).toContain("We raid twice a week.");
+    expect(sections.lists.map((list) => list.title)).toEqual(["Roster · Les Pulliticiens", "EPGP ranking · Les Pulliticiens"]);
+    expect(guildPageSections(view({ sections: [], recruitment: null }))).toEqual({ style: "", about: "", lists: [] });
   });
 
   // Quebec Gold's cores use EPGP priority; the page once called it an officer-made list (27 Oct 2026).
@@ -137,6 +133,23 @@ describe("guild page server", () => {
     expect((await pages.respond("POST", "/g/quebec-gold/"))!.status).toBe(405);
     expect((await pages.respond("GET", "/g/Quebec_Gold/"))!.status).toBe(404);
     expect((await pages.respond("GET", "/g/quebec-gold/admin"))!.status).toBe(404);
+  });
+
+  it("sends a guild that publishes its runs to its leaderboard page, in the language asked for", async () => {
+    const pages = createGuildPageServer(async () => view({ language: "fr", dungeonPage: "/forever/leaderboards/guild/quebec-gold" }));
+    const plain = (await pages.respond("GET", "/g/quebec-gold/"))!;
+    expect(plain.status).toBe(301);
+    expect(plain.headers["location"]).toBe("/forever/leaderboards/guild/quebec-gold");
+    expect(plain.headers["cache-control"]).toBe("public, max-age=300");
+    expect((await pages.respond("GET", "/g/quebec-gold/", new URLSearchParams("lang=fr")))!.headers["location"]).toBe("/forever/leaderboards/guild/quebec-gold?lang=fr");
+    expect((await pages.respond("GET", "/g/quebec-gold", new URLSearchParams("lang=fr")))!.headers["location"]).toBe("/g/quebec-gold/?lang=fr");
+    expect((await pages.respond("GET", "/g/quebec-gold/guild.json"))!.status).toBe(200);
+  });
+
+  it("shows a guild with private runs in English unless French is asked for", async () => {
+    const pages = createGuildPageServer(async () => view({ language: "fr" }));
+    expect((await pages.respond("GET", "/g/quebec-gold/"))!.body).toContain('<html lang="en">');
+    expect((await pages.respond("GET", "/g/quebec-gold/", new URLSearchParams("lang=fr")))!.body).toContain('<html lang="fr">');
   });
 
   it("serves the published page as JSON for the phone app and 404s an unknown slug", async () => {
@@ -193,6 +206,29 @@ describe("guild page data", () => {
     expect(await loadGuildPageView(fakeDatabase(draft), "quebec-gold", () => true)).toBeNull();
     const published = { ...draft, published: true };
     expect(await loadGuildPageView(fakeDatabase(published), "quebec-gold", () => false)).toBeNull();
+  });
+
+  it("puts cut-off first letters back in the guild's member list and its rosters", async () => {
+    const members = [{ wowId: 1n, name: "Nø", level: 60, classId: 8, rank: 3 }, { wowId: 2n, name: "Amy", level: 50, classId: 5, rank: 3 }];
+    const database = Object.assign(fakeDatabase({ slug: "quebec-gold", published: true, sections: ["rosters"], guild }, [{ ...core, members: [{ memberId: "m1", role: "DPS", bench: false, trial: false, character: { name: "Nø øubt", className: "Mage" }, member: { characters: [] } }] }]), {
+      webCharacter: { findMany: async () => [] },
+      character: { findMany: async () => [{ name: "Nø Ðøubt", displayName: null }] },
+      armoryGuild: { findUnique: async () => ({ guildId: "g1", fetchedAt: new Date("2026-12-31T10:00:00Z"), memberCount: 2, faction: "HORDE", achievementPoints: null }) },
+      armoryRosterEntry: { findMany: async () => members },
+      guildRosterEntry: { findMany: async () => [{ name: "Nø øubt", level: 60, className: "MAGE", rankName: "Alt", rankIndex: 3, wowId: 1n }] }
+    });
+    const result = (await loadGuildPageView(database as never, "quebec-gold", () => true))!;
+    expect(result.armory!.rows.map((row) => [row.name, row.level, row.rankLabel])).toEqual([["Nø Ðøubt", 60, "Alt"], ["Amy", 50, "Alt"]]);
+    expect(result.cores[0]!.roster!.map((row) => row.name)).toEqual(["Nø Ðøubt"]);
+    expect(JSON.stringify(guildPageJson(result))).not.toContain("Nø øubt");
+  });
+
+  it("points to the guild's leaderboard page by its stored address, never for private runs or a test server", async () => {
+    const load = async (settings: object, extra: object = {}) => (await loadGuildPageView(fakeDatabase({ slug: "quebec-gold", published: true, sections: [], guild: { ...guild, ...extra, settings: { ...guild.settings, ...settings } } }), "quebec-gold", () => true))!.dungeonPage;
+    expect(await load({ publicDungeonRuns: true, publicSlug: "quebec-gold" })).toBe("/forever/leaderboards/guild/quebec-gold");
+    expect(await load({ publicDungeonRuns: true, publicSlug: null })).toBe("/forever/leaderboards/guild/g1");
+    expect(await load({ publicDungeonRuns: false, publicSlug: "quebec-gold" })).toBeNull();
+    expect(await load({ publicDungeonRuns: true, publicSlug: "quebec-gold" }, { isTestServer: true })).toBeNull();
   });
 
   it("shows character names in role order, skips members without a character and ranks the core's pool", async () => {
@@ -262,7 +298,7 @@ describe("guild page polish (24 December 2026)", () => {
 
   it("folds a long Armory roster after its first rows, and loses nobody", () => {
     const html = renderGuildPage(view({ armory: armory(500) }));
-    expect(html).toContain("Show the other 460 members");
+    expect(html).toContain("Show the other 460 characters");
     expect(html.indexOf("Member39 <")).toBeLessThan(html.indexOf("<details class=\"roster-rest\">"));
     expect(html.indexOf("Member40 <")).toBeGreaterThan(html.indexOf("<details class=\"roster-rest\">"));
     expect(html).toContain("Member499 <");

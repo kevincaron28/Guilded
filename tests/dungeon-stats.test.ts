@@ -17,7 +17,7 @@ it("uses eligible wing records for guild and personal views, filtering before ta
   const db = { dungeonSeason: { findFirst: async () => ({ id: "s", ratingRules }) }, dungeonRun: { findMany },
     dungeonPointTransaction: { aggregate: async () => ({ _sum: { amount: 0 } }) },
     dungeonAchievement: { findMany: async () => [] } };
-  expect((await records(db as never, "g", null)).map(r => r.dungeonName)).toEqual(["Scarlet Monastery: graveyard", "Scarlet Monastery: library"]);
+  expect((await records(db as never, "g", null)).map(r => r.dungeonName)).toEqual(["Scarlet Monastery: Graveyard", "Scarlet Monastery: Library"]);
   expect((await records(db as never, "g", 189, 1)).map(r => r.durationSec)).toEqual([900]);
   const personal = await playerSummary(db as never, "g", "m");
   expect(personal.bests.map(r => r.durationSec)).toEqual([900, 1000]);
@@ -40,7 +40,7 @@ describe("dungeon views", () => {
 
   it("shows a record with its time and group", () => {
     expect(recordLine({ instanceId: 36, dungeonName: "Deadmines", difficultyId: 1, durationSec: 1305, endedAt: null, players: ["Kev", "Bob"] }, 0))
-      .toBe("1. **Deadmines (Normal)** — 21:45 — Kev, Bob");
+      .toBe("1. **The Deadmines (Normal)** — 21:45 — Kev, Bob");
   });
 
   it("shows deaths only when tracked, and why a run did not count", () => {

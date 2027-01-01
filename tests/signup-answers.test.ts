@@ -232,6 +232,18 @@ describe("Discord signups on their way to the addon", () => {
   });
 });
 
+describe("private core raids in the standings file", () => {
+  it("are written apart from GuildedRaids, with the names to invite only for their maker", () => {
+    const base = { updatedAt: "2026-12-27T00:00:00Z", baseGp: 0, standings: [], nextRaid: null };
+    const raid = { id: "c1", title: "Core night", at: "2026-12-30T00:00:00.000Z", core: "Pull", note: "" };
+    const lua = standingsToLua({ ...base, raids: [], coreRaids: [{ ...raid, make: true, invite: ['An"n', 3, ""] }, { ...raid, id: "c2", invite: ["Bea"] }] });
+    expect(lua).toContain("GuildedRaids = nil");
+    expect(lua).toContain('GuildedCoreRaids = {\n  { id = "c1", title = "Core night", at = "2026-12-30T00:00:00.000Z", core = "Pull", note = "", make = true, invite = { "An\\"n" } },');
+    expect(lua).not.toContain("Bea");
+    expect(standingsToLua({ ...base, raids: [raid] })).toContain("GuildedCoreRaids = nil");
+  });
+});
+
 describe("the in-game answers the companion uploads", () => {
   let dir = "";
   afterEach(async () => { if (dir) await rm(dir, { recursive: true, force: true }); });

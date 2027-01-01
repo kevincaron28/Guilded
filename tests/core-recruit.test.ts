@@ -2,10 +2,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleCoreRecruit, recruitId, recruitModal } from "../src/commands/core-recruit.js";
 import { isCoreRecruitId } from "../src/commands/officer-panel.js";
+import { recruitLootLine } from "../src/services/core-loot.js";
 import { defaultDraft, parseRecruitText, recruitText, RECRUIT_FIELD_MAX, RECRUIT_FIELDS } from "../src/services/core-recruit-post.js";
 
 const G = "cmabcdefghijklmnopqrstuvw", C = "cmzyxwvutsrqponmlkjihgfed", CH = "12345678901234567890";
-const core = { id: C, name: "Pull Before Ready", schedule: null as string | null, raidSize: 10, lootRulesNote: null as string | null, applicationChannelId: "77", archivedAt: null as Date | null, recruitPostChannelId: null as string | null, recruitPostMessageId: null as string | null };
+const core = { id: C, name: "Pull Before Ready", schedule: null as string | null, raidSize: 10, lootMode: null as string | null, loot: "💰 **Butin :** Jets MS > OS, +1.", lootRulesNote: null as string | null, applicationChannelId: "77", archivedAt: null as Date | null, recruitPostChannelId: null as string | null, recruitPostMessageId: null as string | null };
 const draft = { ...defaultDraft(core, "Quebec Gold", "HORDE", "fr"), schedule: "Mardi 20 h", needs: "1 tank" };
 const links = { inviteChannelId: "11", chatChannelId: "22" };
 
@@ -39,7 +40,7 @@ describe("core recruiting post text", () => {
   it("fits in a Discord message with every part full", () => {
     const full = Object.fromEntries(RECRUIT_FIELDS.map((field) => [field, "x".repeat(RECRUIT_FIELD_MAX[field])])) as typeof draft;
     for (const lang of ["fr", "en"] as const) {
-      const text = recruitText({ ...core, name: "n".repeat(80), lootRulesNote: "l".repeat(400) }, full, { inviteChannelId: CH, chatChannelId: CH }, lang);
+      const text = recruitText({ ...core, name: "n".repeat(80), loot: recruitLootLine({ lootMode: "PRIORITY", lootRulesNote: "l".repeat(400) }, null, lang) }, full, { inviteChannelId: CH, chatChannelId: CH }, lang);
       expect(text.length).toBeLessThanOrEqual(2000);
     }
   });

@@ -201,7 +201,8 @@ describe("loadSheetTables", () => {
       expect.objectContaining({ "Item Name": "Onyxia Hide", "Character Name": "Kaelthas", "Priority/Status": "BiS Wishlist" })
     ]);
     const bosses = rows("bosses");
-    expect(bosses).toHaveLength(8);
+    // Barrow Deeps' eight bosses and its secret ninth, Umbrinoth.
+    expect(bosses).toHaveLength(9);
     expect(bosses).toContainEqual(expect.objectContaining({ "Raid Instance": "Barrow Deeps", "Boss Name": "Chillhowl", Status: "Killed", Kills: 2, "First Kill Date": "2026-12-09" }));
     expect(bosses).toContainEqual(expect.objectContaining({ "Boss Name": "Amethrax", Status: { value: "Not Started", ifEmpty: true }, Kills: 0 }));
     // Wipes without a kill: In Progress with the lowest boss health a wipe reached; a killed boss is at 0.

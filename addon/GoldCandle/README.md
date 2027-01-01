@@ -196,8 +196,8 @@ With the Guilded companion app open on the PC, GoldCandle has prices before your
 - **New on the auction house**: under the great deals of the Buy tab, items seen for sale on your auction house for the
   first time in the last 3 days, with today's lowest price, the first price and how far it moved. What sells for the
   most gold comes first, 50 at most. Click one to search it, or the first line for all of them: one of each, up to 20%
-  over the price shown, and every buy still needs your click. The list needs a companion version released
-  after 27 December 2026; without it, or when the prices are more than a day old, it does not show.
+  over the price shown, and every buy still needs your click. The line says when there are more than 50. The
+  list needs Guilded companion 10.4.0 or newer; without it, or when the prices are more than a day old, it does not show.
 - **Guild prices** (when the companion is signed in with Discord and you are a member of a Guilded server): the
   companion shares your own fresh scans (per item only the market value, the lowest listing, how many were listed
   and when you scanned, for your house and faction; never a character, realm or gold) and brings back the freshest

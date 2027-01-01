@@ -18,6 +18,7 @@ import { normalizeSections, renderGroups, renderSpec, type MeSectionInput } from
 import { appendSetCookie, noAdsCookie, noAdsUntil, type SupporterStore } from "./supporters.js";
 import type { LinkedSignIns } from "./linked-signins.js";
 import { generatedPageNoindex } from "./index-policy.js";
+import { endText } from "./raid-time.js";
 
 // The bot-served half of guilded.kcaron.top (7.0): Discord sign-in, /recruitment/ and /me/.
 // Requests arrive through the Cloudflare Worker (worker/index.mjs), which forwards cookies and
@@ -34,7 +35,7 @@ export interface WebContext {
 // Extra pages (the leaderboards, personal pairing) plug in here and share the session.
 export type WebRoute = (context: WebContext, kit: WebKit) => Promise<WebResponse | null>;
 export interface WebKit {
-  page(status: number, title: string, body: string, options?: { description?: string; noindex?: boolean; cookies?: string[]; shareImage?: string; documentTitle?: string; jsonLd?: unknown; languageParams?: Record<string, string | null | undefined> }): WebResponse;
+  page(status: number, title: string, body: string, options?: { description?: string; noindex?: boolean; /** A guild page its officers published: search engines may list it (index-policy.ts). */ written?: boolean; cookies?: string[]; shareImage?: string; documentTitle?: string; jsonLd?: unknown; languageParams?: Record<string, string | null | undefined> }): WebResponse;
   redirect(location: string, cookies?: string[]): WebResponse;
   signInPrompt(): WebResponse;
 }
@@ -99,7 +100,7 @@ export function createWebApp(deps: WebAppDeps) {
 
   function kitFor(context: WebContext): WebKit {
     const page: WebKit["page"] = (status, title, body, extra = {}) => ({
-      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex || generatedPageNoindex(context.request.path, context.request.query) ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
+      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex || generatedPageNoindex(context.request.path, context.request.query, extra.written) ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
       headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8", ...(extra.cookies ? { "set-cookie": extra.cookies } : {}) }
     });
     return {
@@ -266,7 +267,7 @@ export function createWebApp(deps: WebAppDeps) {
 
   function publicRaidCard(ctx: WebContext, raid: PublicRaid): string {
     const { t, lang } = ctx;
-    const when = new Date(raid.scheduledAt).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
+    const when = new Date(raid.scheduledAt).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + endText(raid.plannedEndAt, "UTC", lang);
     return `<article class="card"><h3>${escapeHtml(raid.title)}</h3><p>${escapeHtml([raid.guildName, raid.coreName].filter(Boolean).join(" · "))}</p>`
       + tags(ctx, [raid.realm, factionLabel(raid.faction, lang), languageLabel(raid.language, lang), `${when} UTC`])
       + `<p>${ROLES.filter(role => raid.spots[role] > 0).map(role => `${raid.spots[role]} ${roleLabel(role, lang)}`).join(" · ")}</p>`
@@ -291,7 +292,7 @@ export function createWebApp(deps: WebAppDeps) {
       + tags(ctx, [listing.faction && factionLabel(listing.faction, lang), listing.realm, listing.language && languageLabel(listing.language, lang)])
       + (listing.note ? `<p class="muted">${escapeHtml(listing.note)}</p>` : "")
       + `<p><a class="button" href="${link(`/recruitment/apply/${listing.id}`, lang)}">${t("Apply", "Postuler")}</a>`
-      + (listing.pageSlug ? ` &nbsp;<a href="/g/${escapeHtml(listing.pageSlug)}/">${t("Guild page", "Page de la guilde")}</a>` : "")
+      + (listing.pageSlug ? ` &nbsp;<a href="/g/${escapeHtml(listing.pageSlug)}/${lang === "fr" ? "?lang=fr" : ""}">${t("Guild page", "Page de la guilde")}</a>` : "")
       + ` &nbsp;${reportButton(ctx, "listing", listing.id)}</p></div>`;
   }
 

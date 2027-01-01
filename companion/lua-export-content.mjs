@@ -418,6 +418,9 @@ export function parseAddonExportDatabase(database, realm) {
         ...(["TANK", "HEALER", "DPS"].includes(post.role) ? { role: String(post.role) } : {}),
         ...(note ? { note } : {}),
         ...(Number.isInteger(Number(post.size)) && Number(post.size) >= 2 && Number(post.size) <= 40 ? { size: Number(post.size) } : {}),
+        // An open raid (dungeon "raid-barrow"): its day and loot method.
+        ...(/^\d{4}-\d{2}-\d{2}$/.test(String(post.day ?? "")) ? { day: String(post.day) } : {}),
+        ...(/^[A-Z0-9_]{1,20}$/.test(String(post.loot ?? "")) ? { loot: String(post.loot) } : {}),
         at: new Date(Number(post.at) * 1000).toISOString()
       };
     });

@@ -27,11 +27,17 @@ describe("the addon's post requests on the wire", () => {
         ["p1798000000456"] = { ["dungeon"] = "strat", ["roles"] = {}, ["role"] = "TANK", ["at"] = 1797990000, ["name"] = "Lebowski", ["done"] = true },
         ["p1798000000321"] = { ["dungeon"] = "wsg", ["size"] = 12, ["roles"] = {}, ["role"] = "DPS", ["at"] = 1797999000, ["name"] = "Lebowski" },
         ["p1798000000322"] = { ["dungeon"] = "worldpvp", ["size"] = 400, ["roles"] = {}, ["role"] = "DPS", ["at"] = 1797998000, ["name"] = "Lebowski" },
+        ["p1798000000323"] = { ["dungeon"] = "raid-barrow", ["day"] = "2026-12-26", ["when"] = "20:00 to 23:00", ["loot"] = "SOFT_RES", ["roles"] = {}, ["at"] = 1797997000, ["name"] = "Lebowski" },
+        ["p1798000000324"] = { ["dungeon"] = "raid-barrow", ["day"] = "tomorrow", ["loot"] = "soft res", ["roles"] = {}, ["at"] = 1797996000, ["name"] = "Lebowski" },
         ["bad id!"] = { ["dungeon"] = "brd", ["at"] = 1798000000, ["name"] = "Lebowski" },
         ["p1798000000789"] = { ["dungeon"] = "BRD; DROP", ["at"] = 1798000000, ["name"] = "Lebowski" },
       }, ["exports"] = {} }`, "utf8");
-      const posts = parseAddonSnapshot(await readAddonExport(file, "Forever")).groupPosts;
-      expect(posts).toHaveLength(3);
+      const exported = await readAddonExport(file, "Forever") as { groupPosts: object[] };
+      const posts = parseAddonSnapshot(exported).groupPosts;
+      expect(posts).toHaveLength(5);
+      // An open raid (roadmap FR1) goes up with its day and loot; what is not one is left out.
+      expect(exported.groupPosts[3]).toMatchObject({ dungeon: "raid-barrow", day: "2026-12-26", when: "20:00 to 23:00", loot: "SOFT_RES" });
+      expect(Object.keys(exported.groupPosts[4]!)).not.toEqual(expect.arrayContaining(["day"]));
       expect(posts[0]).not.toHaveProperty("size");
       // PvP groups (roadmap AN2) carry how many players; a size out of range is left out, and the bot uses the usual one.
       expect(posts[1]).toMatchObject({ dungeon: "wsg", size: 12 });

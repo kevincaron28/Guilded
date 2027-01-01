@@ -70,7 +70,7 @@ export function hubTabs(t: T, lang: Lang, active: HubTab, extra: Record<string, 
   const bar = `<nav class="hub-tabs" aria-label="${t("Leaderboards", "Classements")}">` + tabs.map(([key, path, label, emblem]) =>
     `<a href="${link(path, lang, extra)}"${key === active ? ' class="on" aria-current="page"' : ""}>${picture(emblem)}${escapeHtml(label)}</a>`).join("")
     + `<details${here ? ' class="on"' : ""} name="board-pick"><summary>${here ? `<span class="wide">${escapeHtml(here.label)}</span><span class="short">${escapeHtml(here.short)}</span>` : t("More", "Plus")}</summary><div class="tab-menu">`
-    + more.map((item) => `<a href="${link(item.path, lang, extra)}"${item === here ? ' class="on" aria-current="page"' : ""}>${picture(item.emblem)}${escapeHtml(item.label)}${item.beta ? ` <span class="tag">${t("beta", "bêta")}</span>` : ""}${item === here ? `<span class="here">${t("you are here", "vous êtes ici")}</span>` : ""}</a>`).join("")
+    + more.map((item) => `<a href="${link(item.path, lang, extra)}"${item === here ? ' class="on" aria-current="page"' : ""}>${picture(item.emblem)}${escapeHtml(item.label)}${item.beta ? ` <span class="tag">${t("beta", "bêta")}</span>` : ""}${item === here ? `<span class="here">${t("you are here", "tu es ici")}</span>` : ""}</a>`).join("")
     + `</div></details></nav>`;
   if (active !== "pvp" && active !== "duels") return bar;
   const view = (key: HubTab, path: string, label: string) => `<a href="${link(path, lang, extra)}"${key === active ? ' class="on" aria-current="page"' : ""}>${label}</a>`;
@@ -137,7 +137,7 @@ export const SECTION_ART_CSS = ".sec-art{display:block;width:100%;height:auto;as
 export const notFoundBody = (t: T, lang: Lang, title?: string, line?: string): string =>
   `<style>.nf{max-width:560px;margin:8px 0 24px}.nf img{display:block;width:100%;height:auto;aspect-ratio:1200/675;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}.nf .nf-code{color:var(--gold);letter-spacing:.2em;font-size:13px}</style>`
   + `<div class="nf"><img src="/images/web/404-800.webp" srcset="/images/web/404-800.webp 800w, /images/web/404-1200.webp 1200w" sizes="(max-width:600px) 100vw, 560px" alt="" width="1200" height="675" loading="lazy">`
-  + `<span class="nf-code">404</span><h1>${escapeHtml(title ?? t("This page wandered off", "Cette page s'est égarée"))}</h1><p>${escapeHtml(line ?? t("The address may be old or mistyped. Head back to the start and pick up from there.", "L'adresse est peut-être ancienne ou mal écrite. Revenez à l'accueil et reprenez à partir de là."))}</p>`
+  + `<span class="nf-code">404</span><h1>${escapeHtml(title ?? t("This page wandered off", "Cette page s'est égarée"))}</h1><p>${escapeHtml(line ?? t("The address may be old or mistyped. Head back to the start and pick up from there.", "L'adresse est peut-être ancienne ou mal écrite. Reviens à l'accueil et reprends à partir de là."))}</p>`
   + `<p><a class="button" href="${link("/", lang)}">${t("Go home", "Retour à l'accueil")}</a></p></div>`;
 
 // Website pick WP3 (phone page reviews 18 to 22, #1850 #1855 #1856 #1857 #1858): one search for a name or a guild on every board.

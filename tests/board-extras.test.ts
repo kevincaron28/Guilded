@@ -106,8 +106,8 @@ describe("WP8: your guild on every board", () => {
     expect(page).toContain('<p class="your-guild-pin">Your guild: <a href="#your-guild-1">#12</a></p><table>');
     expect(page).toContain('<tr class="your-guild" id="your-guild-1"><td>12</td>');
     const fr = markYourGuild(doc(guildTable(20, 12)), ["quebec-gold"], "fr");
-    expect(fr).toContain('<p class="your-guild-pin">Votre guilde : <a href="#your-guild-1">#12</a></p>');
-    expect(fr).toContain('<span class="tag your-guild-tag">votre guilde</span>');
+    expect(fr).toContain('<p class="your-guild-pin">Ta guilde : <a href="#your-guild-1">#12</a></p>');
+    expect(fr).toContain('<span class="tag your-guild-tag">ta guilde</span>');
   });
 
   it("tags a character's <guild> after its closing bracket, keeps a row's own id and class, and pins a table only once", () => {

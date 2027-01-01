@@ -482,6 +482,15 @@ local function raidEnd()
   if ns.council and ns.council.current and ns.council.current.pricing then
     message(L("Award or cancel the current priced item before ending this raid.")); return
   end
+  -- (1 January 2027) An item left open outlived its raid, and its +1 counts were gone. A test raid closes its own.
+  for _, loot in ipairs({ ns.council or {}, ns.bidding or {} }) do
+    if loot.current then
+      if not activeRaid.test then
+        message(string.format(L("%s is still open: award or cancel it before ending this raid."), tostring(loot.current.item))); return
+      end
+      if loot.cancel then loot.cancel() end
+    end
+  end
   recordPresence()
   activeRaid.endedAt = now()
   logEvent("RAID_END", { id = activeRaid.id })
@@ -1201,6 +1210,9 @@ local function showCharacterExport(text, title, anchor, onNext)
     exportFrame.anchored = nil
   end
   exportFrame:Show()
+  -- Over the page it was opened from: that window shares its layer, and its buttons drew over Close.
+  if exportFrame.SetFrameStrata then exportFrame:SetFrameStrata("FULLSCREEN") end
+  if exportFrame.Raise then exportFrame:Raise() end
   exportFrame.box:SetFocus()
   exportFrame.box:HighlightText()
 end
@@ -2370,7 +2382,7 @@ local function command(text)
   if action == "help" then
     if string.lower(args[2] or "") == "all" then showFullHelp() else showHelp() end
   elseif action == "status" then
-    message(activeRaid and string.format(L("Active raid: %s (started %s)"), activeRaid.title, activeRaid.startedAt) or L("No active raid."))
+    message(activeRaid and string.format(L("Active raid: %s (started %s)"), activeRaid.title, util.whenText and util.whenText(activeRaid.startedAt) or activeRaid.startedAt) or L("No active raid."))
   elseif action == "roster" then
     local names = {}
     for name in pairs(db.roster) do
@@ -2993,6 +3005,15 @@ local function noteGuildLeft()
   return "left"
 end
 ns.noteGuildLeft = noteGuildLeft
+
+-- This character left the guild the loaded data belongs to and is in no guild now. The companion's file is shared by every
+-- character on this PC, so after a /reload it brings that guild's raids back: what reads them asks here. A character that
+-- was never in a guild is not meant (a Discord server can run raids without one).
+function ns.hasLeftGuild()
+  local me = playerName()
+  local entry = db and type(db.roster) == "table" and type(me) == "string" and db.roster[me]
+  return type(entry) == "table" and entry.inGuild == false and entry.leftAt ~= nil and inNoGuild()
+end
 
 local function checkGuildLeftSoon(delays)
   if leftCheckPending or not db or type(db.guildKey) ~= "string" or not (C_Timer and C_Timer.After) then return end

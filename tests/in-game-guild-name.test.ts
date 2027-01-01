@@ -37,7 +37,7 @@ describe("Get your guild on this board strip (marketing plan step 10)", () => {
   it("offers the download button in English and French", () => {
     expect(joinStrip(ctx("en"))).toContain("Get your guild on this board");
     expect(joinStrip(ctx("en"))).toMatch(/class="button" href="[^"]*\/download\//);
-    expect(joinStrip(ctx("fr"))).toContain("Mettez votre guilde sur ce classement");
+    expect(joinStrip(ctx("fr"))).toContain("Mets ta guilde sur ce classement");
     expect(joinStrip(ctx("fr"))).toContain("/fr/download/");
   });
 });

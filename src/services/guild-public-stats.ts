@@ -47,7 +47,7 @@ const rosterHas = (roster: ReadonlySet<string>, player: LeaderPlayer, edition: s
   [player.character, ...(player.aliases ?? [])].some((name) => rosterKeysOf(name, player.realm, edition).some((key) => roster.has(key)));
 
 /** One dungeon in one difficulty / route: records and best times never mix them. */
-export const routeKeyOf = (run: Pick<LeaderRun, "instanceId" | "difficultyId" | "routeKey">) => `${run.instanceId}:${run.difficultyId ?? ""}:${run.routeKey ?? ""}`;
+export const routeKeyOf = (run: Pick<LeaderRun, "instanceId" | "difficultyId" | "routeKey" | "dungeonName" | "evidence">) => `${run.instanceId}:${(run.difficultyId ?? 0) > 1 ? run.difficultyId : ""}:${localDungeonName(run, "en")}`;
 export interface GuildDungeonRow { key: string; instanceId: number; difficultyId: number | null; routeKey: string | null; name: string; runs: number; bestSec: number; bestRunId: string; bestAt: Date; record: boolean;
   /** Uploads that agreed on the best run (1: it rests on a single report; pages mark such a record). */
   bestConfirmations?: number }

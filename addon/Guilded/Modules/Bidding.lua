@@ -239,6 +239,8 @@ local function cancelBidding()
   changed()
 end
 
+bidding.cancel = cancelBidding
+
 -- Picks up an auction saved before a /reload: still open -> the timer runs on; its time ran
 -- out while reloading -> it closes a few seconds after login (the group is known by then).
 function bidding.restore()

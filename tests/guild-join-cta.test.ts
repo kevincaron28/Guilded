@@ -12,7 +12,7 @@ describe("guild page call to action (marketing plan step 10)", () => {
   });
   it("speaks French on French pages", () => {
     const html = guildJoinCta(ctx("fr"));
-    expect(html).toContain("Mettez votre guilde sur ce classement");
+    expect(html).toContain("Mets ta guilde sur ce classement");
     expect(html).toContain("Télécharger Guilded");
   });
 });

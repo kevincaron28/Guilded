@@ -152,10 +152,10 @@ export const FOLLOW_CSS = `<style>.follow-btn{margin:0 0 0 12px;padding:4px 12px
 export function followedBox(ctx: Pick<WebContext, "t" | "lang">): string {
   const { t } = ctx;
   const words: Record<string, string> = {
-    title: t("Players you follow", "Joueurs que vous suivez"),
-    empty: t("No one yet. Press ☆ Follow on a character page or a player profile: the list stays in this browser only.", "Personne pour l'instant. Appuyez sur ☆ Suivre sur la page d'un personnage ou d'un joueur : la liste reste dans ce navigateur seulement."),
+    title: t("Players you follow", "Joueurs que tu suis"),
+    empty: t("No one yet. Press ☆ Follow on a character page or a player profile: the list stays in this browser only.", "Personne pour l'instant. Appuie sur ☆ Suivre sur la page d'un personnage ou d'un joueur : la liste reste dans ce navigateur seulement."),
     pick: t("compare", "comparer"),
-    hint: t("Tick two players to compare their dungeon ranks and duels.", "Cochez deux joueurs pour comparer leurs rangs en donjon et leurs duels."),
+    hint: t("Tick two players to compare their dungeon ranks and duels.", "Coche deux joueurs pour comparer leurs rangs en donjon et leurs duels."),
     compare: t("Compare", "Comparer"),
     unfollow: t("Unfollow", "Ne plus suivre"),
     confirm: t("Stop following", "Ne plus suivre")

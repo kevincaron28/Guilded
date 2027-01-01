@@ -1,6 +1,7 @@
 import { bossTally } from "./dungeon-boss-scoring.js";
 import { routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
 import type { DungeonRecordRow, LeaderPlayer, LeaderRun, RankedRun } from "./public-leaderboard.js";
+import { shownParty } from "./lost-letters.js";
 import { scoreBasis, type ScoreBasis, type ScoreRow } from "./public-score.js";
 import { SCORE_MAX, SCORE_MIN, SCORE_ON_TARGET, paceWords, scoreFormula, scoreNotes, scoreStepRows } from "./score-explain.js";
 
@@ -23,14 +24,14 @@ export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRu
     runId: run.runId, rank, points: score?.points ?? null, dungeon, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
     bosses: bossTally(run.instanceId, run.evidence?.encounters) ?? null,
     targetSec: basis?.targetSec ?? null, pace: basis ? paceWords(t, basis) : null, notes: basis ? scoreNotes(t, run, basis) : [],
-    players: (run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null, ...(player.hidden ? { hidden: true } : {}) }))
+    players: shownParty(run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null, ...(player.hidden ? { hidden: true } : {}) }))
   };
 }
 
 /** One dungeon or wing for the phone's list: its level range, its record and who holds it, and how many runs it has. */
 export const appDungeon = ({ run, bracket, wing, record, runs }: DungeonRecordRow, name: string) => ({
   instanceId: run.instanceId, wing, name, bracket, runs,
-  record: record && { runId: record.runId, durationSec: record.durationSec, players: (record.players as LeaderPlayer[]).map(nameOf) }
+  record: record && { runId: record.runId, durationSec: record.durationSec, players: shownParty(record.players as LeaderPlayer[]).map(nameOf) }
 });
 
 /** The runs a season score adds up, best first: what the player page's bars show. */
@@ -51,7 +52,7 @@ export function appScoring(t: T, lang: "en" | "fr", rules: BracketedRules, names
     formula: scoreFormula(t, lang, rules), scale: { min: SCORE_MIN, target: SCORE_ON_TARGET, max: SCORE_MAX }, steps: scoreStepRows(t, rules).map(([label, points]) => ({ label, points })),
     example: example && { runId: example.run.runId, dungeon: names.run(example.run), points: example.points, pace: paceWords(t, example.basis), durationSec: example.run.durationSec, targetSec: example.basis.targetSec },
     season,
-    best: rules.brackets.map((b) => `${names.bracket(b.key)}${lang === "fr" ? " :" : ":"} ${t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}`),
+    best: rules.brackets.map((b) => `${names.bracket(b.key)}${lang === "fr" ? " :" : ":"} ${t(`your best ${b.bestCount} routes count`, `tes ${b.bestCount} meilleurs parcours comptent`)}`),
     targets: [...rules.brackets].reverse().flatMap((b) => {
       const dungeons = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && rules.routeBracket[r.dungeonKey] === b.key)
         .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))

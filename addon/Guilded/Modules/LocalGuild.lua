@@ -1,5 +1,5 @@
 -- Local-only core configuration. Kept separate from companion/bridge snapshots.
--- One officer maintains this copy; backup/restore transfers a snapshot, never live sync.
+-- A core's name and loot rule reach the whole guild (LootRuleShare.lua). Its roster stays on this PC: backup/restore moves it.
 local _, ns = ...
 local localGuild = {}
 ns.localGuild = localGuild
@@ -20,6 +20,7 @@ local function audit(action, core, player)
   local s = state()
   s.audit[#s.audit + 1] = { at = ns.now(), by = ns.playerName(), action = action, core = core.id, player = player }
   while #s.audit > 100 do table.remove(s.audit, 1) end
+  if (action == "CREATE" or action == "RULES") and ns.lootRuleShare then ns.lootRuleShare.changed() end
   if ns.onLootChange then pcall(ns.onLootChange) end
 end
 function localGuild.rules()
@@ -46,6 +47,22 @@ function localGuild.create(name)
   s.cores[#s.cores + 1] = core
   ns.getSettings().activeCore = core.id
   audit("CREATE", core); return true
+end
+-- The guild's shared cores ({ name, mode, reserves }): new ones are added, known ones take the shared rule and keep their roster here.
+function localGuild.adopt(cores)
+  local s = state()
+  if not s then return end
+  for _, shared in ipairs(cores) do
+    local core = localGuild.find(shared.name)
+    if core then core.mode, core.reserves = shared.mode, shared.reserves
+    elseif #s.cores < 20 then
+      s.nextId = s.nextId + 1
+      core = { id = "local:" .. s.nextId, name = shared.name, mode = shared.mode, pool = false, reserves = shared.reserves, values = {}, players = {}, roster = {}, localOnly = true }
+      s.cores[#s.cores + 1] = core
+    end
+  end
+  local settings = ns.getSettings and ns.getSettings()
+  if settings and (settings.activeCore == nil or settings.activeCore == "") and #s.cores == 1 then settings.activeCore = s.cores[1].id end
 end
 function localGuild.configure(id, mode, reserveLimit)
   if not allowed() then return false end
@@ -106,9 +123,13 @@ ns.commandHandlers.localcore = function(args)
   local ok
   if action == "create" then ok = localGuild.create(table.concat(args, " ", 2))
   elseif action == "rules" then ok = localGuild.configure(core and core.id, (args[2] or ""):upper(), args[3] or "1")
+  elseif action == "share" then
+    ok = allowed() and ns.lootRuleShare ~= nil and ns.lootRuleShare.changed()
+    ns.message(L(ok and "Your raid cores and their loot rule go to everybody in the guild who runs Guilded." or "Nothing to share yet: make a raid core first."))
+    return
   elseif action == "add" then ok = localGuild.member(core and core.id, args[2], (args[3] or "DPS"):upper(), args[4] or "main")
   elseif action == "remove" then ok = localGuild.remove(core and core.id, args[2], args[3] == "confirm")
-  else ns.message(localGuild.describe()); ns.message(L("/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm")); return end
+  else ns.message(localGuild.describe()); ns.message(L("/guilded localcore create <name> | rules EPGP|COUNCIL|RESERVE|PRIORITY|MS_OS_PLUS1 [1-10] | add <player> TANK|HEALER|DPS main|bench | remove <player> confirm")); ns.message(L("/guilded localcore share - give your raid cores' loot rule to the whole guild")); return end
   ns.message(L(ok and "Local core saved. Use Save now or log out to write SavedVariables." or "Local core unchanged. Check the selected core, values and officer permissions."))
 end
 ns.commandHelp[#ns.commandHelp + 1] = { officer = true, text = "/guilded localcore - local cores, loot rules and rosters; no Discord required" }

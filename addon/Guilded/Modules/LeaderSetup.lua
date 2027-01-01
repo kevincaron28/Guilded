@@ -355,7 +355,7 @@ function M.build(win, copyBox, answer)
     redraw()
   end)
   p.note = label(p, "GameFontDisableSmall", 24, 0, 500)
-  p.note:SetText(L("It stays on this PC and counts in your raids. When your guild moves to the bot, set the same rule there with /core setup."))
+  p.note:SetText(L("Everybody in the guild who runs Guilded gets it. When your guild moves to the bot, set the same rule there with /core setup."))
 
   local raid = panels.raid
   p = raid

@@ -165,6 +165,8 @@ local function sourceOf(address)
   return nil
 end
 
+M.sourceOf = sourceOf -- LootRuleShare.lua believes the same people
+
 local function adopt(ranks, names, updatedAt, by)
   local before, wasShared = ns.isOfficer(), M.rankText() .. "/" .. table.concat(M.names(), ",")
   store(ranks, names, updatedAt, by)

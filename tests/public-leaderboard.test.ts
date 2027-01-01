@@ -247,7 +247,7 @@ describe("leaderboard and personal pages", () => {
         expect(strip).toBeGreaterThan(en.indexOf("<h1"));
         expect(strip).toBeLessThan(en.indexOf("<h2"));
         expect(en).toContain("Get your guild on this board");
-        expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mettez votre guilde sur ce classement");
+        expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mets ta guilde sur ce classement");
       }
       const kev = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
       expect(kev).not.toContain('class="join-strip"');
@@ -722,6 +722,17 @@ describe("leaderboard and personal pages", () => {
     }
     const unknown = JSON.parse((await request("GET", "/leaderboards/boards.json?season=nope")).body) as { seasonId: string };
     expect(unknown.seasonId).toBe(first.seasonId);
+  });
+
+  // Kevin, 1 January 2027: the French leaderboards say "tu" (ROADMAP WS8). My Guilded and the guides keep "vous".
+  it("speaks to a French reader with tu on every leaderboard page", async () => {
+    const { request } = setup();
+    for (const path of ["/leaderboards/", "/leaderboards/dungeons/", "/leaderboards/dungeons/?period=week", "/leaderboards/dungeons/?dungeon=389", "/leaderboards/dungeons/?class=Druid", "/leaderboards/characters/", "/leaderboards/characters/?class=Druid",
+      "/leaderboards/guilds/", "/leaderboards/guild/quebec-gold", "/leaderboards/character/Kev-Doomhowl", "/leaderboards/character/Nobody", "/leaderboards/run/a", "/leaderboards/scoring/", "/leaderboards/?q=zz", "/leaderboards/?q=z"]) {
+      const { body } = await request("GET", `${path}${path.includes("?") ? "&" : "?"}lang=fr`);
+      const text = String(body).replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<header[\s\S]*?<\/header>/, " ").replace(/<footer[\s\S]*$/, " ").replace(/<[^>]+>/g, " ");
+      expect(text.match(/.{0,40}\b(?:vous|votre|vos|installez|terminez|ouvrez|cherchez)\b.{0,40}/gi) ?? [], path).toEqual([]);
+    }
   });
 
   it("lists dungeons, ranks a dungeon and shows a character page", async () => {

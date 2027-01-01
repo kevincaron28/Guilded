@@ -44,6 +44,17 @@ describe("companion authorization", () => {
     expect(result.readiness.map((r) => r.character)).toEqual(["Me"]);
   });
 
+  it("keeps what the member answered to raids in game, and never a guildmate's answer they heard", () => {
+    const answer = (character: string) => ({ raidId: "r1", character, realm: "R", status: "ACCEPTED", role: "TANK", at: new Date() });
+    const snapshot = parseAddonSnapshot({ source: "Guilded", exportedAt: new Date(), signupAnswers: [answer("Me"), answer("Other")], relayedAnswers: [answer("Other"), answer("Me")] });
+    expect(snapshot.personal).toBeUndefined();
+    const result = personalSnapshot(snapshot, [{ name: "Me", realm: "R" }]);
+    expect(result.signupAnswers.map((row) => row.character)).toEqual(["Me"]);
+    expect(result.relayedAnswers).toEqual([]);
+    // Marks the import as a member's own, so a private core raid stays closed to a click from outside it.
+    expect(result.personal).toBe(true);
+  });
+
   it("keeps a member's own battleground reports and drops everyone else's", () => {
     const report = { version: 1, reportId: "self-report-001", adapter: "forever-postmatch-v1", edition: "forever",
       character: "Me", realm: "R", realmType: "normal", mode: "casual", mapId: 489, bracket: "60",

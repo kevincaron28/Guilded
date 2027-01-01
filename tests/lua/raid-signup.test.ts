@@ -263,10 +263,10 @@ describe("RaidSignup.lua I'll be late", () => {
     expect(s.run(`return tostring(NS.raidSignup.setLate(NS.raidSignup.events()[1], true))`)).toBe("false");
   });
 
-  it("tells a player without the Guilded app to answer on Discord too", () => {
+  it("tells a player without the Guilded app how the answer gets to Discord", () => {
     const s = withSignup(`NS.syncNow = { companionSeenAge = function() return nil end }`);
     s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "ACCEPTED", "DPS")`);
-    expect(s.run(`return CHAT[#CHAT]`)).toBe("Signed up for Molten Core as DPS. This PC has no Guilded app to take it to Discord: answer there too.");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Signed up for Molten Core as DPS. Online guildmates see it now, and an officer's Guilded app takes it to Discord.");
   });
 });
 

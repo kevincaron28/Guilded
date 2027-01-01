@@ -627,6 +627,8 @@ local function readRaids(list, coreOnly)
         out = type(raid.out) == "table" and raid.out or nil,
         -- (31 Dec 2026) The seats of each role ({ t, h, d, m, r }, only those an officer set) and, on a core's own raid, who gave no answer yet.
         seats = type(raid.seats) == "table" and raid.seats or nil, silent = coreOnly and type(raid.silent) == "table" and raid.silent or nil,
+        -- The core's players by name: with the sign-ups, the only ones this raid may ever be told to in game (SignupSync.lua).
+        crew = coreOnly and type(raid.crew) == "table" and raid.crew or nil,
         coreOnly = coreOnly, make = coreOnly and raid.make == true or nil, invite = coreOnly and type(raid.invite) == "table" and raid.invite or nil }) end
   end
   table.sort(out, function(a, b) return a.at < b.at end)
@@ -639,7 +641,15 @@ function calendar.discordRaids() return readRaids(GuildedRaids) end
 -- (27 Dec 2026, owner: "make sure they dont also sync to everyones calendar in game but only to those that are supposed to see")
 -- Raids of this player's own raid cores that no officer recruits for (GuildedCoreRaids). Never a guild event, never passed on to
 -- guildmates. The addon of whoever made the raid (`make`) adds one event only the invited players see, then invites the core.
-function calendar.coreRaids() return readRaids(GuildedCoreRaids, true) end
+-- A core player whose PC runs no companion has the list a core mate handed over in whispers (SignupSync.lua); it makes no event.
+function calendar.coreRaids()
+  if type(GuildedCoreRaids) == "table" then return readRaids(GuildedCoreRaids, true) end
+  local handed, stamp = nil, nil
+  if ns.signupSync and ns.signupSync.handed then handed, stamp = ns.signupSync.handed() end
+  local out = readRaids(handed, true)
+  for _, raid in ipairs(out) do raid.make, raid.invite, raid.stamp = nil, nil, stamp and isoEpoch(stamp) or nil end
+  return out
+end
 function calendar.allRaids()
   local out = calendar.discordRaids()
   for _, raid in ipairs(calendar.coreRaids()) do out[#out + 1] = raid end

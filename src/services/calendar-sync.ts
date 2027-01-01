@@ -642,7 +642,9 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     const out = near ? cancelledNames(raid.signups ?? []) : [];
     const seats = near ? raidSeats(raid) : null;
     // Only on a private core raid, whose list goes to that core alone: a raid the whole guild sees never names a core's silent members.
-    const silent = near && isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null }) ? unansweredNames(raid.core?.members ?? [], raid.signups ?? []) : [];
+    const privateCore = near && isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null });
+    const crew = privateCore ? crewNames(raid.core?.members ?? []) : [];
+    const silent = near && privateCore ? unansweredNames(raid.core?.members ?? [], raid.signups ?? []) : [];
     return {
       // A raid made from an in-game event keeps the event's whole title (up to the game's 31 letters), so an officer's addon finds
       // that event by title and never makes a second one; gref names the event for addons from 11 Dec 2026 on.
@@ -657,6 +659,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       ...(out.length ? { out } : {}),
       ...(seats ? { seats } : {}),
       ...(silent.length ? { silent } : {}),
+      ...(crew.length ? { crew } : {}),
       ...(raid.open ? { open: true, ...(raid.lootMethod ? { loot: raid.lootMethod } : {}), ...(lead ? { lead } : {}) } : {})
     };
   });
@@ -672,11 +675,17 @@ export function raidSeats(raid: { tankLimit?: number | null; healerLimit?: numbe
 }
 export type AddonRaidSeats = Partial<Record<"t" | "h" | "d" | "m" | "r", number>>;
 
+type CoreSpot = { memberId: string; bench?: boolean; character?: { name: string } | null; member?: { characters?: readonly { name: string }[] } | null };
+const spotName = (spot: CoreSpot) => (spot.character?.name ?? spot.member?.characters?.[0]?.name ?? "").trim().slice(0, 40);
+
+/** A core's players by character, bench included: with the sign-ups, the only ones an addon may tell its private raid to, at most 60. */
+export const crewNames = (members: readonly CoreSpot[]): string[] => [...new Set(members.map(spotName).filter(Boolean))].slice(0, 60);
+
 /** A core's members (the bench apart: nobody waits for them) with no answer at all to its raid, by their character in that core, at most 40. */
-export function unansweredNames(members: readonly { memberId: string; bench?: boolean; character?: { name: string } | null; member?: { characters?: readonly { name: string }[] } | null }[],
+export function unansweredNames(members: readonly CoreSpot[],
   signups: readonly { memberId?: string }[]): string[] {
   const answered = new Set(signups.map(signup => signup.memberId));
-  const names = members.filter(spot => !spot.bench && !answered.has(spot.memberId)).map(spot => (spot.character?.name ?? spot.member?.characters?.[0]?.name ?? "").trim().slice(0, 40));
+  const names = members.filter(spot => !spot.bench && !answered.has(spot.memberId)).map(spotName);
   return [...new Set(names.filter(Boolean))].slice(0, 40);
 }
 

@@ -14,6 +14,7 @@
 --   * Conflict rule, the same on both sides: the LATEST change per member wins. Here an answer
 --     hides the older list row of the same player (M.merge); the bot applies an answer only when
 --     it is newer than the member's last Discord change.
+--   * Guildmates' clicks arrive in game at once (SignupSync.lua) and lie over the list the same way, until the list has them.
 -- A raid that is also a calendar event gets the player's answer in the game's own calendar too,
 -- but only where the API allows it and only on the click (Calendar.lua, calendar.reply). Nothing
 -- here is protected or automatic: every answer is a button press.
@@ -115,10 +116,23 @@ local function standingsStamp()
   return type(text) == "string" and ns.util and ns.util.isoEpoch and ns.util.isoEpoch(text) or nil
 end
 
+-- How new the list of one raid is: a core list handed over in game has its own stamp.
+function M.stampOf(raid) return type(raid) == "table" and raid.stamp or standingsStamp() end
+-- Was that list written after this click reached the saved file?
+function M.listKnows(raid, click) return ns.util.listKnowsClick(click, M.stampOf(raid), GRACE) end
+
+-- Does this PC run the Guilded app (its companion writes a heartbeat into the addon's folder)?
+function M.hasApp()
+  if not (ns.syncNow and ns.syncNow.companionSeenAge) then return true end
+  local ok, age = pcall(ns.syncNow.companionSeenAge)
+  return ok and type(age) == "number" and age < 14 * 86400
+end
+
 -- The signup list of one raid, with the player's own answer laid over it. `remote` are the rows the
 -- bot wrote ({ name, role T/H/D, class, status S/M/W, at }); `answer` is { status, role, at, name }.
 -- Latest wins: a row of the same player stays unless the answer is newer.
-function M.merge(remote, answer, myName, stamp)
+-- `more` (31 Dec 2026): { shared = guildmates' answers by name, out = "can't come" names of the list, noApp = no companion here }.
+function M.merge(remote, answer, myName, stamp, more)
   local rows, mine = {}, nil
   for _, raw in ipairs(type(remote) == "table" and remote or {}) do
     if type(raw) == "table" and type(raw[1]) == "string" then
@@ -133,6 +147,12 @@ function M.merge(remote, answer, myName, stamp)
     local at = tonumber(answer.at) or 0
     if mine then use = at > mine.at
     else use = not ns.util.listKnowsClick(answer, stamp, GRACE) end
+    -- Without a companion a newer list proves nothing: an officer's app may not have taken this answer yet. It stays until the list
+    -- names the player, here (`mine`) or under "can't come".
+    if not mine and not use and type(more) == "table" and more.noApp then
+      use = true
+      for _, name in ipairs(more.out or {}) do if isMe(name, myName) then use = false end end
+    end
   end
   if use then
     if answer.status ~= "DECLINED" then
@@ -147,7 +167,36 @@ function M.merge(remote, answer, myName, stamp)
     mine.mine = true
     rows[#rows + 1] = mine
   end
+  M.mergeShared(rows, type(more) == "table" and more.shared, myName, stamp)
   return rows
+end
+
+-- Guildmates' own clicks over the list: newer than their row and not in the list yet.
+function M.mergeShared(rows, shared, myName, stamp)
+  if type(shared) ~= "table" then return end
+  local place = {}
+  for index, row in ipairs(rows) do place[short(row.name) or ""] = index end
+  local gone = {}
+  for name, click in pairs(shared) do
+    if type(name) == "string" and type(click) == "table" and not isMe(name, myName) and not ns.util.listKnowsClick(click, stamp, GRACE) then
+      local index = place[short(name) or ""]
+      local old = index and rows[index]
+      local at = tonumber(click.at) or 0
+      if not old or at > old.at then
+        if click.status == "DECLINED" then
+          if index then gone[#gone + 1] = index end
+        else
+          local class = old and old.class ~= "" and old.class or click.class or ""
+          local late = click.late
+          if late == nil then late = old and old.late end
+          rows[index or #rows + 1] = { name = name, role = ROLE_TEXT[click.role] and click.role or "DPS", class = class, status = click.status == "TENTATIVE" and "M" or "S",
+            at = at, late = late or nil, kind = M.dpsKind(click.kind or old and old.kind, class), shared = true }
+        end
+      end
+    end
+  end
+  table.sort(gone)
+  for index = #gone, 1, -1 do table.remove(rows, gone[index]) end
 end
 
 -- Role and class numbers of a merged list. Only "S" rows fill the roles; tentative and waitlist are counted apart.
@@ -261,7 +310,7 @@ function M.events()
   local out = {}
   local d = db()
   local now = epoch()
-  local myName, stamp = me(), standingsStamp()
+  local myName, noApp = me(), not M.hasApp()
   local scan = d and d.calendarEvents and d.calendarEvents.events or {}
   local raids = ns.calendar and ns.calendar.discordRaids and (ns.calendar.allRaids or ns.calendar.discordRaids)() or {}
   for _, raid in ipairs(raids) do
@@ -271,7 +320,16 @@ function M.events()
       for _, event in ipairs(scan) do
         if event.botRaidId == raid.id or (raid.gref and tostring(event.ref) == raid.gref) then link, game = event.ref, event.me end
       end
-      local rows = M.merge(raid.signups, answerFor(raid.id), myName, stamp)
+      local stamp = M.stampOf(raid)
+      local shared = ns.signupSync and ns.signupSync.answersFor and ns.signupSync.answersFor(raid.id) or nil
+      local rows = M.merge(raid.signups, answerFor(raid.id), myName, stamp, { shared = shared, out = raid.out, noApp = noApp })
+      local out_ = raid.out
+      for name, click in pairs(shared or {}) do
+        if type(click) == "table" and click.status == "DECLINED" and not ns.util.listKnowsClick(click, stamp, GRACE) then
+          if out_ == raid.out then out_ = { unpack(raid.out or {}) } end
+          out_[#out_ + 1] = name
+        end
+      end
       local counts = M.counts(rows)
       local mine
       for _, row in ipairs(rows) do if row.mine then mine = row end end
@@ -282,7 +340,7 @@ function M.events()
       if answer and answer.late ~= nil and ns.util.listKnowsClick(answer, stamp, GRACE) then answer.late = nil end
       out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, cal = raid.cal, core = raid.core, rows = rows, counts = counts, mine = mine,
         open = raid.open, loot = raid.loot, lead = raid.lead, leadAsked = answer and answer.lead or nil,
-        coreOnly = raid.coreOnly, seats = raid.seats, out = raid.out, silent = raid.silent,
+        coreOnly = raid.coreOnly, seats = raid.seats, out = out_, silent = raid.silent, stamp = raid.stamp,
         wanted = M.wanted(mine, answer, raid.out, myName), gameStatus = game }
     end
   end
@@ -365,7 +423,7 @@ function M.otherCharacter(entry)
   end
   local answer = answerFor(entry.raidId)
   local clicker = answer and short(answer.name)
-  if clicker and clicker ~= myName and answer.status ~= "DECLINED" and not ns.util.listKnowsClick(answer, standingsStamp(), GRACE) then
+  if clicker and clicker ~= myName and answer.status ~= "DECLINED" and not ns.util.listKnowsClick(answer, M.stampOf(entry), GRACE) then
     return { name = answer.name, role = answer.role }
   end
   return nil
@@ -416,7 +474,8 @@ function M.lead(entry)
   current.lead = true
   current.at = epoch()
   ns.util.noteClick(current)
-  say(string.format(L("You asked to lead %s. You send the invites and fill missing seats with pugs."), entry.title) .. " " .. M.routeText())
+  say(string.format(L("You asked to lead %s. You send the invites and fill missing seats with pugs."), entry.title) .. " " .. M.routeText(entry))
+  M.shareAnswer(entry)
   if M.refreshView then M.refreshView() end
   return true
 end
@@ -455,7 +514,8 @@ function M.answer(entry, status, role, extra)
     if status == "ACCEPTED" then text = string.format(L("Signed up for %s as %s."), entry.title, L(ROLE_TEXT[role]))
     elseif status == "TENTATIVE" then text = string.format(L("Tentative for %s as %s."), entry.title, L(ROLE_TEXT[role]))
     else text = string.format(L("You can't make %s."), entry.title) end
-    say(text .. " " .. M.routeText())
+    say(text .. " " .. M.routeText(entry))
+    M.shareAnswer(entry)
   end
   if M.refreshView then M.refreshView() end
   return true
@@ -470,7 +530,8 @@ function M.setLate(entry, on)
     lead = previous and previous.lead or nil, kind = previous and previous.role == mine.role and previous.kind or nil,
     guessed = previous and previous.role == mine.role and previous.guessed or nil, late = on == true }
   ns.util.noteClick(answers()[entry.raidId])
-  say(string.format(L(on and "You'll be late for %s." or "You'll be on time for %s."), entry.title) .. " " .. M.routeText())
+  say(string.format(L(on and "You'll be late for %s." or "You'll be on time for %s."), entry.title) .. " " .. M.routeText(entry))
+  M.shareAnswer(entry)
   if M.refreshView then M.refreshView() end
   return true
 end
@@ -638,7 +699,8 @@ end
 
 -- When the Discord list on this PC was written: seconds ago, or nil when none ever arrived. The standings stamp moves only when
 -- the guild's data changes; the companion's own refresh stamp (public raids, every few minutes) says the list was still right then.
-function M.listAge()
+function M.listAge(entry)
+  if type(entry) == "table" and entry.stamp then return math.max(0, epoch() - entry.stamp) end
   local stamp = standingsStamp()
   local public = type(GuildedPublicRaids) == "table" and type(GuildedPublicRaids.fetchedAt) == "string" and ns.util.isoEpoch(GuildedPublicRaids.fetchedAt) or nil
   if stamp and public and public > stamp then stamp = public end
@@ -651,23 +713,20 @@ function M.agoText(seconds)
   return string.format(L("%d d ago"), math.floor(seconds / 86400))
 end
 local FRESH = 30 * 60
-function M.freshText()
-  local age = M.listAge()
+function M.freshText(entry)
+  local age = M.listAge(entry)
   if not age then return AMBER .. L("Discord list not received yet") .. "|r" end
   return (age <= FRESH and GREEN or AMBER) .. string.format(L("Discord list: %s"), M.agoText(age)) .. "|r"
 end
 
--- Does this PC run the Guilded app (its companion writes a heartbeat into the addon's folder)?
-local function hasApp()
-  if not (ns.syncNow and ns.syncNow.companionSeenAge) then return true end
-  local ok, age = pcall(ns.syncNow.companionSeenAge)
-  return ok and type(age) == "number" and age < 14 * 86400
-end
 -- How an answer given here gets to Discord, in one sentence.
-function M.routeText()
-  if hasApp() then return L("It reaches Discord with the next companion upload.") end
-  return L("This PC has no Guilded app to take it to Discord: answer there too.")
+function M.routeText(entry)
+  if M.hasApp() then return L("It reaches Discord with the next companion upload.") end
+  if type(entry) == "table" and entry.coreOnly then return L("Your core sees it when they are online, and an officer's Guilded app takes it to Discord.") end
+  return L("Online guildmates see it now, and an officer's Guilded app takes it to Discord.")
 end
+-- Tells the online guildmates who may know this raid (SignupSync.lua).
+function M.shareAnswer(entry) if ns.signupSync and ns.signupSync.share then pcall(ns.signupSync.share, entry.raidId) end end
 
 -- ---------------------------------------------------------------------
 -- The Signups page of the tools window (Minimap.lua passes its widget helpers)
@@ -967,7 +1026,7 @@ function M.buildPage(page, ui)
 
     local board = M.board(entry)
     view.title:SetText(entry.title)
-    view.fresh:SetText(entry.calendarOnly and M.listAge() and "" or M.freshText())
+    view.fresh:SetText(entry.calendarOnly and M.listAge() and "" or M.freshText(entry))
     local parts = { dayText(entry.at) }
     if entry.core then parts[#parts + 1] = entry.core elseif not entry.calendarOnly then parts[#parts + 1] = L("Open to the guild") end
     if entry.coreOnly then parts[#parts + 1] = "|cff9fb4ff" .. L("Only the core sees this") .. "|r" end

@@ -282,6 +282,8 @@ local function request()
   ns.comm.send(PREFIX, "REQ|1|" .. (d.officerBridge and sameGuild(d.officerBridge.snapshot) and d.officerBridge.updatedAt or "0"), "GUILD")
 end
 ns.requestGuildBridge = request
+-- The same data format for a core's raids, whispered to its own players (SignupSync.lua).
+ns.bridgeCodec = { encode = function(value) return encode(value) end, decode = decode, escape = escape2, unescape = unescape2 }
 local function receive(text, sender)
   if not ns.isOfficerName(sender) then return end
   local version, stamp, index, total, payload = string.match(text, "^DATA|([12])|([^|]+)|(%d+)|(%d+)|(.*)$")

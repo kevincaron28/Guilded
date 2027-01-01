@@ -1,155 +1,248 @@
 [
  {
-  "path": "/forever/leaderboards/characters/?q=ubt&season=s1",
-  "status": 200,
-  "spots": [
-   "tr></thead><tbody><tr class=\"rk rk-c-mage\"><td>19</td><td class=\"wrap\"><a class=\"char c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\"><img class=\"emb\" src=\"/images/web/class-mage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">Nø Ubt</a><span class=\"sub\"><span class=\"class-name c-mage\">Mage</span> · DPS</span></td><td class=\"num v score st-epic\">904</td><td class=\"x num\">5<span class=\"tag\">/8</span></td><td class=\"x wrap\"><span class=\"best-runs\"><a href=\"/forever/leaderboards/run/cm"
-  ],
-  "count": 1
+  "roster": 535,
+  "changed": [
+   "Nø Ðøubt",
+   "Nø Ðøg",
+   "Nø Ðøt",
+   "Nø Ðtøx"
+  ]
  },
  {
-  "path": "/forever/leaderboards/guild/quebec-gold?season=s1",
-  "status": 200,
-  "spots": [
-   "td>Boramuru Bakruk</td><td class=\"num\">10</td><td>Hunter</td><td>Member</td></tr><tr><td>Senior Quentin</td><td class=\"num\">10</td><td>Warrior</td><td>Member</td></tr><tr><td>Blunt Cruising</td><td class=\"num\">1</td><td>Warlock</td><td>Member</td></tr><tr><td>Nø øubt</td><td class=\"num\">60</td><td>Mage</td><td>Alt</td></tr><tr><td>Belzébuth Lechat</td><td class=\"num\">53</td><td>Paladin</td><td>Alt</td></tr><tr><td>Crushed Hunt</td><td class=\"num\">51</td><td>Hunter</td><td>Alt</td></tr><tr><td>Sysol Makshiv</td><td ",
-   "r><td>Jean Sunshine</td><td class=\"num\">11</td><td>Mage</td><td>Initiate</td></tr><tr><td>Le Reptilien</td><td class=\"num\">11</td><td>Druid</td><td>Initiate</td></tr><tr><td>Mange Moéelq</td><td class=\"num\">11</td><td>Paladin</td><td>Initiate</td></tr><tr><td>Nø øg</td><td class=\"num\">11</td><td>Hunter</td><td>Initiate</td></tr><tr><td>Wayne Deadzky</td><td class=\"num\">11</td><td>Rogue</td><td>Initiate</td></tr><tr><td>Zdeadno Chara</td><td class=\"num\">11</td><td>Rogue</td><td>Initiate</td></tr><tr><td>Blanko Qc</t",
-   "i Murciélago</td><td class=\"num\">1</td><td>Shaman</td><td>Initiate</td></tr><tr><td>Jeanfrançois Harisson</td><td class=\"num\">1</td><td>Warrior</td><td>Initiate</td></tr><tr><td>Maxle Hunt</td><td class=\"num\">1</td><td>Hunter</td><td>Initiate</td></tr><tr><td>Nø øt</td><td class=\"num\">1</td><td>Warlock</td><td>Initiate</td></tr><tr><td>Nø tøx</td><td class=\"num\">1</td><td>Rogue</td><td>Initiate</td></tr><tr><td>Pets Savoureux</td><td class=\"num\">1</td><td>Paladin</td><td>Initiate</td></tr><tr><td>Yamal Ahnoune</td>",
-   "r><td>Jeanfrançois Harisson</td><td class=\"num\">1</td><td>Warrior</td><td>Initiate</td></tr><tr><td>Maxle Hunt</td><td class=\"num\">1</td><td>Hunter</td><td>Initiate</td></tr><tr><td>Nø øt</td><td class=\"num\">1</td><td>Warlock</td><td>Initiate</td></tr><tr><td>Nø tøx</td><td class=\"num\">1</td><td>Rogue</td><td>Initiate</td></tr><tr><td>Pets Savoureux</td><td class=\"num\">1</td><td>Paladin</td><td>Initiate</td></tr><tr><td>Yamal Ahnoune</td><td class=\"num\">1</td><td>Rogue</td><td>Initiate</td></tr></tbody></table></di",
-   "rever\">Becker Bobo</a></td><td class=\"num score\">4</td><td class=\"num\">6</td><td class=\"num\">0.7</td><td class=\"num\">0</td><td class=\"num\">0</td></tr><tr><td><a class=\"char c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%90%C3%B8ubt-WoW%20Forever\">Nø Ðøubt</a></td><td class=\"num score\">4</td><td class=\"num\">15</td><td class=\"num\">0.3</td><td class=\"num\">0</td><td class=\"num\">0</td></tr><tr><td><a class=\"char c-druid\" href=\"/forever/leaderboards/character/Aethyria%20Sylvaeryn-Classic%20Beta%20PvP\">Aethyr",
-   "/forever/leaderboards/character/Slug%20Gutz-WoW%20Forever\">Slug Gutz</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Pied%20Poule-WoW%20Forever\">Pied Poule</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\">Nø Ubt</a>, <a class=\"c-shaman\" href=\"/forever/leaderboards/character/Tangram%20Flushing-WoW%20Forever\">Tangram Flushing</a>, <a class=\"c-rogue\" href=\"/forever/leaderboards/character/Mellotronics%20Ttv-WoW%20Forever\">Mellotronics Ttv</a>, <a class=\"c-hunter\" h",
-   "ecoding=\"async\"><a href=\"/forever/leaderboards/run/cmxfk8pu4150m3cqzkf5jtv1j\">Lower Blackrock Spire</a></span></td><td class=\"num\">33:57</td><td class=\"num score\">100</td><td><a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\">Nø Ubt</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Timi%20Luna-WoW%20Forever\">Timi Luna</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Bigblack%20Cub-WoW%20Forever\">Bigblack Cub</a>, <a class=\"c-hunter\" href=\"/forever/leaderboa",
-   "azy\" decoding=\"async\"><a href=\"/forever/leaderboards/run/cmxfh0zbv133l3cqz77o74i3p\">Blackrock Depths</a></span></td><td class=\"num\">34:15</td><td class=\"num score\">80</td><td><a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\">Nø Ubt</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Timi%20Luna-WoW%20Forever\">Timi Luna</a>, <a class=\"c-hunter\" href=\"/forever/leaderboards/character/Vaquero%20Gordo-WoW%20Forever\">Vaquero Gordo</a>, <a class=\"c-druid\" href=\"/forever/leaderb"
+  "id": "cmxflumsm1dkq3cqzuglets2q",
+  "title": "Upper Blackrock Spire",
+  "live": [
+   "Bigblack Cub · Druid TANK 60",
+   "Mellotronics Ttv · Rogue DPS 60",
+   "Necks · Warrior TANK 60",
+   "Nø Ubt · Mage DPS 60",
+   "Pied Poule · Druid DPS 60",
+   "Pnits Jork · Druid HEALER 60",
+   "Slug Gutz · Paladin DPS 60",
+   "Tangram Flushing · Shaman DPS 60",
+   "Timi Luna · Druid HEALER 60",
+   "Vaquero Gordo · Hunter DPS 60"
   ],
-  "count": 8
+  "sameScore": true
  },
  {
-  "path": "/forever/leaderboards/guild/hive-wow-forever-2467ee",
-  "status": 200,
-  "spots": [
-   "/leaderboards/character/Jogo%20Horroroso-WoW%20Forever\">Jogo Horroroso</a>, <a class=\"c-warrior\" href=\"/forever/leaderboards/character/Low%20Tier-WoW%20Forever\">Low Tier</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-shaman\" href=\"/forever/leaderboards/character/Scrubfury%20Totem-WoW%20Forever\">Scrubfury Totem</a>, <a class=\"c-hunter\" href=\"/forever",
-   "=\"/forever/leaderboards/character/Low%20Tier-WoW%20Forever\">Low Tier</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-shaman\" href=\"/forever/leaderboards/character/Scrubfury%20Totem-WoW%20Forever\">Scrubfury Totem</a>, <a class=\"c-hunter\" href=\"/forever/leaderboards/character/Staylogic%20Xv-WoW%20Forever\">Staylogic Xv</a>, <a class=\"c-warlock\" href=\"/f"
+  "id": "cmxfk8pu4150m3cqzkf5jtv1j",
+  "title": "Lower Blackrock Spire",
+  "live": [
+   "Bigblack Cub · Druid DPS 60",
+   "Nø Ubt · Mage DPS 60",
+   "Pied Poule · Druid DPS 60",
+   "Timi Luna · Druid HEALER 60",
+   "Vaquero Gordo · Hunter DPS 60"
   ],
-  "count": 2
+  "sameScore": true
  },
  {
-  "path": "/forever/leaderboards/guild/unbroken-bond-wow-forever-5f9c7d",
-  "status": 200,
-  "spots": [
-   "ever/leaderboards/character/Lumpe%20Stab-WoW%20Forever\">Lumpe Stab</a>, <a class=\"c-warrior\" href=\"/forever/leaderboards/character/Nazori%20Mon-WoW%20Forever\">Nazori Mon</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a></td><td></td></tr></tbody></table></div><div class=\"empty-cta join-cta\"><p><strong>Get your guild on this board</strong></p><p class=\"muted\">Your g",
-   "orever/leaderboards/character/Nazori%20Mon-WoW%20Forever\">Nazori Mon</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a></td><td></td></tr></tbody></table></div><div class=\"empty-cta join-cta\"><p><strong>Get your guild on this board</strong></p><p class=\"muted\">Your guild installs the free Guilded addon, an officer adds the Discord bot, and every run, duel and raid k"
+  "id": "cmxfh0zbv133l3cqz77o74i3p",
+  "title": "Blackrock Depths",
+  "live": [
+   "Bigblack Cub · Druid TANK 60",
+   "Nø Ubt · Mage DPS 60",
+   "Pied Poule · Druid DPS 60",
+   "Timi Luna · Druid HEALER 60",
+   "Vaquero Gordo · Hunter DPS 60"
   ],
-  "count": 2
+  "sameScore": true
  },
  {
-  "path": "/forever/leaderboards/guild/arasaka-wow-forever-135347",
-  "status": 200,
-  "spots": [
-   "ever/leaderboards/character/Lumpe%20Stab-WoW%20Forever\">Lumpe Stab</a>, <a class=\"c-warrior\" href=\"/forever/leaderboards/character/Nazori%20Mon-WoW%20Forever\">Nazori Mon</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a></td><td></td></tr><tr><td>2026-12-12</td><td><span class=\"dcell\"><img class=\"dthumb\" src=\"/images/dungeons/stratholme-main-480.webp\" alt=\"\" width=\"",
-   "orever/leaderboards/character/Nazori%20Mon-WoW%20Forever\">Nazori Mon</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a></td><td></td></tr><tr><td>2026-12-12</td><td><span class=\"dcell\"><img class=\"dthumb\" src=\"/images/dungeons/stratholme-main-480.webp\" alt=\"\" width=\"64\" height=\"34\" loading=\"lazy\" decoding=\"async\"><a href=\"/forever/leaderboards/run/cmxko9i4u0jo5vdqz1"
+  "id": "cmy7dzpcv07pn6zqztwiypkcl",
+  "title": "Dire Maul: West",
+  "live": [
+   "Dabs Gg · Warlock DPS 60",
+   "Jordskii Gambino · Rogue DPS 60",
+   "Nø Ðøubt · Mage DPS 60",
+   "Nø øubt · - - -",
+   "Smack Yosis · Paladin HEALER 60",
+   "Smoke Warrior · Warrior TANK 60"
   ],
-  "count": 2
+  "sameScore": true
  },
  {
-  "path": "/forever/leaderboards/guild/insanos-wow-forever-c290f4",
-  "status": 200,
-  "spots": [
-   "acter/Mander%20Ragebearer-WoW%20Forever\">Mander Ragebearer</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Moobiwan%20Kenoby-WoW%20Forever\">Moobiwan Kenoby</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-rogue\" href=\"/forever/leaderboards/character/Sileighty%20Silvia-WoW%20Forever\">Sileighty Silvia</a>, <a class=\"c-\" href=\"/forever/lead",
-   "derboards/character/Moobiwan%20Kenoby-WoW%20Forever\">Moobiwan Kenoby</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-rogue\" href=\"/forever/leaderboards/character/Sileighty%20Silvia-WoW%20Forever\">Sileighty Silvia</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/Unknown-WoW%20Forever\">Unknown</a></td><td></td></tr><tr><td>2026-12-27</td><td><s"
+  "id": "cmy7dzpdd07pv6zqz4k3aipmp",
+  "title": "Scholomance",
+  "live": [
+   "Nø Ðøubt · Mage DPS 60",
+   "Nø øubt · - - -",
+   "Rojo Cl · Paladin DPS 60",
+   "Shior Lax · Paladin HEALER 60",
+   "Sir Morgan · Paladin TANK 60",
+   "The Reeper · Warrior DPS 59"
   ],
-  "count": 2
+  "sameScore": true
  },
  {
-  "path": "/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever",
+  "id": "cmxflumsm1dkq3cqzuglets2q",
+  "lang": "en",
   "status": 200,
-  "spots": [
-   "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Nø Ðøubt: Mage dps, WoW Forever dungeon score | Guilded</title><meta name=\"description\" content=\"Nø Ðøubt, Mage dps: dungeon score 673 (Level 60), best clear Stratholme: Service Gate in 30:29. WoW Forever leaderboards on Guilded.\"><meta name=\"robots\" content=\"",
-   "ta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Nø Ðøubt: Mage dps, WoW Forever dungeon score | Guilded</title><meta name=\"description\" content=\"Nø Ðøubt, Mage dps: dungeon score 673 (Level 60), best clear Stratholme: Service Gate in 30:29. WoW Forever leaderboards on Guilded.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"websit",
-   "(Level 60), best clear Stratholme: Service Gate in 30:29. WoW Forever leaderboards on Guilded.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø Ðøubt: Mage dps, WoW Forever dungeon score | Guilded\"><meta property=\"og:description\" content=\"Nø Ðøubt, Mage dps: dungeon score 673 (Level 60), best clear Stratholme: Service Gate in 30:29. WoW Forever leaderboards on Guilded.\"><meta property=\"og:image\" co",
-   "eta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø Ðøubt: Mage dps, WoW Forever dungeon score | Guilded\"><meta property=\"og:description\" content=\"Nø Ðøubt, Mage dps: dungeon score 673 (Level 60), best clear Stratholme: Service Gate in 30:29. WoW Forever leaderboards on Guilded.\"><meta property=\"og:image\" content=\"https://guildedwow.com/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever/card.png\"",
-   "\">Race to 60</a><a href=\"/forever/leaderboards/roles/\"><img src=\"/badge-art/emblems/guild-scales-128.webp\" alt=\"\" width=\"22\" height=\"22\" loading=\"lazy\">Role grades <span class=\"tag\">beta</span></a></div></details></nav><header class=\"phead\"><h1 class=\"c-mage\">Nø Ðøubt</h1><button type=\"button\" class=\"button follow-btn\" data-follow=\"1\" data-name=\"Nø Ðøubt\" data-realm=\"\" data-href=\"/forever/leaderboards/character/N%C3%B8%20%C3%90%C3%B8ubt-WoW%20Forever\" data-on=\"★ Following\" data-off=\"☆ Follow\" aria-pressed=\"false\" t",
-   "d-scales-128.webp\" alt=\"\" width=\"22\" height=\"22\" loading=\"lazy\">Role grades <span class=\"tag\">beta</span></a></div></details></nav><header class=\"phead\"><h1 class=\"c-mage\">Nø Ðøubt</h1><button type=\"button\" class=\"button follow-btn\" data-follow=\"1\" data-name=\"Nø Ðøubt\" data-realm=\"\" data-href=\"/forever/leaderboards/character/N%C3%B8%20%C3%90%C3%B8ubt-WoW%20Forever\" data-on=\"★ Following\" data-off=\"☆ Follow\" aria-pressed=\"false\" title=\"Saved in this browser only\" hidden>☆ Follow</button><p class=\"pline\">Mage, dps · l",
-   "eared</span></div><details class=\"pfold\"><summary>Gear, talents and stats</summary><div> <div class=\"ccard\" style=\"--cc:#3fc7eb\"><img src=\"/images/web/class-card-mage.webp\" alt=\"\" width=\"160\" height=\"120\" loading=\"lazy\"><div class=\"cc-body\"><p class=\"cc-name\">Nø Ðøubt</p><p class=\"cc-line\">Mage · level 60</p><p class=\"cc-line muted\">Guild: Québec Gold</p><a class=\"cc-btn\" href=\"https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/n%C3%B8-%C3%B0%C3%B8ubt\" target=\"_blank\" rel=\"noopener noreferrer\">V",
-   " class=\"what\"><span class=\"iname q-rare\">Sorcerer&#39;s Bindings</span><span class=\"ilvl\">Item level 65 · Enchanted: Intellect +7</span></span></div></div><div class=\"mid\"><img src=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever/figure.webp\" alt=\"Nø Ðøubt in game\" loading=\"lazy\" decoding=\"async\"><p class=\"muted\" style=\"margin:6px 0 0\">Level 60 Undead Mage<br>Average item level 57</p></div><div class=\"col right\"><div class=\"slot q-rare\" title=\"Inferno Gloves · Hands · Enchanted: Minor Mount Speed Increa",
-   "ck Depths</a><span class=\"sub\"><b class=\"skipped\">2 of 5 bosses</b> · <a class=\"c-druid\" href=\"/forever/leaderboards/character/Bigblack%20Cub-WoW%20Forever\">Bigblack Cub</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\">Nø Ubt</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Pied%20Poule-WoW%20Forever\">Pied Poule</a> and 2 more</span><span class=\"sub m\">34:15 · 2026-12-09</span></td><td class=\"num v score\">80</td><td class=\"x num\">34:15</td><td class=\"x wrap\">202",
-   "/leaderboards/character/Dabs%20Gg-WoW%20Forever\">Dabs Gg</a>, <a class=\"c-rogue\" href=\"/forever/leaderboards/character/Jordskii%20Gambino-WoW%20Forever\">Jordskii Gambino</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a> and 3 more</span><span class=\"sub m\">34:04 · 2026-12-06</span></td><td class=\"num v score\">205</td><td class=\"x num\">34:04</td><td class=\"x wrap\">2026-12-06</td></tr><tr class=\"art\"><td><img class=\"dthumb\" src=\"/images/dungeons/lower-blackrock-spi",
-   "ock Spire</a><span class=\"sub\"><b class=\"skipped\">3 of 6 bosses</b> · <a class=\"c-druid\" href=\"/forever/leaderboards/character/Bigblack%20Cub-WoW%20Forever\">Bigblack Cub</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\">Nø Ubt</a>, <a class=\"c-druid\" href=\"/forever/leaderboards/character/Pied%20Poule-WoW%20Forever\">Pied Poule</a> and 2 more</span><span class=\"sub m\">33:57 · 2026-12-09</span></td><td class=\"num v score\">100</td><td class=\"x num\">33:57</td><td class=\"x wrap\">20",
-   "\"64\" height=\"34\" loading=\"lazy\" decoding=\"async\"></td><td class=\"wrap\"><a href=\"/forever/leaderboards/?dungeon=289&season=all\">Scholomance</a><span class=\"sub\">all 7 bosses · <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-paladin\" href=\"/forever/leaderboards/character/Rojo%20Cl-WoW%20Forever\">Rojo Cl</a> and 3 more</span><span class=\"sub m\">71:14 · 2026-",
-   "/?dungeon=289&season=all\">Scholomance</a><span class=\"sub\">all 7 bosses · <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-paladin\" href=\"/forever/leaderboards/character/Rojo%20Cl-WoW%20Forever\">Rojo Cl</a> and 3 more</span><span class=\"sub m\">71:14 · 2026-12-06</span></td><td class=\"num v score\">168</td><td class=\"x num\">71:14</td><td class=\"x wrap\">2026-",
-   "rboards/character/Doctor%20Necro-WoW%20Forever\">Doctor Necro</a>, <a class=\"c-paladin\" href=\"/forever/leaderboards/character/Mcdabbin%20Dabs-WoW%20Forever\">Mcdabbin Dabs</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a> and 5 more</span><span class=\"sub m\">30:29 · 2026-12-24</span></td><td class=\"num v score\">227</td><td class=\"x num\">30:29</td><td class=\"x wrap\">2026-12-24</td></tr><tr class=\"art\"><td><img class=\"dthumb\" src=\"/images/dungeons/sunken-temple-480.w"
+  "party": "Party (10)",
+  "names": [
+   "Bigblack Cub",
+   "Mellotronics Ttv",
+   "Necks",
+   "Nø Ðøubt",
+   "Pied Poule",
+   "Pnits Jork",
+   "Slug Gutz",
+   "Tangram Flushing",
+   "Timi Luna",
+   "Vaquero Gordo"
   ],
-  "count": 14
+  "description": "Blackrock Depths: dungeon run cleared in 42:43, Unrated, 2026-12-09, party of 10: Bigblack Cub, Mellotronics Ttv, Necks…. WoW Forever on Guilded."
  },
  {
-  "path": "/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever",
-  "status": 200,
-  "spots": [
-   "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Nø øubt: WoW Forever dungeon score | Guilded</title><meta name=\"description\" content=\"Nø øubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><met",
-   "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Nø øubt: WoW Forever dungeon score | Guilded</title><meta name=\"description\" content=\"Nø øubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø øubt: WoW",
-   "n\" content=\"Nø øubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø øubt: WoW Forever dungeon score | Guilded\"><meta property=\"og:description\" content=\"Nø øubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta property=\"og:image\" content=\"https://guildedwow.com/forever/leaderboards/character/",
-   "boards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø øubt: WoW Forever dungeon score | Guilded\"><meta property=\"og:description\" content=\"Nø øubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta property=\"og:image\" content=\"https://guildedwow.com/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever/card.png\"><meta property=\"og:locale\" content=\"en_CA\">",
-   "lazy\">Race to 60</a><a href=\"/forever/leaderboards/roles/\"><img src=\"/badge-art/emblems/guild-scales-128.webp\" alt=\"\" width=\"22\" height=\"22\" loading=\"lazy\">Role grades <span class=\"tag\">beta</span></a></div></details></nav><header class=\"phead\"><h1 class=\"c-\">Nø øubt</h1><button type=\"button\" class=\"button follow-btn\" data-follow=\"1\" data-name=\"Nø øubt\" data-realm=\"\" data-href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\" data-on=\"★ Following\" data-off=\"☆ Follow\" aria-pressed=\"false\" title=\"Sa",
-   "/guild-scales-128.webp\" alt=\"\" width=\"22\" height=\"22\" loading=\"lazy\">Role grades <span class=\"tag\">beta</span></a></div></details></nav><header class=\"phead\"><h1 class=\"c-\">Nø øubt</h1><button type=\"button\" class=\"button follow-btn\" data-follow=\"1\" data-name=\"Nø øubt\" data-realm=\"\" data-href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\" data-on=\"★ Following\" data-off=\"☆ Follow\" aria-pressed=\"false\" title=\"Saved in this browser only\" hidden>☆ Follow</button><p class=\"pline\"><a href=\"/forever/le",
-   "el=\"Badges\"><span><img src=\"/badge-art/emblems/dungeons-gate-128.webp\" alt=\"\" width=\"28\" height=\"28\" loading=\"lazy\">5 dungeons cleared</span></div><details class=\"pfold\"><summary>Armory</summary><div> <div class=\"ccard\"><div class=\"cc-body\"><p class=\"cc-name\">Nø øubt</p><p class=\"cc-line muted\">Guild: Québec Gold</p><a class=\"cc-btn\" href=\"https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/n%C3%B8-%C3%B8ubt\" target=\"_blank\" rel=\"noopener noreferrer\">View on the Blizzard armory ↗</a></div></div><",
-   "/leaderboards/character/Dabs%20Gg-WoW%20Forever\">Dabs Gg</a>, <a class=\"c-rogue\" href=\"/forever/leaderboards/character/Jordskii%20Gambino-WoW%20Forever\">Jordskii Gambino</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a> and 3 more</span><span class=\"sub m\">34:04 · 2026-12-06</span></td><td class=\"num v score\"><span title=\"Not ranked\">–</span></td><td class=\"x num\">34:04</td><td class=\"x wrap\">2026-12-06</td></tr><tr class=\"art\"><td><img class=\"dthumb\" src=\"/image",
-   "\"64\" height=\"34\" loading=\"lazy\" decoding=\"async\"></td><td class=\"wrap\"><a href=\"/forever/leaderboards/?dungeon=289&season=all\">Scholomance</a><span class=\"sub\">all 7 bosses · <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-paladin\" href=\"/forever/leaderboards/character/Rojo%20Cl-WoW%20Forever\">Rojo Cl</a> and 3 more</span><span class=\"sub m\">71:14 · 2026-",
-   "/?dungeon=289&season=all\">Scholomance</a><span class=\"sub\">all 7 bosses · <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a>, <a class=\"c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a>, <a class=\"c-paladin\" href=\"/forever/leaderboards/character/Rojo%20Cl-WoW%20Forever\">Rojo Cl</a> and 3 more</span><span class=\"sub m\">71:14 · 2026-12-06</span></td><td class=\"num v score\"><span title=\"Not ranked\">–</span></td><td class=\"x num\">71:1",
-   "rboards/character/Doctor%20Necro-WoW%20Forever\">Doctor Necro</a>, <a class=\"c-paladin\" href=\"/forever/leaderboards/character/Mcdabbin%20Dabs-WoW%20Forever\">Mcdabbin Dabs</a>, <a class=\"c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\">Nø Ðøubt</a> and 5 more</span><span class=\"sub m\">30:29 · 2026-12-24</span></td><td class=\"num v score\"><span title=\"Not ranked\">–</span></td><td class=\"x num\">30:29</td><td class=\"x wrap\">2026-12-24</td></tr><tr class=\"art\"><td><img class=\"dthumb\" src=\"/image"
-  ],
-  "count": 11
+  "id": "cmxflumsm1dkq3cqzuglets2q",
+  "card": 200
  },
  {
-  "path": "/forever/leaderboards/character/N%C3%B8%20%C3%90%C3%B8ubt-WoW%20Forever",
+  "id": "cmxflumsm1dkq3cqzuglets2q",
+  "lang": "fr",
   "status": 200,
-  "spots": [
-   "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Nø Ðøubt · Guilded</title><meta name=\"description\" content=\"Nø Ðøubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" cont",
-   "octype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Nø Ðøubt · Guilded</title><meta name=\"description\" content=\"Nø Ðøubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø Ðøubt\"><",
-   "\" content=\"Nø Ðøubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø Ðøubt\"><meta property=\"og:description\" content=\"Nø Ðøubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta property=\"og:image\" content=\"https://guildedwow.com/images/social/guilded-card.png\"><meta property=\"og:locale\" content",
-   "lded&#39;s public WoW Forever leaderboards.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Nø Ðøubt\"><meta property=\"og:description\" content=\"Nø Ðøubt: dungeon score and times on Guilded&#39;s public WoW Forever leaderboards.\"><meta property=\"og:image\" content=\"https://guildedwow.com/images/social/guilded-card.png\"><meta property=\"og:locale\" content=\"en_CA\"><meta property=\"og:image:type\" content=\"im",
-   "lazy\">Race to 60</a><a href=\"/forever/leaderboards/roles/\"><img src=\"/badge-art/emblems/guild-scales-128.webp\" alt=\"\" width=\"22\" height=\"22\" loading=\"lazy\">Role grades <span class=\"tag\">beta</span></a></div></details></nav><header class=\"phead\"><h1 class=\"c-\">Nø Ðøubt</h1></header> <div class=\"hub-empty has-art\"><img class=\"empty-art\" src=\"/images/web/empty-notfound.webp\" alt=\"\" width=\"96\" height=\"96\" loading=\"lazy\"><div><p><strong>No public run yet</strong></p><p class=\"muted\">No public run for this character yet."
+  "party": "Groupe (10)",
+  "names": [
+   "Bigblack Cub",
+   "Mellotronics Ttv",
+   "Necks",
+   "Nø Ðøubt",
+   "Pied Poule",
+   "Pnits Jork",
+   "Slug Gutz",
+   "Tangram Flushing",
+   "Timi Luna",
+   "Vaquero Gordo"
   ],
-  "count": 5
+  "description": "Blackrock Depths : donjon terminé en 42:43, non classé, 2026-12-09, groupe de 10 : Bigblack Cub, Mellotronics Ttv, Necks…. WoW Forever sur Guilded."
  },
  {
-  "path": "/forever/leaderboards/run/cmxflumsm1dkq3cqzuglets2q",
+  "id": "cmxfk8pu4150m3cqzkf5jtv1j",
+  "lang": "en",
   "status": 200,
-  "spots": [
-   "eight=\"20\" loading=\"lazy\">Tank</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20Ubt-WoW%20Forever\"><img class=\"emb\" src=\"/images/web/class-mage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">Nø Ubt</a></td><td class=\"c-mage\">Mage</td><td><img class=\"emb\" src=\"/images/web/role-damage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">DPS</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-druid\" href=\"/forever/leaderboards/character/Pied%20"
+  "party": "Party (5)",
+  "names": [
+   "Bigblack Cub",
+   "Nø Ðøubt",
+   "Pied Poule",
+   "Timi Luna",
+   "Vaquero Gordo"
   ],
-  "count": 1
+  "description": "Blackrock Depths: dungeon run cleared in 33:57, Unrated, 2026-12-09, party of 5: Bigblack Cub, Nø Ðøubt, Pied Poule…. WoW Forever on Guilded."
  },
  {
-  "path": "/forever/leaderboards/run/cmy7dzpcv07pn6zqztwiypkcl",
-  "status": 200,
-  "spots": [
-   "t=\"ca-pub-6948243189424271\"><title>Dire Maul: West: 34:04 clear, score 205, WoW Forever dungeon run | Guilded</title><meta name=\"description\" content=\"Dire Maul: West: dungeon run cleared in 34:04, score 205, 2026-12-06, party of 6: Dabs Gg, Jordskii Gambino, Nø Ðøubt…. WoW Forever on Guilded.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Dire Maul: West: 34:04 clear, score 205, WoW Forever dungeon",
-   "meta property=\"og:title\" content=\"Dire Maul: West: 34:04 clear, score 205, WoW Forever dungeon run | Guilded\"><meta property=\"og:description\" content=\"Dire Maul: West: dungeon run cleared in 34:04, score 205, 2026-12-06, party of 6: Dabs Gg, Jordskii Gambino, Nø Ðøubt…. WoW Forever on Guilded.\"><meta property=\"og:image\" content=\"https://guildedwow.com/forever/leaderboards/run/cmy7dzpcv07pn6zqztwiypkcl/card.png\"><meta property=\"og:locale\" content=\"en_CA\"><meta property=\"og:image:type\" content=\"image/png\"><meta prope",
-   "height=\"20\" loading=\"lazy\">DPS</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\"><img class=\"emb\" src=\"/images/web/class-mage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">Nø Ðøubt</a></td><td class=\"c-mage\">Mage</td><td><img class=\"emb\" src=\"/images/web/role-damage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">DPS</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-\" href=\"/forever/leaderboards/character/N%C3%B8%20",
-   "s=\"c-mage\">Mage</td><td><img class=\"emb\" src=\"/images/web/role-damage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">DPS</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a></td><td class=\"c-\"></td><td></td><td class=\"num\">?</td></tr><tr><td><a class=\"char c-paladin\" href=\"/forever/leaderboards/character/Smack%20Yosis-WoW%20Forever\"><img class=\"emb\" src=\"/images/web/class-paladin-64.webp\" alt=\"\" width=\"20\" height=\"20\" "
-  ],
-  "count": 4
+  "id": "cmxfk8pu4150m3cqzkf5jtv1j",
+  "card": 200
  },
  {
-  "path": "/forever/leaderboards/run/cmy7dzpdd07pv6zqz4k3aipmp",
+  "id": "cmxfk8pu4150m3cqzkf5jtv1j",
+  "lang": "fr",
   "status": 200,
-  "spots": [
-   "ame=\"google-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Scholomance: 71:14 clear, score 168, WoW Forever dungeon run | Guilded</title><meta name=\"description\" content=\"Scholomance: dungeon run cleared in 71:14, score 168, 2026-12-06, party of 6: Nø Ðøubt, Nø øubt, Rojo Cl…. WoW Forever on Guilded.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Scholomance: 71:14 clear, score 168, WoW F",
-   "e-adsense-account\" content=\"ca-pub-6948243189424271\"><title>Scholomance: 71:14 clear, score 168, WoW Forever dungeon run | Guilded</title><meta name=\"description\" content=\"Scholomance: dungeon run cleared in 71:14, score 168, 2026-12-06, party of 6: Nø Ðøubt, Nø øubt, Rojo Cl…. WoW Forever on Guilded.\"><meta name=\"robots\" content=\"noindex\"><meta property=\"og:site_name\" content=\"Guilded\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Scholomance: 71:14 clear, score 168, WoW Forever dun",
-   "perty=\"og:type\" content=\"website\"><meta property=\"og:title\" content=\"Scholomance: 71:14 clear, score 168, WoW Forever dungeon run | Guilded\"><meta property=\"og:description\" content=\"Scholomance: dungeon run cleared in 71:14, score 168, 2026-12-06, party of 6: Nø Ðøubt, Nø øubt, Rojo Cl…. WoW Forever on Guilded.\"><meta property=\"og:image\" content=\"https://guildedwow.com/forever/leaderboards/run/cmy7dzpdd07pv6zqz4k3aipmp/card.png\"><meta property=\"og:locale\" content=\"en_CA\"><meta property=\"og:image:type\" content=\"imag",
-   "type\" content=\"website\"><meta property=\"og:title\" content=\"Scholomance: 71:14 clear, score 168, WoW Forever dungeon run | Guilded\"><meta property=\"og:description\" content=\"Scholomance: dungeon run cleared in 71:14, score 168, 2026-12-06, party of 6: Nø Ðøubt, Nø øubt, Rojo Cl…. WoW Forever on Guilded.\"><meta property=\"og:image\" content=\"https://guildedwow.com/forever/leaderboards/run/cmy7dzpdd07pv6zqz4k3aipmp/card.png\"><meta property=\"og:locale\" content=\"en_CA\"><meta property=\"og:image:type\" content=\"image/png\"><me",
-   "/th><th>Role</th><th class=\"num\">Level</th></tr></thead><tbody><tr><td><a class=\"char c-mage\" href=\"/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever\"><img class=\"emb\" src=\"/images/web/class-mage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">Nø Ðøubt</a></td><td class=\"c-mage\">Mage</td><td><img class=\"emb\" src=\"/images/web/role-damage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">DPS</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-\" href=\"/forever/leaderboards/character/N%C3%B8%20",
-   "s=\"c-mage\">Mage</td><td><img class=\"emb\" src=\"/images/web/role-damage-64.webp\" alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\">DPS</td><td class=\"num\">60</td></tr><tr><td><a class=\"char c-\" href=\"/forever/leaderboards/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever\">Nø øubt</a></td><td class=\"c-\"></td><td></td><td class=\"num\">?</td></tr><tr><td><a class=\"char c-paladin\" href=\"/forever/leaderboards/character/Rojo%20Cl-WoW%20Forever\"><img class=\"emb\" src=\"/images/web/class-paladin-64.webp\" alt=\"\" width=\"20\" height=\"20\" load"
+  "party": "Groupe (5)",
+  "names": [
+   "Bigblack Cub",
+   "Nø Ðøubt",
+   "Pied Poule",
+   "Timi Luna",
+   "Vaquero Gordo"
   ],
-  "count": 6
+  "description": "Blackrock Depths : donjon terminé en 33:57, non classé, 2026-12-09, groupe de 5 : Bigblack Cub, Nø Ðøubt, Pied Poule…. WoW Forever sur Guilded."
  },
  {
-  "path": "/g/quebec-gold/guild.json",
+  "id": "cmxfh0zbv133l3cqz77o74i3p",
+  "lang": "en",
   "status": 200,
-  "spots": [
-   "el\":10,\"className\":\"Hunter\",\"rank\":\"Member\",\"fromArmory\":false},{\"name\":\"Senior Quentin\",\"level\":10,\"className\":\"Warrior\",\"rank\":\"Member\",\"fromArmory\":false},{\"name\":\"Blunt Cruising\",\"level\":1,\"className\":\"Warlock\",\"rank\":\"Member\",\"fromArmory\":false},{\"name\":\"Nø øubt\",\"level\":60,\"className\":\"Mage\",\"rank\":\"Alt\",\"fromArmory\":false},{\"name\":\"Belzébuth Lechat\",\"level\":53,\"className\":\"Paladin\",\"rank\":\"Alt\",\"fromArmory\":false},{\"name\":\"Crushed Hunt\",\"level\":51,\"className\":\"Hunter\",\"rank\":\"Alt\",\"fromArmory\":false},{\"name\"",
-   "vel\":11,\"className\":\"Mage\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Le Reptilien\",\"level\":11,\"className\":\"Druid\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Mange Moéelq\",\"level\":11,\"className\":\"Paladin\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Nø øg\",\"level\":11,\"className\":\"Hunter\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Wayne Deadzky\",\"level\":11,\"className\":\"Rogue\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Zdeadno Chara\",\"level\":11,\"className\":\"Rogue\",\"rank\":\"Initiate\",\"fromArmory\":fals",
-   "\"className\":\"Shaman\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Jeanfrançois Harisson\",\"level\":1,\"className\":\"Warrior\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Maxle Hunt\",\"level\":1,\"className\":\"Hunter\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Nø øt\",\"level\":1,\"className\":\"Warlock\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Nø tøx\",\"level\":1,\"className\":\"Rogue\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Pets Savoureux\",\"level\":1,\"className\":\"Paladin\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"n",
-   "son\",\"level\":1,\"className\":\"Warrior\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Maxle Hunt\",\"level\":1,\"className\":\"Hunter\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Nø øt\",\"level\":1,\"className\":\"Warlock\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Nø tøx\",\"level\":1,\"className\":\"Rogue\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Pets Savoureux\",\"level\":1,\"className\":\"Paladin\",\"rank\":\"Initiate\",\"fromArmory\":false},{\"name\":\"Yamal Ahnoune\",\"level\":1,\"className\":\"Rogue\",\"rank\":\"Initiate\",\"fromArmory\":fals"
+  "party": "Party (5)",
+  "names": [
+   "Bigblack Cub",
+   "Nø Ðøubt",
+   "Pied Poule",
+   "Timi Luna",
+   "Vaquero Gordo"
   ],
-  "count": 4
+  "description": "Blackrock Depths: dungeon run cleared in 34:15, Unrated, 2026-12-09, party of 5: Bigblack Cub, Nø Ðøubt, Pied Poule…. WoW Forever on Guilded."
+ },
+ {
+  "id": "cmxfh0zbv133l3cqz77o74i3p",
+  "card": 200
+ },
+ {
+  "id": "cmxfh0zbv133l3cqz77o74i3p",
+  "lang": "fr",
+  "status": 200,
+  "party": "Groupe (5)",
+  "names": [
+   "Bigblack Cub",
+   "Nø Ðøubt",
+   "Pied Poule",
+   "Timi Luna",
+   "Vaquero Gordo"
+  ],
+  "description": "Blackrock Depths : donjon terminé en 34:15, non classé, 2026-12-09, groupe de 5 : Bigblack Cub, Nø Ðøubt, Pied Poule…. WoW Forever sur Guilded."
+ },
+ {
+  "id": "cmy7dzpcv07pn6zqztwiypkcl",
+  "lang": "en",
+  "status": 200,
+  "party": "Party (5)",
+  "names": [
+   "Dabs Gg",
+   "Jordskii Gambino",
+   "Nø Ðøubt",
+   "Smack Yosis",
+   "Smoke Warrior"
+  ],
+  "description": "Blackrock Depths: dungeon run cleared in 34:04, Unrated, 2026-12-09, party of 5: Dabs Gg, Jordskii Gambino, Nø Ðøubt…. WoW Forever on Guilded."
+ },
+ {
+  "id": "cmy7dzpcv07pn6zqztwiypkcl",
+  "card": 200
+ },
+ {
+  "id": "cmy7dzpcv07pn6zqztwiypkcl",
+  "lang": "fr",
+  "status": 200,
+  "party": "Groupe (5)",
+  "names": [
+   "Dabs Gg",
+   "Jordskii Gambino",
+   "Nø Ðøubt",
+   "Smack Yosis",
+   "Smoke Warrior"
+  ],
+  "description": "Blackrock Depths : donjon terminé en 34:04, non classé, 2026-12-09, groupe de 5 : Dabs Gg, Jordskii Gambino, Nø Ðøubt…. WoW Forever sur Guilded."
+ },
+ {
+  "id": "cmy7dzpdd07pv6zqz4k3aipmp",
+  "lang": "en",
+  "status": 200,
+  "party": "Party (5)",
+  "names": [
+   "Nø Ðøubt",
+   "Rojo Cl",
+   "Shior Lax",
+   "Sir Morgan",
+   "The Reeper"
+  ],
+  "description": "Blackrock Depths: dungeon run cleared in 71:14, Unrated, 2026-12-09, party of 5: Nø Ðøubt, Rojo Cl, Shior Lax…. WoW Forever on Guilded."
+ },
+ {
+  "id": "cmy7dzpdd07pv6zqz4k3aipmp",
+  "card": 200
+ },
+ {
+  "id": "cmy7dzpdd07pv6zqz4k3aipmp",
+  "lang": "fr",
+  "status": 200,
+  "party": "Groupe (5)",
+  "names": [
+   "Nø Ðøubt",
+   "Rojo Cl",
+   "Shior Lax",
+   "Sir Morgan",
+   "The Reeper"
+  ],
+  "description": "Blackrock Depths : donjon terminé en 71:14, non classé, 2026-12-09, groupe de 5 : Nø Ðøubt, Rojo Cl, Shior Lax…. WoW Forever sur Guilded."
  }
 ]

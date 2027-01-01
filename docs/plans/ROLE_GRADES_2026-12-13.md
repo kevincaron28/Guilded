@@ -65,6 +65,11 @@ compared with their class, all at once from 20 runs of it; tanks and healers nev
 - With fewer than 20 players in the group whose class can interrupt (or dispel), that part weighs less for them too: 5 of them, a quarter.
 - **Stored:** `DungeonRunPlayer.roleGradeClassOf`, the runs of the own class among those compared, counted up to 20 (migration
   20270519120000_role_grade_class). `roleGradeOf` is now always the runs of the role. Both are written by the next regrade after the update.
+- **Is the column safe, and the way back:** it is empty and optional, so adding it rewrites no row, and `deploy/update.sh` dumps the database first. The
+  version before this change ignores it. To go back: revert the code on main but keep the migration file, the schema line and the column, then
+  deploy. The old rules write this season's grades again at their first regrade (within 15 minutes). No database restore is needed, so nothing
+  saved in the meantime is lost. Grades of earlier seasons are never recomputed, in either direction. Because a migration changed, the deploy's
+  automatic rollback does not act on this one update; for an urgent return, the saved application directory starts against the new database as it is.
 - **Shown:** "Compared with: Own class / Class and role / All tanks" on the role boards (and `compared` in roles.json), character pages,
   run pages and the phone app's role boards. A board row averages several dungeons, so it can read "Own class in 2 of 3".
 - The specialization is not used: a run knows it only for players whose own addon sent it.

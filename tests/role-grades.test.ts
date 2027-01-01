@@ -455,6 +455,7 @@ describe("(31 December 2026) class in the role grades", () => {
     expect(en).toContain("Own class in 2 of 3");
     expect(en).toContain("3 dungeons · vs own class in 2 of 3");
     expect(fr).toContain("Sa classe dans 2 sur 3");
+    expect(fr).not.toMatch(/\b(?:vous|votre|vos)\b/i); // the French leaderboards say "tu"
     expect(roleBoardJson(board)).toMatchObject({ rules: { version: 4, classFrom: ROLE_GRADE_RULES.classFrom, classFull: ROLE_GRADE_RULES.classFull }, players: [{ compared: { class: 2, mixed: 0, role: 1 } }] });
     // A grade from before version 4 does not know it, and then the row says nothing.
     const old = await loadRoleBoard(db([graded(80, 230, null), graded(70, 289, 20), graded(60, 1583, 4)]), "TANK", at);

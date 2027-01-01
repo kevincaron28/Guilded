@@ -159,4 +159,4 @@ async function live(): Promise<void> {
   } finally { await database.$disconnect(); }
 }
 
-if (process.argv.includes("--sample")) sample(); else await live();
+if (process.argv[1]?.includes("role-grade-class-check")) { if (process.argv.includes("--sample")) sample(); else await live(); }

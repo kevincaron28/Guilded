@@ -92,4 +92,56 @@ describe("guild events feed", () => {
     expect(lua.run(`return #DB.guildEvents.list`)).toBe("200");
     expect(lua.run(`return DB.guildEvents.list[#DB.guildEvents.list].name`)).toBe("Zed Zane");
   });
+
+  it("tells an officer when a former member comes back, and only an officer", () => {
+    const lua = setup();
+    lua.run(`OFFICER = true; NS.isOfficer = function() return OFFICER end; NS.chatTags = { mains = function() return { ["Ed East"] = "Di Dunn" } end }`);
+    lua.run(`table.remove(ROSTER, 5)`);
+    next(lua);
+    expect(lua.run(`return DB.guildEvents.former["Ed East"].rank`)).toBe("Member");
+    lua.run(`SAID = {}; for i = 1, 20 do CLOCK = CLOCK + 86400; NS.guildSnapshot.read(true) end`);
+    lua.run(`ROSTER[5] = MEMBER("Ed East", 4, "Initiate")`);
+    next(lua);
+    expect(said(lua)).toBe("Ed East joined the guild. | Ed East was in the guild before: rank Member, left 20 day(s) ago. They were an alt of Di Dunn.");
+    expect(lua.run(`return NS.guildEvents.text()`)).toContain("was in the guild before: rank Member");
+    expect(lua.run(`return tostring(DB.guildEvents.former["Ed East"])`)).toBe("nil");
+    lua.run(`OFFICER = false`);
+    expect(lua.run(`return NS.guildEvents.text()`)).not.toContain("was in the guild before");
+  });
+
+  it("says nothing extra to a member, and nothing about somebody new", () => {
+    const lua = setup();
+    lua.run(`NS.isOfficer = function() return false end; table.remove(ROSTER, 5)`);
+    next(lua);
+    lua.run(`SAID = {}; ROSTER[5] = MEMBER("Ed East", 4, "Initiate")`);
+    next(lua);
+    expect(said(lua)).toBe("Ed East joined the guild.");
+    lua.run(`NS.isOfficer = function() return true end; SAID = {}; ROSTER[6] = MEMBER("Gil Gray", 4, "Initiate")`);
+    next(lua);
+    expect(said(lua)).toBe("Gil Gray joined the guild.");
+  });
+
+  it("knows a character that came back under a new name, and warns about the do-not-invite list", () => {
+    const lua = setup();
+    lua.run(`function GUID(row) for i = 12, 16 do row[i] = false end row[17] = "Player-1-0000ABCD" end
+      NS.isOfficer = function() return true end
+      NS.inviteQueue = { onDoNotInvite = function(name) return name == "Eddy West" end }
+      GUID(ROSTER[5]); NS.guildSnapshot.read(true); table.remove(ROSTER, 5)`);
+    next(lua);
+    lua.run(`SAID = {}; ROSTER[5] = MEMBER("Eddy West", 4, "Initiate"); GUID(ROSTER[5])`);
+    next(lua);
+    const text = said(lua);
+    expect(text).toContain("Eddy West was in the guild before: rank Member, left 0 day(s) ago. Their name was Ed East then.");
+    expect(text).toContain("Eddy West is on the officers' do-not-invite list.");
+  });
+
+  it("forgets former members after a year and keeps the 300 newest", () => {
+    const lua = setup();
+    lua.run(`DB.guildEvents = { list = {}, former = { ["Old One"] = { rank = "Member", at = CLOCK - 366 * 86400 } } }
+      for i = 1, 305 do DB.guildEvents.former["Gone " .. i] = { rank = "Member", at = CLOCK - 1000 + i } end
+      table.remove(ROSTER, 5)`);
+    next(lua);
+    expect(lua.run(`local n = 0 for _ in pairs(DB.guildEvents.former) do n = n + 1 end return n`)).toBe("300");
+    expect(lua.run(`return tostring(DB.guildEvents.former["Old One"]) .. tostring(DB.guildEvents.former["Gone 1"]) .. tostring(DB.guildEvents.former["Ed East"] ~= nil)`)).toBe("nilniltrue");
+  });
 });

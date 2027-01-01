@@ -110,6 +110,12 @@ local FR = {
   ["Older"] = "Plus ancien",
   ["Newer"] = "Plus r\195\169cent",
   ["Raid"] = "Raid",
+  -- GuildEvents.lua: a former member is back (officers only)
+  ["%s was in the guild before: rank %s, left %d day(s) ago."] = "%s \195\169tait d\195\169j\195\160 dans la guilde : rang %s, parti(e) il y a %d jour(s).",
+  ["Their name was %s then."] = "Son nom \195\169tait alors %s.",
+  -- GuildEvents.lua: their main
+  ["They were an alt of %s."] = "C'\195\169tait un reroll de %s.",
+  ["%s is on the officers' do-not-invite list."] = "%s est sur la liste des officiers \195\160 ne pas inviter.",
   ["Open this card by itself after a raid"] = "Ouvrir ce bilan tout seul apr\195\168s un raid",
   ["and %d more: Copy lists them all."] = "et %d de plus : Copier les donne tous.",
   ["This is only a sample: nothing is shared."] = "Ce n'est qu'un exemple : rien n'est partag\195\169.",
@@ -1854,6 +1860,12 @@ local DE = {
   ["Older"] = "\195\132lter",
   ["Newer"] = "Neuer",
   ["Raid"] = "Raid",
+  -- GuildEvents.lua: a former member is back (officers only)
+  ["%s was in the guild before: rank %s, left %d day(s) ago."] = "%s war schon in der Gilde: Rang %s, vor %d Tag(en) gegangen.",
+  ["Their name was %s then."] = "Der Name war damals %s.",
+  -- GuildEvents.lua: their main
+  ["They were an alt of %s."] = "Es war ein Twink von %s.",
+  ["%s is on the officers' do-not-invite list."] = "%s steht auf der Liste der Offiziere: nicht einladen.",
   ["Open this card by itself after a raid"] = "Diese Karte nach einem Raid von selbst \195\182ffnen",
   ["and %d more: Copy lists them all."] = "und %d weitere: Kopieren zeigt alle.",
   ["This is only a sample: nothing is shared."] = "Das ist nur ein Beispiel: Es wird nichts geteilt.",
@@ -5171,6 +5183,12 @@ local ES = {
   ["Older"] = "Anterior",
   ["Newer"] = "Siguiente",
   ["Raid"] = "Banda",
+  -- GuildEvents.lua: a former member is back (officers only)
+  ["%s was in the guild before: rank %s, left %d day(s) ago."] = "%s ya estuvo en la hermandad: rango %s, sali\195\179 hace %d d\195\173a(s).",
+  ["Their name was %s then."] = "Entonces se llamaba %s.",
+  -- GuildEvents.lua: their main
+  ["They were an alt of %s."] = "Era un alt de %s.",
+  ["%s is on the officers' do-not-invite list."] = "%s est\195\161 en la lista de los oficiales de no invitar.",
   ["Open this card by itself after a raid"] = "Abrir esta tarjeta sola tras una banda",
   ["and %d more: Copy lists them all."] = "y %d m\195\161s: Copiar los muestra todos.",
   ["This is only a sample: nothing is shared."] = "Es solo un ejemplo: no se comparte nada.",

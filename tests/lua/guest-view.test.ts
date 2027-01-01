@@ -26,4 +26,18 @@ describe("the test switch for a second WoW account", () => {
     expect(s.run("return tostring(GuildedCoreRaids) .. tostring(GuildedStandings.updatedAt)")).toBe("nilnil");
     s.close();
   });
+  it("is refused on an account with something to lose: a raid, loot or points, or a character linked to Discord", () => {
+    for (const [saved, linked, allowed] of [
+      [`{ raids = { { id = "1" } } }`, "nil", false], [`{ epgp = { ["Ana Bell"] = { ep = 1 } } }`, "nil", false],
+      ["{}", `{ ["ana bell"] = { confirmed = true } }`, false], [`{ myCharacters = { ["Main Man"] = { name = "Main Man" } } }`, `{ ["main man"] = { confirmed = false } }`, false],
+      [`{ raids = {}, epgp = {}, loot = {} }`, `{ ["main man"] = { confirmed = true } }`, true]
+    ] as const) {
+      const s = newLuaSession();
+      s.run(`NS = { message = function(t) SAID = t end, isOfficer = function() return false end, playerName = function() return "Ana Bell" end }; GuildedDB = ${saved}; GuildedLinked = ${linked}`);
+      s.load("Modules/GuestView.lua");
+      s.run(`NS.commandHandlers.guest({ "on" }); fire_event("PLAYER_LOGOUT")`);
+      expect(s.run("return tostring(GuildedDB.guestView) .. SAID")).toBe(allowed ? "trueType /reload now." : "nilNot on this account: it has Guilded data of its own, and this would erase it.");
+      s.close();
+    }
+  });
 });

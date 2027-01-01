@@ -25,6 +25,22 @@ local function forget()
   GuildedStandings = { updatedAt = nil, baseGp = 0, players = {} } -- as the addon ships it
 end
 
+-- "on" throws away what this account saved, so it is only for an account with nothing to lose: no raid, loot or points in it, and none of its
+-- characters linked to Discord (the app lists the PC owner's linked characters in GuildedLinked).
+local function inUse()
+  for _, key in ipairs({ "raids", "loot", "epgp", "attendance" }) do
+    if type(GuildedDB) == "table" and type(GuildedDB[key]) == "table" and next(GuildedDB[key]) ~= nil then return true end
+  end
+  local names = { ns.playerName and ns.playerName() or "" }
+  for key, info in pairs(type(GuildedDB) == "table" and type(GuildedDB.myCharacters) == "table" and GuildedDB.myCharacters or {}) do
+    names[#names + 1] = type(info) == "table" and type(info.name) == "string" and info.name or tostring(key)
+  end
+  for _, name in ipairs(names) do
+    if type(GuildedLinked) == "table" and GuildedLinked[string.lower((string.gsub(name, "%-.*$", "")))] then return true end
+  end
+  return false
+end
+
 ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["guest"] = function(args)
   local what = string.lower(args and args[1] or "")
@@ -33,6 +49,7 @@ ns.commandHandlers["guest"] = function(args)
     return
   end
   if what == "on" and ns.isOfficer() then ns.message(L("Not on an officer: this is for a second WoW account that plays a guildmate.")) return end
+  if what == "on" and not M.on() and inUse() then ns.message(L("Not on this account: it has Guilded data of its own, and this would erase it.")) return end
   switching = what -- the game lets only the player reload, never an addon's own code
   ns.message(L("Type /reload now."))
 end

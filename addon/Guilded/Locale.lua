@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Test switch: never on an account with data (1 January 2027)
+  ["Not on this account: it has Guilded data of its own, and this would erase it."] = "Pas sur ce compte : il a ses propres donn\195\169es Guilded, et ceci les effacerait.",
   -- Test switch: reload by hand (1 January 2027)
   ["Type /reload now."] = "Tape /reload maintenant.",
   -- The test switch for a second account (1 January 2027)
@@ -1933,6 +1935,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Test switch: never on an account with data (1 January 2027)
+  ["Not on this account: it has Guilded data of its own, and this would erase it."] = "Nicht auf diesem Account: Er hat eigene Guilded-Daten, und das w\195\188rde sie l\195\182schen.",
   -- Test switch: reload by hand (1 January 2027)
   ["Type /reload now."] = "Gib jetzt /reload ein.",
   -- The test switch for a second account (1 January 2027)
@@ -5424,6 +5428,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Test switch: never on an account with data (1 January 2027)
+  ["Not on this account: it has Guilded data of its own, and this would erase it."] = "No en esta cuenta: tiene sus propios datos de Guilded y esto los borrar\195\173a.",
   -- Test switch: reload by hand (1 January 2027)
   ["Type /reload now."] = "Escribe /reload ahora.",
   -- The test switch for a second account (1 January 2027)

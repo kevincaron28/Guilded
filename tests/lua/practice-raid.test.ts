@@ -243,8 +243,19 @@ describe("when a practice raid does not start, or ends by itself", () => {
     // Alone it works too.
     boss.s.run(`NS.runCommand("end"); NS.runCommand("practice")`); pass(3);
     expect(ask(boss)).toBe("true");
-    boss.s.run("NS.practice.drop()"); pass(33);
+    // The evening of one player: a boss, an item for a pretend raider, one for yourself, your +1 on the next, the loot list, the end.
+    boss.s.run("NS.practice.boss()"); settle();
+    boss.s.run("NS.practice.drop()"); roll(boss, 1, 99, boss); pass(33);
     expect(Number(boss.s.run("return #NS.council.ranked()"))).toBeGreaterThan(4);
+    boss.s.run(`NS.runCommand("council award " .. NS.util.nameArg(NS.council.ranked()[1].name))`); settle(); pass(2);
+    boss.s.run("NS.practice.drop()"); roll(boss, 100, 100, boss); pass(33);
+    boss.s.run(`NS.runCommand("council award " .. NS.util.nameArg("${BOSS.name}"))`); settle(); pass(2);
+    boss.s.run("NS.practice.drop()"); roll(boss, 100, 100, boss); pass(33);
+    expect(boss.s.run(`for _, one in ipairs(NS.council.ranked()) do if one.name == "${BOSS.name}" then return tostring(one.plus) end end`)).toBe("1");
+    expect(loot(boss).split(", ")).toHaveLength(2);
+    expect(loot(boss)).toContain("Practice:+1"); expect(loot(boss)).toContain(`${BOSS.name}:+1`);
+    expect(boss.s.run("return #NS.trades.list()")).toBe("0");
+    expect(outside()).toEqual([]);
     expect(found(save(boss))).toEqual([]);
   }, 120_000);
 });

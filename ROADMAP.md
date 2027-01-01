@@ -241,7 +241,7 @@ Tutorials, up to 60 s each, filmed on the 10.4.0 test build so they show the pol
 - Raid night check: AN1, built and merged (#1924); it needs a bot redeploy and the next addon release. Addon screen polish (SP list) and website page polish (WS list): built, merging on 24 December on Kevin's word.
 - Lost guild invite requests: fixed and live (#1916, bot on a838e55 since 23 December, 9:58 PM Toronto). Left: two older requests that were probably ticked off by mistake; Kevin asks those players.
 - That same redeploy holds #1891 to #1897, #1904, #1906 and #1907, so the website items WP5 to WP13 below that say "live after the next bot redeploy" are on the running bot.
-- Ways Guilded could earn money (companion, addon, website, bot): the plan is written, nothing changed. Waits for Kevin: take the coffee tip request off the addon's settings page, since that research found Blizzard's addon policy allows such requests only outside the game. It would go in 10.4.0.
+- Ways Guilded could earn money (companion, addon, website, bot): the plan is written. The tip request is off the addon's settings page since 10.4.0 (#1940): Blizzard's addon policy allows such requests only outside the game.
 - Trash Pull (launch 1.2.0, art, screens, sign-in bonuses): [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md), kept by its own channel. GoldCandle's shows: Trading-Wow `media/ROADMAP.md`.
 
 ## Phone app changes for the website and leaderboards — requested 23 December 2026 (Kevin: "after the mahor guilded mobile app updates, when everything done analyse what we can use to update the website, leaderboards etc from the mobile application and all changes we did")

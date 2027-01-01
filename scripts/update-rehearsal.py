@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Temporary (never merged): the 1.3.5 store code gets the art update from Expo's real service, on a slow test phone. Usage: PACKAGE OUT SAVES APK"""
-import importlib.util, io, json, os, re, subprocess, sys, time
+import glob, importlib.util, io, json, shutil, os, re, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
 PKG, OUT, SAVES, APK = sys.argv[1:5]
 sys.argv = ["x"]
@@ -112,7 +112,7 @@ root(); shell("wm size 1080x1920; wm density 420; settings put global auto_time 
 def rx(): return sum(int(l.split(":")[1].split()[0]) for l in shell("cat /proc/net/dev").splitlines() if ":" in l and not l.strip().startswith("lo:"))
 def ready():
     f = shell(f"find /data/data/{PKG} -name 'updates.db' 2>/dev/null | tail -1").strip()
-    return bool(f) and "|1|" in shell(f"sqlite3 {f} \"select 'x', status, 1 from updates where hex(id) like '01A2CD%'\"")
+    return bool(f) and "|1|" in shell(f"sqlite3 {f} \"select 'x', status, 1 from updates where hex(id) = '{UPDATE}'\"")
 def line(kbit, ms):
     open("/tmp/line", "w").write(f"{kbit} {ms}")
     say(f"line {kbit} kbit/s, {ms} ms, measured:", subprocess.run(["curl", "-s", "-x", "http://127.0.0.1:3128", "-m", "60", "-r", "0-300000", "-o", "/dev/null", "-w", "%{size_download} bytes in %{time_total} s", "https://registry.npmjs.org/react-native/-/react-native-0.70.0.tgz"], capture_output=True, text=True).stdout)
@@ -123,14 +123,55 @@ def slow(name, speed, delay):
         if ready(): done = round(time.time() - t0); break
         time.sleep(2)
     got = (rx() - r0) / 1024; say(f"  {name}: update on the phone after {done} s, {got:.0f} KB received in {time.time() - t0:.0f} s = {got * 8 / (time.time() - t0):.0f} kbit/s on average")
-    for n in (2, 3, 4):
+    for n in (2, 3):
         stop(); r0 = rx(); opening(f"{name}-{n}", 14, False); say(f"  {name} open {n}: {(rx() - r0) / 1024:.0f} KB received")
-adb("install", "-r", "-g", APK); shell("logcat -G 16M"); line(0, 0)
-for _ in range(6):
-    net(False); net(True); time.sleep(10); shell(f"pm clear {PKG}"); opening("z-net", 20, False)
-    if ready(): break
-else: say("::error::the test phone has no internet"); sys.exit(4)
-for name, speed, delay in (("10mbit", 10000, 40), ("3mbit", 3000, 80), ("1mbit", 1000, 120), ("300kbit", 300, 200)):
-    part(f"slow line {name}", lambda: slow(name, speed, delay))
+UPDATE = "none"
+def served():
+    got = subprocess.run(["curl", "-s", "-H", "expo-platform: android", "-H", "expo-runtime-version: 1.3.5", "-H", "expo-protocol-version: 1", "-H", "expo-api-version: 1", "-H", "accept: multipart/mixed,application/expo+json,application/json", "-H", "expo-channel-name: game-rehearsal", "https://u.expo.dev/" + os.environ["EAS_GAME_PROJECT_ID"]], capture_output=True).stdout.decode("utf8", "replace")
+    return re.search(r'"id":"([0-9a-f-]{36})"', got)[1].replace("-", "").upper()
+def film(name, seconds, size="540x960"):
+    shell("rm -f /sdcard/f.mp4"); return subprocess.Popen(["adb", "shell", f"screenrecord --size {size} --bit-rate 4000000 --time-limit {seconds} /sdcard/f.mp4"])
+def look(name, p):
+    """every picture of the film with its time: L brightness (0 to 255), r richness. Black is L under 12"""
+    p.wait(timeout=120); f = os.path.join(OUT, f"{name}.mp4"); adb("pull", "/sdcard/f.mp4", f); d = f"/tmp/film-{name}"; shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    info = subprocess.run(["ffmpeg", "-i", f, "-vsync", "0", "-vf", "scale=135:240,showinfo", f"{d}/%04d.png"], capture_output=True, text=True).stderr
+    times = [float(x) for x in re.findall(r"pts_time:([0-9.]+)", info)]; rows = []
+    for t, q in zip(times, sorted(glob.glob(d + "/*.png"))):
+        im = Image.open(q).convert("RGB"); st = ImageStat.Stat(im); rows.append((t, sum(st.mean) / 3, sum(st.stddev) / 3, im))
+    black = 0.0
+    for a, b in zip(rows, rows[1:]): black += (b[0] - a[0]) if a[1] < 12 else 0
+    say(f"FILM {name}: black for {black:.2f} s in all |", " ".join(f"{t:.2f}:L{l:.0f}r{r:.0f}" for t, l, r, _ in rows[:60]))
+    sheet = Image.new("RGB", (135 * 10, 262 * 4))
+    from PIL import ImageDraw
+    for i, (t, l, r, im) in enumerate(rows[:40]): sheet.paste(im, (135 * (i % 10), 262 * (i // 10) + 20)); ImageDraw.Draw(sheet).text((135 * (i % 10) + 4, 262 * (i // 10) + 4), f"{t:.2f} s", fill="white")
+    sheet.save(os.path.join(OUT, f"sheet-{name}.jpg"), quality=80)
+def start(name):
+    """the first seconds of a fight, from the tap on PULL!, in a game opened afresh without internet"""
+    put("young"); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); time.sleep(22)
+    button = next(((x, y) for t, x, y in texts() if t.startswith("PULL!")), (540, 1560)); p = film(name, 12); time.sleep(1.5); tap(*button); look(name, p); alive(name)
+def during(name):
+    """on a 1 Mbit/s line, a new player: the hub, then a fight while the update is still coming down"""
+    net(False); shell(f"pm clear {PKG}"); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); time.sleep(15); put("young"); line(0, 0); net(True); line(1000, 120); p = film(name + "-open", 20, "360x640"); time.sleep(1); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); look(name + "-open", p)
+    got = texts(); button = next(((x, y) for t, x, y in got if t.startswith("PULL!")), None); say(name, "after 20 s the page reads:", " | ".join(t for t, _, _ in got)[:200], "| update in:", ready())
+    if not button: return
+    p = film(name + "-fight", 15); time.sleep(1.5); tap(*button); look(name + "-fight", p); say(name, "update in after the fight film:", ready()); alive(name)
+BEFORE, AFTER = APK, APK.replace("before.apk", "after.apk")
+def put_on(apk):
+    adb("uninstall", PKG, check=False); adb("install", "-g", apk); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); time.sleep(20); stop()
+shell("logcat -G 16M"); line(0, 0); adb("install", "-g", BEFORE)
+net(False)
+for turn in (1, 2, 3):
+    for which, apk in (("before", BEFORE), ("after", AFTER)):
+        put_on(apk); part(f"fight start {which} {turn}", lambda: start(f"fight-{which}-{turn}"))
+publish("new"); UPDATE = served(); say("the update served:", UPDATE)
+for which, apk in (("before", BEFORE), ("after", AFTER)):
+    line(0, 0); put_on(apk)
+    for _ in range(6):
+        net(False); net(True); time.sleep(10); shell(f"pm clear {PKG}"); opening("z-net", 20, False)
+        if ready(): break
+    else: say("::error::the test phone has no internet"); sys.exit(4)
+    for name, speed, delay in (("full", 0, 0), ("10mbit", 10000, 40), ("1mbit", 1000, 120), ("1mbit-again", 1000, 120), ("300kbit", 300, 200)):
+        part(f"{which}: new player, line {name}", lambda: slow(f"{which}-{name}", speed, delay))
+    part(f"{which}: a fight while the update comes down", lambda: during(f"{which}-during"))
 line(0, 0)
 log = adb("logcat", "-d", "-v", "threadtime", check=False); say("crashes in the last log:", len([l for l in log.splitlines() if walk.smoke.CRASH.search(l) and PKG in l]))

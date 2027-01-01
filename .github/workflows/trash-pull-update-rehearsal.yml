@@ -1,6 +1,6 @@
-name: Trash Pull update rehearsal (temporary, never merged)
-# Rehearses the art update on a test phone through Expo's real service. The only channel it can write is game-rehearsal, which only
-# the test build made here reads: no store build, tester or player does. Google Play is not involved.
+name: Trash Pull start-up times (temporary, never merged)
+# Times the first open on slow internet and the start of a fight on a weak test phone, before and after the 1.3.6 start-up fixes.
+# The only channel it can write is game-rehearsal, which only the test builds made here read. Google Play is not involved.
 on:
   push:
     branches: ["trash-pull-update-rehearsal"]
@@ -13,44 +13,73 @@ env:
   # off the live game server
   EXPO_PUBLIC_COOP_RELAY: ws://127.0.0.1:9/never
   EXPO_PUBLIC_GUILDED_WEB_URL: http://127.0.0.1:9
-  OLD: 8c47691312ff696a99e6eb118adc5e823c66f312
-  NEW: 162ac98cae9cb89f3d8098408c6277fb5dd8e3b3
+  BEFORE: 9d68e82b48e9a3d84bcc2c810595bf4f53937648
+  AFTER: 675326d3c7a4ec1b7a64f916bd371fe73e390755
 jobs:
-  phone:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 60
+    strategy: { matrix: { which: [before, after] } }
+    env:
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ matrix.which == 'before' && env.BEFORE || env.AFTER }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+        working-directory: mobile
+      - name: Read the channel game-rehearsal instead of game
+        working-directory: mobile
+        run: |
+          python3 - <<'E'
+          p='app.config.js'; s=open(p).read(); a="      ...(projectId ? { url: `https://u.expo.dev/${projectId}` } : {}),\n"; assert s.count(a)==1
+          open(p,'w').write(s.replace(a, a+"      requestHeaders: { 'expo-channel-name': 'game-rehearsal' },\n"))
+          E
+          npx --no-install expo config --type public --json | node -e 'const c=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(c.version,JSON.stringify(c.updates));if(c.updates.requestHeaders["expo-channel-name"]!=="game-rehearsal")process.exit(1)'
+      - run: npx --no-install expo prebuild --platform android --no-install --clean
+        working-directory: mobile
+      - run: find mobile/android/app/src/main/assets -name '*.ttf' | grep . || echo no built-in font
+      - run: grep -n "expo.modules.updates" mobile/android/app/src/main/AndroidManifest.xml
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: mobile/android
+      - run: mkdir -p apk && cp mobile/android/app/build/outputs/apk/release/*.apk apk/${{ matrix.which }}.apk && ls -l apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "startup-${{ matrix.which }}", path: apk, retention-days: 3 }
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
     env: { MODE: update, EMU_ARGS: "-cores 2 -memory 2048 -http-proxy http://127.0.0.1:3128" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: "${{ env.OLD }}", path: old, persist-credentials: false }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: claude/trash-pull-1-3-5-update, path: new, persist-credentials: false }
+        with: { ref: "${{ env.AFTER }}", path: new, persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm, cache-dependency-path: old/mobile/package-lock.json }
-      - name: How big is the answer to "is there an update"
-        run: |
-          H=(-H "expo-platform: android" -H "expo-runtime-version: 1.3.5" -H "expo-protocol-version: 1" -H "expo-api-version: 1" -H "accept: multipart/mixed,application/expo+json,application/json")
-          U=https://u.expo.dev/$EAS_GAME_PROJECT_ID
-          for c in game game-rehearsal; do for e in identity gzip br zstd; do curl -s "${H[@]}" -H "expo-channel-name: $c" -H "accept-encoding: $e" -o /tmp/m -w "$c $e: %{http_code} %{size_download} bytes in %{time_total} s\n" $U; done; done
-          curl -s "${H[@]}" -H "expo-channel-name: game-rehearsal" $U | grep -a -o '"id":"[^"]*"' | head -1 | tee /tmp/id; ID=$(cut -d'"' -f4 /tmp/id)
-          curl -s "${H[@]}" -H "expo-channel-name: game-rehearsal" -H "expo-current-update-id: $ID" -o /tmp/m -w "same update already on the phone: %{http_code} %{size_download} bytes\n" $U; head -c 300 /tmp/m
-          for c in game game-rehearsal; do curl -s "${H[@]}" -H "expo-channel-name: $c" $U -o /tmp/$c; python3 - $c <<'E'
-          import re,json,sys,hashlib
-          t=open('/tmp/'+sys.argv[1],encoding='utf8',errors='replace').read(); m=json.JSONDecoder().raw_decode(t[t.index('{"id"'):])[0]
-          print("SERVED", sys.argv[1], m["id"], m["createdAt"], m["runtimeVersion"], "code", m["launchAsset"]["hash"], len(m["assets"]), "pictures", hashlib.sha256("".join(sorted(a["hash"] for a in m["assets"])).encode()).hexdigest()[:16])
-          E
-          done
+        with: { node-version: 24, cache: npm, cache-dependency-path: new/mobile/package-lock.json }
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: for i in $(seq 1 60); do gh run download 53002514080 -R $GITHUB_REPOSITORY -n rehearsal-apk -D apk 2>/dev/null && break; sleep 30; done; ls -l apk  # the test build of 1.3.5's own commit, made by the run before this one
-      - run: pip install --user pillow || pip install --user --break-system-packages pillow
-      - name: Rehearse
+        run: for w in before after; do gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n startup-$w -D apk; done; ls -l apk
+      - name: Make an update as big as the real one (79 pictures, 1.9 MB, and the code)
+        run: |
+          set -euo pipefail; ls -l apk
+          python3 - <<'E'
+          import glob, os
+          files = sorted(f for e in ("png", "webp", "jpg") for f in glob.glob("new/mobile/assets/**/*." + e, recursive=True) if 12000 < os.path.getsize(f) < 40000 and "/game/" not in f)
+          take = files[::max(1, len(files) // 79)][:79]; print(len(take), "pictures", sum(map(os.path.getsize, take)) // 1024, "KB")
+          for f in take: open(f, "ab").write(b"rehearsal")
+          E
+          cd new/mobile && npm ci --no-audit --no-fund >/dev/null && npx --no-install expo export --platform android --output-dir dist > /tmp/export.log 2>&1 || { tail -20 /tmp/export.log; exit 1; }; du -sh dist
+      - run: (pip install --user pillow || pip install --user --break-system-packages pillow) && (which ffmpeg || sudo apt-get install -y -qq ffmpeg)
+      - name: Measure
         env: { RAW: "${{ secrets.EXPO_TOKEN }}" }
         run: |
           EXPO_TOKEN=$(printf '%s' "$RAW" | tr -d '\r\n\t '); echo "::add-mask::$EXPO_TOKEN"; export EXPO_TOKEN REHEARSAL_ROOT="$PWD"; unset RAW
           nohup python3 scripts/slow-proxy.py > /tmp/proxy.log 2>&1 &
-          bash scripts/phone-emulator.sh "$PWD/apk/new.apk" top.kcaron.trashpull out-update
+          bash scripts/phone-emulator.sh "$PWD/apk/before.apk" top.kcaron.trashpull out-update
       - if: always()
         env: { T: "${{ github.token }}" }
         run: bash scripts/phone-publish.sh update

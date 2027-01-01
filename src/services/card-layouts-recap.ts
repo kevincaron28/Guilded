@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { ACCENTS, CARD_H, CARD_W, CardCanvas, GOOD, INK, SUB, type AccentKey, type EmblemKind } from "./card-kit.js";
+import { ACCENTS, CARD_H, CARD_W, CardCanvas, GOOD, INK, MIN_TEXT_PX, SUB, type AccentKey, type EmblemKind } from "./card-kit.js";
 import type { RenderedCard } from "./card-layouts-next.js";
 
 /**
@@ -12,7 +12,8 @@ import type { RenderedCard } from "./card-layouts-next.js";
  */
 export interface BodyRow { name: string; color?: string | undefined; sub?: string | undefined; right?: string | undefined; rightColor?: string | undefined; /** Inner markup of a 64 x 64 badge. */ icon?: string | undefined }
 export interface BodySection { title?: string | undefined; rows: BodyRow[]; /** Rows not shown by the caller, drawn as "+N <moreLabel>". */ more?: number | undefined; moreLabel?: string | undefined; /** Relative column width (default 1). */ weight?: number | undefined;
-  /** A lone list that is longer than its panel continues in a second one instead of being cut. */ wrap?: boolean | undefined }
+  /** A lone list that is longer than its panel continues in a second one instead of being cut. */ wrap?: boolean | undefined;
+  /** Rows may stand closer together (set by wrapSection). */ dense?: boolean | undefined }
 export interface BodyTile { value: string; label: string; color?: string | undefined }
 export interface BodyCardSpec {
   type: AccentKey; emblem: EmblemKind; label: string; title: string;
@@ -136,13 +137,13 @@ export function renderBodyCard(spec: BodyCardSpec): Promise<RenderedCard> {
       y += 78 + 12; end = y;
     }
     const asked = (spec.sections ?? []).filter((s) => s.rows.length || s.more).slice(0, 3);
-    const sections = asked.length === 1 && asked[0]!.wrap ? wrapSection(asked[0]!, bottom - y - 50) : asked;
+    const sections = asked.length === 1 && asked[0]!.wrap ? await wrapSection(c, asked[0]!, bottom - y - 50) : asked;
     if (sections.length) {
       const gap = 24, weights = sections.map((s) => s.weight ?? 1), total = weights.reduce((a, b) => a + b, 0);
       const widths = weights.map((w) => Math.floor(((FULL_W - gap * (sections.length - 1)) * w) / total));
       const titled = sections.some((s) => s.title), header = titled ? 42 : 8, avail = bottom - y - header - 8;
       const icons = sections.some((s) => s.rows.some((r) => r.icon)), withSub = sections.some((s) => s.rows.some((r) => r.sub));
-      const minPitch = icons || withSub ? ROW_TALL : ROW_SHORT, capacity = Math.max(1, Math.floor(avail / minPitch));
+      const minPitch = icons || withSub ? (sections.some((s) => s.dense) ? ROW_DENSE : ROW_TALL) : ROW_SHORT, capacity = Math.max(1, Math.floor(avail / minPitch));
       // A section longer than the room shows its first rows and one "+N more" row; the rest were already counted by the caller.
       const prepared = sections.map((s) => {
         let rows = s.rows, more = s.more ?? 0;
@@ -163,7 +164,7 @@ export function renderBodyCard(spec: BodyCardSpec): Promise<RenderedCard> {
         c.rect(x, y, w, panelH, "none", { rx: 12, stroke: "#ffffff", strokeWidth: 1 });
         if (section.title) await c.text(section.title, x + 18, y + 8, { size: 26, face: "bold", color: tint, maxW: w - 36 });
         const rowsTop = y + header;
-        for (const [ri, row] of section.rows.entries()) await drawRow(c, row, x, rowsTop + ri * pitch, w, pitch, ri % 2 === 1);
+        for (const [ri, row] of section.rows.entries()) await drawRow(c, row, x, rowsTop + ri * pitch, w, pitch, ri % 2 === 1, section.dense);
         if (section.more) await drawRow(c, { name: `+${section.more}${section.moreLabel ? ` ${section.moreLabel}` : ""}`, color: SUB }, x, rowsTop + section.rows.length * pitch, w, pitch, section.rows.length % 2 === 1);
         x += w + gap;
       }
@@ -177,26 +178,36 @@ export function renderBodyCard(spec: BodyCardSpec): Promise<RenderedCard> {
   })();
 }
 
-/** Room one row needs: with a line under the name or an icon, or the name alone. */
-const ROW_TALL = 64, ROW_SHORT = 44;
+/** Room one row needs: with a line under the name or an icon, the same set closer (a list continued in a second panel), or the name alone. */
+const ROW_TALL = 64, ROW_DENSE = 58, ROW_SHORT = 44;
+/** Whether every row reads whole in a panel `w` wide: nothing in it would end in an ellipsis (the same room as drawRow). */
+async function readsWhole(c: CardCanvas, rows: BodyRow[], w: number): Promise<boolean> {
+  for (const r of rows) {
+    const room = w - 34 - (r.icon ? ROW_TALL - 10 + 12 : 0), right = r.right ? Math.min(170, Math.floor(room * 0.45), await c.width(r.right, 30, "bold")) + 14 : 0;
+    if (await c.width(r.name, MIN_TEXT_PX, "bold") > room - right || (r.sub && await c.width(r.sub, 24) > room)) return false;
+  }
+  return true;
+}
 /**
- * One list that is longer than its panel (a party of five beside the run's figures) continues in a second panel. A list too long for two
- * panels drops the line under each name, and what still does not fit is counted in a last "+N" row: a name is never left out silently.
+ * One list that is longer than its panel (five achievements under the figures) continues in a second panel. Nothing a shorter list would
+ * have shown is given up for it: the line under each name stays, and a list with a row too long for half the card keeps its one wide
+ * panel. What does not fit is counted in a last "+N" row: a name is never left out silently.
  */
-function wrapSection(section: BodySection, avail: number): BodySection[] {
-  const fits = (rows: BodyRow[]) => Math.max(1, Math.floor(avail / (rows.some((r) => r.icon || r.sub) ? ROW_TALL : ROW_SHORT)));
+async function wrapSection(c: CardCanvas, section: BodySection, avail: number): Promise<BodySection[]> {
+  const tall = section.rows.some((r) => r.icon || r.sub), capacity = (pitch: number) => Math.max(1, Math.floor(avail / pitch));
   let rows = section.rows, more = section.more ?? 0;
   const lines = () => rows.length + (more ? 1 : 0);
-  if (lines() <= fits(rows)) return [section];
-  if (lines() > 2 * fits(rows)) rows = rows.map((r) => ({ ...r, sub: undefined }));
-  const room = fits(rows);
-  if (lines() > 2 * room) { const keep = Math.max(1, 2 * room - 1); more += rows.length - keep; rows = rows.slice(0, keep); }
+  if (lines() <= capacity(tall ? ROW_TALL : ROW_SHORT)) return [section];
+  const room = capacity(tall ? ROW_DENSE : ROW_SHORT), panels = await readsWhole(c, rows, Math.floor((FULL_W - 24) / 2)) ? 2 : 1;
+  if (lines() > panels * room) { const keep = Math.max(1, panels * room - 1); more += rows.length - keep; rows = rows.slice(0, keep); }
+  const rest = more ? { more, moreLabel: section.moreLabel } : { more: undefined };
+  if (panels === 1) return [{ ...section, rows, ...rest, dense: true }];
   const left = Math.min(room, Math.ceil(lines() / 2));
-  return [{ ...section, rows: rows.slice(0, left), more: undefined }, { rows: rows.slice(left), ...(more ? { more, moreLabel: section.moreLabel } : {}) }];
+  return [{ ...section, rows: rows.slice(0, left), more: undefined, dense: true }, { rows: rows.slice(left), ...rest, dense: true }];
 }
 
-async function drawRow(c: CardCanvas, r: BodyRow, x: number, y: number, w: number, pitch: number, zebra: boolean): Promise<void> {
-  const big = pitch >= 72, nameSize = big ? 34 : 30, subSize = big ? 26 : 24, rightSize = big ? 34 : 30;
+async function drawRow(c: CardCanvas, r: BodyRow, x: number, y: number, w: number, pitch: number, zebra: boolean, shrink = false): Promise<void> {
+  const big = pitch >= 72, nameSize = big ? 34 : r.sub && pitch < ROW_TALL - 2 ? 27 : 30, subSize = big ? 26 : 24, rightSize = big ? 34 : 30;
   if (zebra) c.rect(x + 6, y, w - 12, pitch - 2, "#ffffff", { opacity: 0.05, rx: 8 });
   const nameH = Math.round(nameSize * 1.15), subH = Math.round(subSize * 1.15), content = r.sub ? nameH + subH : nameH;
   const top = y + Math.max(0, Math.round((pitch - content) / 2)) - 1;
@@ -204,7 +215,7 @@ async function drawRow(c: CardCanvas, r: BodyRow, x: number, y: number, w: numbe
   if (r.icon) c.raw(`<svg x="${x + 14}" y="${y + Math.round((pitch - iconSize) / 2)}" width="${iconSize}" height="${iconSize}" viewBox="0 0 64 64">${r.icon}</svg>`);
   let rightW = 0;
   if (r.right) { const t = await c.text(r.right, x + w - 16, top, { size: rightSize, face: "bold", color: r.rightColor ?? INK, anchor: "r", maxW: Math.min(170, Math.floor(room * 0.45)) }); rightW = t.w + 14; }
-  await c.text(r.name, tx, top, { size: nameSize, face: "bold", color: r.color ?? INK, maxW: Math.max(60, room - rightW), ellipsis: true });
+  await c.text(r.name, tx, top, { size: nameSize, face: "bold", color: r.color ?? INK, maxW: Math.max(60, room - rightW), ellipsis: !shrink }); // in a continued list a long name is drawn smaller, not cut
   if (r.sub) await c.text(r.sub, tx, top + nameH, { size: subSize, color: SUB, maxW: room, ellipsis: true });
 }
 

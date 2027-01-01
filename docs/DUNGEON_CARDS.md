@@ -49,3 +49,7 @@ The death heat map draws on an accurate map of the floor, traced from where memb
   - The view frames the walked area and the deaths at the map's 3:2 shape (`mapView`), and the party rows tighten so the map gets a taller box.
   - Until then, the box is translucent over the painted scene (or uses a `site/dungeon-maps/` file when one exists).
 - Samples: `docs/cards/dungeon-map-*.png`, from `npx tsx scripts/render-dungeon-maps.ts`. Their walked cells are **synthetic** (rooms joined by corridors), to show the renderer; real outlines appear once members' runs are recorded.
+
+## The run page's picture
+
+The website's run page (and the preview of a pasted run link) uses the same layout, built by `src/services/run-page-card.ts` from the public run. It keeps everything the page's earlier plain card said: pace, score scale, level bracket, party size and levels, bosses, and each player's role and class. A party over five stands in two columns, so up to twelve names show; a longer one ends in the count of the rest. It shows the run's own score, never a member's season score, and a hidden player stays hidden.

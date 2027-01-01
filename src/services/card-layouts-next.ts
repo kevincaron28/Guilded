@@ -212,6 +212,8 @@ export interface DungeonPartyRow {
   level?: number | undefined; gain?: number | undefined; total?: string | undefined;
   /** A player of the posting guild: the row gets a soft gold highlight (outsiders stay neutral). */
   member?: boolean | undefined;
+  /** The class in words (the website's run page only). */
+  className?: string | undefined;
   /** 20 Nov 2026: the player's round portrait (the Armory picture, added at delivery); drawn left of the role emblem in a dungeon party table. */
   portrait?: Buffer | undefined;
 }
@@ -239,6 +241,8 @@ export interface DungeonCardSpec {
   map?: DungeonMapSpec | undefined;
   /** A PvP group: the PvP icon, the party in two columns (role icon, name in class colour, level) and the waiting list as one line under them. */
   pvp?: { waiting?: string | undefined; levelLabel: string } | undefined;
+  /** The website's run page: column words; the party has a class column, and a party over five stands in two columns so every name shows. */
+  page?: { level: string; className: string; guild: string; more: string } | undefined;
   strip?: string | undefined;
   art: Buffer;
 }
@@ -261,6 +265,7 @@ export function renderDungeonCard(spec: DungeonCardSpec): Promise<RenderedCard> 
     if (spec.reason) { await c.text(spec.reason, x, y, { size: 26, color: SUB, maxW: colW }); y += 32; }
     let faces: PartyFace[] = [];
     if (spec.pvp) await drawPvpParty(c, spec, y, x, colW);
+    else if (spec.page) await drawPageParty(c, spec.party, spec.page, y, x);
     else faces = await drawDungeonParty(c, spec, y, x, colW);
     if (spec.strip) await c.text(spec.strip, x, 575, { size: 26, color: SUB, maxW: CARD_W - 112 });
     const done = await c.finish([{ input: await fitted(spec.art), left: 0, top: 0 }]);
@@ -337,6 +342,44 @@ async function drawDungeonParty(c: CardCanvas, spec: DungeonCardSpec, top: numbe
     y = by + pitch;
   }
   return placed;
+}
+
+/** Most names a website run card can show; a longer party ends in one "+N more" row. */
+const PAGE_NAMES = 12;
+/** The website's run page party. Up to five: one table (role, name, level, class, guild). More: two columns (role, name, class and level). Names shrink before they are cut. */
+async function drawPageParty(c: CardCanvas, all: DungeonPartyRow[], words: NonNullable<DungeonCardSpec["page"]>, top: number, x: number): Promise<void> {
+  const used = new Set<string>(), W = CARD_W - 2 * x;
+  if (all.length <= 5) {
+    const levelR = x + 480, classX = levelR + 30, guildX = classX + 200, bodyTop = top + 44, pitch = Math.min(all.length <= 2 ? 64 : all.length === 3 ? 58 : 50, Math.floor((TABLE_END - bodyTop) / Math.max(1, all.length)));
+    c.rect(x - 14, top - 4, W + 28, 48 + all.length * pitch + 2, "#000", { opacity: 0.66, rx: 12 });
+    const head = { size: 24, color: SUB } as const;
+    await c.text(words.level, levelR, top + 4, { ...head, anchor: "r", maxW: 60 });
+    await c.text(words.className, classX, top + 4, { ...head, maxW: 180 });
+    await c.text(words.guild, guildX, top + 4, { ...head, maxW: x + W - guildX });
+    c.rect(x, top + 34, W, 2, "#ffffff", { opacity: 0.22 });
+    for (const [i, p] of all.entries()) {
+      const row = bodyTop + i * pitch, y = row + (pitch - 44) / 2;
+      if (i % 2 === 1) c.rect(x - 10, row - 2, W + 20, pitch - 2, "#ffffff", { opacity: 0.05, rx: 8 });
+      if (p.role) c.raw(await roleEmblem(p.role, "painted", x, y, 38, used));
+      await c.text(p.name, x + 50, y + 4, { size: 30, face: "bold", color: p.color, maxW: 370 });
+      await c.text(p.level === undefined ? "?" : String(p.level), levelR, y + 5, { size: 28, color: INK, anchor: "r", maxW: 52 });
+      await c.text(p.className ?? "?", classX, y + 5, { size: 28, color: INK, maxW: 180 });
+      const guild = guildTag(p.guild, 28).replace(/^<|>$/g, "");
+      await c.text(guild || "—", guildX, y + (guild ? 6 : 18), { size: 26, color: SUB, maxW: x + W - guildX }); // a dash's box is only as tall as the dash
+    }
+    return;
+  }
+  const shown: DungeonPartyRow[] = all.length > PAGE_NAMES ? [...all.slice(0, PAGE_NAMES - 1), { name: `+${all.length - PAGE_NAMES + 1} ${words.more}`, color: SUB }] : all;
+  const perCol = Math.ceil(shown.length / 2), gap = 24, w = (W - gap) / 2, y0 = top + 6, pitch = Math.min(52, Math.floor((TABLE_END - y0) / perCol));
+  c.rect(x - 14, y0 - 6, W + 28, perCol * pitch + 8, "#000", { opacity: 0.66, rx: 12 });
+  for (const [i, p] of shown.entries()) {
+    const cx = x + Math.floor(i / perCol) * (w + gap), slot = i % perCol, row = y0 + slot * pitch, y = row + (pitch - 42) / 2;
+    if (slot % 2 === 1) c.rect(cx - 8, row - 1, w + 16, pitch - 2, "#ffffff", { opacity: 0.05, rx: 8 });
+    if (p.role) c.raw(await roleEmblem(p.role, "painted", cx, y, 38, used));
+    const side = i === PAGE_NAMES - 1 && shown !== all ? "" : [p.className, p.level].filter((part) => part !== undefined).join(" · ");
+    const right = side ? await c.text(side, cx + w, y + 6, { size: 24, color: INK, anchor: "r", maxW: 200 }) : { w: 0 };
+    await c.text(p.name, cx + 50, y + 4, { size: 30, face: "bold", color: p.color, maxW: w - 64 - right.w });
+  }
 }
 
 /** The PvP group's party: two columns, filled column by column, so a group of ten shows every name; the waiting list is one line under them. */

@@ -1,7 +1,7 @@
 import { cardArtPlain, cardBackdropArt as paintedArt, type BackdropVariant, type CardBackdrop } from "./card-backdrop.js";
 import { plainArt } from "./card-layouts-recap.js";
 import { renderGenericCard, renderRecapKind } from "./card-next-recap.js";
-import { renderBannerCard, renderDungeonCard, renderResultCard, type CardSpecLadderRow, type DungeonPartyRow, type NextCardSpec } from "./card-layouts-next.js";
+import { renderBannerCard, renderDungeonCard, renderResultCard, type CardSpecLadderRow, type DungeonCardSpec, type DungeonPartyRow, type NextCardSpec } from "./card-layouts-next.js";
 import { GOOD } from "./card-kit.js";
 import { dungeonBackdrop } from "./dungeon-backdrop.js";
 import { BG_PARTY_LABEL } from "./end-cards.js";
@@ -103,8 +103,21 @@ async function dataCard(card: ScoreCard): Promise<Buffer | null> {
 }
 
 
+const ROLE_MARK = { TANK: "tank", HEALER: "healer", DPS: "dps" } as const;
+/** The website's run page picture: the Discord layout with everything the page's card has always said. Exported for the test that nothing on it is cut. */
+export async function pageCardSpec(card: ScoreCard, page: NonNullable<NonNullable<ScoreCard["dungeon"]>["page"]>): Promise<DungeonCardSpec> {
+  const visual = card.dungeon!, time = card.stats[0], parts = tail(card.subtitle).filter((p) => !isDate(p));
+  return {
+    label: [tail(card.eyebrow).at(-1) ?? "", ...parts].filter(Boolean).join(" · ").toUpperCase(), title: card.title,
+    hero: time?.value ?? "—", heroNote: time?.note, facts: [page.facts], reason: page.detail, strip: page.strip,
+    party: visual.party.map((m) => ({ name: m.name, color: m.color, role: m.role ? ROLE_MARK[m.role] : undefined, level: m.level, guild: m.guildName, className: m.className })),
+    page: { level: page.levelLabel, className: page.classLabel, guild: visual.guildLabel, more: visual.moreLabel }, art: await dungeonBackdrop(visual.theme)
+  };
+}
+
 async function dungeonCard(card: ScoreCard): Promise<Buffer | null> {
   const visual = card.dungeon!;
+  if (visual.page) return (await renderDungeonCard(await pageCardSpec(card, visual.page))).png;
   const art = visual.pvp ? (await cardBackdropArt({ kind: "battleground", key: "default" }, "wide")) ?? await dungeonBackdrop(visual.theme) : await dungeonBackdrop(visual.theme);
   const parts = tail(card.subtitle), date = parts.find(isDate), difficulty = parts.filter((p) => !isDate(p)).join(" · ");
   const stat = (i: number) => card.stats[i];

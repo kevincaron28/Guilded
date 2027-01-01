@@ -50,18 +50,22 @@ compared with their class, all at once from 20 runs of it; tanks and healers nev
 | Tank | share of the damage taken, interrupts | clear time, party deaths, avoidable damage |
 
 - **Few runs of a class:** up to 10 runs the class does not count, from 20 only the class does, and in between both places are mixed
-  (`classShare`: 15 runs = half and half). The old rule switched at once at 20 runs. In a made-up season (the class mix of the real runs, 200
-  seasons, `scripts/role-grade-class-sim.ts`) the run that completes a class moved a grade by up to @OLD points with a switch and @NEW with the mix.
+  (`classShare`: 15 runs = half and half). The old rule switched at once at 20 runs. In 40 made-up seasons with the class mix of the real
+  runs (`npm run grades:class-check -- --sample`), one more run of a class moved a DPS grade of that class by up to 50 points with a switch, and
+  by up to 12 with the mix.
 - **A part the class cannot do** (`src/services/class-abilities.ts`, with sources): paladins, hunters and druids have no interrupt in WoW
   Forever, and a mage has none below level 24, for example. The part is left out and the others share its weight. Before, they got the
   lowest place on it: at most 90 for a DPS of these classes. All four healing classes have a dispel, but not for the same things (a druid
   removes curses and poisons, a priest magic and diseases), which comparing within the class settles.
-- Interrupts and dispels count once 10 players of the group have a class that can do them.
+- With fewer than 20 players in the group whose class can interrupt (or dispel), that part weighs less for them too: 5 of them, a quarter.
 - **Stored:** `DungeonRunPlayer.roleGradeClassOf`, the runs of the own class among those compared, counted up to 20 (migration
   20270519120000_role_grade_class). `roleGradeOf` is now always the runs of the role. Both are written by the next regrade after the update.
 - **Shown:** "Compared with: Own class / Partly own class / All tanks" on the role boards (and `compared` in roles.json), character pages,
   run pages and the phone app's role boards. A board row averages several dungeons, so it can read "Own class in 2 of 3".
 - The specialization is not used: a run knows it only for players whose own addon sent it.
+- **Runs to test on, 31 December 2026:** the live site counts 37 tank and 36 healer runs with the meter in Stratholme: Service Gate, 18 and 21 in
+  Lower Blackrock Spire, 17 and 17 in Upper Blackrock Spire and Scholomance, 11 and 11 in Stratholme: Main Gate, and 10 or fewer elsewhere. Spread over three or four
+  classes, hardly any class reaches 20 yet, so most grades will read "All tanks", "All healers" or "All DPS" at first. No tank or healer is ranked.
 - Not in this change: the addon's Role grades page text, and any weight. Weights, the tank time part (full clears only) and the 10 and 20
   are looked at again with G8 about 10 January (`npm run grades:class-check` on the server shows both versions side by side, read-only).
 - The dungeon score is based on time and does not change.

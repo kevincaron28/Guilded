@@ -26,7 +26,7 @@ import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity 
 // that group. Clear time and the party's deaths do not depend on it and stay with the whole role. The class counts little by little: nothing
 // up to 10 runs of the class, everything from 20, in between a mix of both places, so a grade does not jump when one more run arrives.
 // A part the class cannot do at all (class-abilities.ts: no interrupt for paladins, hunters and druids) is left out and the other parts
-// share its weight, like any part without data. Below 20
+// share its weight, like any part without data; with fewer than 20 players who can do it, it weighs that much less for the others. Below 20
 // in the whole dungeon the grade is an EARLY one (Kevin's pick of 26 December 2026, "Merge, early at 10"): from 10 runs of the whole
 // dungeon, marked ~ wherever it shows, about 10 points off instead of 7, and never counted on a role board. Grades are recomputed every 15 minutes for the current season (they move a little as
 // more runs arrive, like a parse), and the copies of one run in several guilds get the same grade.
@@ -39,8 +39,6 @@ export const ROLE_GRADE_RULES = {
   /** (Version 4) Runs of the player's own class: above `classFrom` the class starts to count, from `classFull` only the class does. */
   classFrom: 10,
   classFull: 20,
-  /** (Version 4) Interrupts and dispels count once this many players of the group have a class that can do them. */
-  partFrom: 10,
   minMeterSec: 60,
   minPresence: 0.5,
   deathPenalty: 5,
@@ -204,14 +202,16 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
       const value = entry.metrics[metric];
       if (value === undefined) continue;
       const everyone = sortedOf(group, metric);
-      if (everyone.length < (SPARSE.has(metric) ? rules.minCohort : ABILITY.has(metric) ? rules.partFrom : 0)) continue;
+      if (SPARSE.has(metric) && everyone.length < rules.minCohort) continue;
+      // Interrupts and dispels weigh less while few of the group have a class that can do them: fully from minCohort of them, or when all can.
+      const part = share * (ABILITY.has(metric) ? Math.min(1, everyone.length / Math.min(rules.minCohort, size(group))) : 1);
       let place = percentileOf(value, everyone, LOWER_BETTER.has(metric));
       if (own && CLASS_PARTS[entry.role].has(metric)) {
         const mates = sortedOf(own, metric), counts = classShare(mates.length, rules);
         if (counts > 0) place += (percentileOf(value, mates, LOWER_BETTER.has(metric)) - place) * counts;
       }
-      total += place * share;
-      weight += share;
+      total += place * part;
+      weight += part;
     }
     if (weight <= 0) continue;
     const grade = Math.round(Math.min(100, Math.max(0, total / weight - entry.deaths * rules.deathPenalty)));

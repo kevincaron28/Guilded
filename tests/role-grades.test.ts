@@ -404,10 +404,10 @@ describe("(31 December 2026) class in the role grades", () => {
     expect(grades.get(gradeKey("w0", "Tw0"))!.grade).toBe(45); // the fewest interrupts of the 20 who can
     expect(grades.get(gradeKey("w19", "Tw19"))!.grade).toBe(55);
   });
-  it("interrupts wait until 10 of the group can do them", () => {
-    const grades = gradeRuns([...many(16, "p", () => ({ class: "PALADIN" }), () => ({})), ...many(9, "w", (i) => ({ meterInterrupts: i }), () => ({}))]);
-    expect(grades.get(gradeKey("w0", "Tw0"))!.grade).toBe(50);
-    expect(grades.get(gradeKey("w8", "Tw8"))!.grade).toBe(50);
+  it("interrupts weigh less while few of the group can do them", () => {
+    const spread = (warriors: number) => { const grades = gradeRuns([...many(20, "p", () => ({ class: "PALADIN" }), () => ({})), ...many(warriors, "w", (i) => ({ meterInterrupts: i }), () => ({}))]);
+      return grades.get(gradeKey(`w${warriors - 1}`, `Tw${warriors - 1}`))!.grade - grades.get(gradeKey("w0", "Tw0"))!.grade; };
+    expect([2, 10, 20].map(spread)).toEqual([2, 6, 10]);
   });
   it("compares healers with their own class once 20 of its runs compare", () => {
     // Druids heal for less than priests here; the best druid is the best of their class.

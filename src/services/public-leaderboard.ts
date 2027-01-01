@@ -17,7 +17,7 @@ import { issuePersonalCode, type PersonalStore } from "./personal-pairing.js";
 import { GAIN_STEP, MIN_ROLE_RUNS, planImprovements, roleScores, roleSummary, type ImprovementPlan, type RoutePlan } from "./public-guidance.js";
 import { classLabel as classLabelRaw, className as classFromText, factionLabel, FACTIONS, roleLabel, ROLES } from "./recruitment.js";
 import { armoryClassName } from "./armory-sync.js";
-import { loadLostLetters, type LostLetterBook } from "./lost-letters.js";
+import { loadLostLetters, shownParty, type LostLetterBook } from "./lost-letters.js";
 import { guildPageIn, guildPageSections, type GuildPageView } from "./guild-page.js";
 import type { CharacterSheet } from "./armory-profile.js";
 import { characterSheetHtml } from "./armory-sheet-html.js";
@@ -88,6 +88,10 @@ export interface LeaderPlayer { character: string; displayName?: string | null; 
   aliases?: string[];
   /** The player hid their profile (profile-privacy.ts): an anonymous placeholder that is never ranked, searched or linked. */
   hidden?: boolean;
+  /** A second spelling of somebody already in this party (withLostLetters): kept for the scores, left out of every list and count of the party. */
+  repeat?: boolean;
+  /** The spellings this party held the player under, so a grade stored under either is still found. */
+  spellings?: string[];
   /** In-game guild name the uploader saw for this player (optional, arrives with addon 9.3.0): only enriches pages. */
   guild?: string | null }
 /** The name key a ?player= search compares (case, spaces and a doubled first name do not matter); empty for nothing usable. */
@@ -420,7 +424,7 @@ export function dungeonBoards(runs: LeaderRun[], rules: BracketedRules, lang: "e
     fastest: fastest
       .map((run) => ({ runId: run.runId, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
         // A hidden profile is already its anonymous placeholder name here, as on the site's run lists.
-        players: (run.players as LeaderPlayer[]).map((p) => ({ name: p.displayName || p.character, className: p.className ?? null })) }))
+        players: shownParty(run.players as LeaderPlayer[]).map((p) => ({ name: p.displayName || p.character, className: p.className ?? null })) }))
   }));
 }
 
@@ -587,19 +591,34 @@ export function withFullDisplayNames(runs: LeaderRun[]): LeaderRun[] {
     return full === shown ? p : { ...p, displayName: full };
   }) }));
 }
-/** Names the addon cut the first letter off (lost-letters.ts), shown whole. Display only, and never the same name twice in one party. */
+/**
+ * Names the addon cut the first letter off (lost-letters.ts), shown whole. Display only: every player and key stays, so scores and ranks read what
+ * they always read. Two reports of one clear can hold one player under two spellings: the fuller entry is the one shown, the other is marked
+ * `repeat`. Two entries whose classes differ are two people: the second keeps its stored name.
+ */
 export function withLostLetters(runs: LeaderRun[], book: LostLetterBook): LeaderRun[] {
+  const stored = (p: LeaderPlayer) => p.displayName || p.character;
+  const detail = (p: LeaderPlayer) => Number(!!p.className) + Number(!!p.role) + Number(p.level != null);
   return runs.map((run) => {
-    const shown = new Set(run.players.map((p) => (p.displayName || p.character).toLowerCase()));
-    let changed = false;
-    const players = run.players.map((p) => {
-      const name = p.displayName || p.character, full = book.restore(name);
-      if (full === name || shown.has(full.toLowerCase())) return p;
-      shown.add(full.toLowerCase());
-      changed = true;
-      return { ...p, displayName: full };
-    });
-    return changed ? { ...run, players } : run;
+    const whole = run.players.map((p) => book.restore(stored(p))), mended = run.players.map((p, i) => whole[i] !== stored(p));
+    if (!mended.includes(true)) return run;
+    const players: LeaderPlayer[] = [...run.players], shownAt = new Map<string, number>();
+    // Names stored whole come first, so a mended one is always held against the player who bears it.
+    for (const i of [...players.keys()].sort((a, b) => Number(mended[a]) - Number(mended[b]) || a - b)) {
+      const player = players[i]!, name = whole[i]!, id = name.toLowerCase(), at = shownAt.get(id);
+      if (at === undefined) {
+        shownAt.set(id, i);
+        if (mended[i]) players[i] = { ...player, displayName: name };
+        continue;
+      }
+      const other = players[at]!;
+      if (!mended[i] || (player.className && other.className && player.className.toLowerCase() !== other.className.toLowerCase())) continue;
+      const [keep, drop] = detail(player) > detail(other) ? [i, at] : [at, i];
+      players[drop] = { ...players[drop]!, displayName: name, repeat: true };
+      players[keep] = { ...players[keep]!, displayName: name, spellings: [...new Set([other, player].flatMap((p) => p.spellings ?? [p.character]))] };
+      shownAt.set(id, keep);
+    }
+    return { ...run, players };
   });
 }
 const newestFirst = (a: LeaderRun, b: LeaderRun) => b.endedAt.getTime() - a.endedAt.getTime();
@@ -612,6 +631,8 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
   const hiddenSet = options.hideProfiles ? hiddenLookup(database) : null;
   const hiddenNow = (): Promise<HiddenIdentity> => hiddenSet ? hiddenSet.get() : Promise.resolve(NOBODY_HIDDEN);
   const hideRuns = async (list: LeaderRun[]): Promise<LeaderRun[]> => { const hidden = await hiddenNow(); return hidden.users.size ? list.map((run) => hideRunPlayers(run, hidden)) : list; };
+  /** Runs as the pages show them: cut-off letters back, and the players who hid their profile as placeholders. */
+  const readable = async (list: LeaderRun[]) => hideRuns(withLostLetters(list, await loadLostLetters(database as never, currentEdition(), hiddenSet ? hiddenNow : undefined)));
   const range = (query: RunQuery) => ({ status: "ACCEPTED", ...(query.from || query.to ? { endedAt: { ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lt: query.to } : {}) } } : {}),
     ...(query.instanceId ? { instanceId: query.instanceId } : {}) });
   // Every matching run, a page at a time: scores need each character's whole history.
@@ -620,7 +641,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
     for (let cursor: string | null = null; ;) {
       const page: PublicRunRow[] = await database.publicRun.findMany({ where: { ...where, gameEdition: currentEdition() }, orderBy: { id: "asc" }, take: 5_000, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: PUBLIC_RUN_SELECT });
       runs.push(...page.map(leaderRun));
-      if (page.length < 5_000) return hideRuns(withLostLetters(normalizeLeaderRuns(runs), await loadLostLetters(database as never, currentEdition(), hiddenSet ? hiddenNow : undefined)));
+      if (page.length < 5_000) return readable(normalizeLeaderRuns(runs));
       cursor = page[page.length - 1]!.id;
     }
   }
@@ -765,7 +786,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const near = 600_000;
       const around = await every({ status: "ACCEPTED", instanceId: row.instanceId, difficultyId: row.difficultyId,
         endedAt: { gte: new Date(row.endedAt.getTime() - near), lte: new Date(row.endedAt.getTime() + near) } });
-      return around.find((run) => run.runId === id || run.mergedIds?.includes(id)) ?? (await hideRuns([leaderRun(row)]))[0]!;
+      return around.find((run) => run.runId === id || run.mergedIds?.includes(id)) ?? (await readable([leaderRun(row)]))[0]!;
     },
     async runs(query) {
       return (await every(range(query))).sort((a, b) => a.durationSec - b.durationSec || a.endedAt.getTime() - b.endedAt.getTime());
@@ -1043,7 +1064,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const shownRealm = (realm: string | null | undefined): boolean => !!publicRealm(realm);
   const who = (ctx: WebContext, player: LeaderPlayer) => player.hidden ? `<span class="char c-${classSlug(player.className)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`
     + (realmBeside(player.displayName || player.character, player.realm) ? ` <span class="tag">${escapeHtml(player.realm!)}</span>` : "");
-  const party = (ctx: WebContext, run: LeaderRun) => run.players.map((player) => player.hidden ? `<span class="c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${escapeHtml(player.displayName || player.character)}</a>`).join(", ");
+  const party = (ctx: WebContext, run: LeaderRun) => shownParty(run.players).map((player) => player.hidden ? `<span class="c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${escapeHtml(player.displayName || player.character)}</a>`).join(", ");
   const bracketName = (ctx: WebContext, key: string) => key === "60" ? ctx.t("Level 60", "Niveau 60") : `${ctx.t("Levels", "Niveaux")} ${key.replace("-", "–")}`;
   const periodName = (ctx: WebContext, period: PublicPeriod) => ctx.t(period.label, period.labelFr);
   // A run's score cell: its points, or a dash that says why it is unranked.
@@ -1072,8 +1093,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const partyLine = (ctx: WebContext, run: LeaderRun, links = true) => {
     const one = (player: LeaderPlayer) => { const name = escapeHtml(player.displayName || player.character);
       return player.hidden || !links ? `<span class="c-${classSlug(player.className)}">${name}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${name}</a>`; };
-    const rest = run.players.length - 3;
-    return run.players.slice(0, 3).map(one).join(", ") + (rest > 0 ? ` ${ctx.t(`and ${rest} more`, `et ${rest} de plus`)}` : "");
+    const players = shownParty(run.players), rest = players.length - 3;
+    return players.slice(0, 3).map(one).join(", ") + (rest > 0 ? ` ${ctx.t(`and ${rest} more`, `et ${rest} de plus`)}` : "");
   };
   // How much of the dungeon a run killed, in words. Nothing when its bosses are not known.
   const bossWords = (ctx: WebContext, run: LeaderRun): string => {
@@ -1488,7 +1509,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     for (const row of characterScores(everything, rules)) best.set(characterId(row.player), Math.max(best.get(characterId(row.player)) ?? 0, row.points));
     const seen = new Map<string, { player: LeaderPlayer; folded: string; points: number }>();
     for (const run of [...everything].sort(newestFirst)) for (const player of run.players as LeaderPlayer[]) {
-      if (player.hidden) continue;
+      if (player.hidden || player.repeat) continue;
       const id = characterId(player);
       if (!seen.has(id)) seen.set(id, { player, folded: `${foldText(player.displayName || player.character)} ${foldText(player.character)}`, points: best.get(id) ?? 0 });
     }
@@ -1587,7 +1608,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // Latest runs, climbers and records broken this week.
     const latest = panels.latest;
     const latestStrip = strip(latest.map((run) => ({
-      main: `${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a> <span class="muted">${run.players.slice(0, 3).map((p) => escapeHtml(nameOf(p))).join(", ")}${run.players.length > 3 ? "…" : ""}</span>`,
+      main: `${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a> <span class="muted">${shownParty(run.players).slice(0, 3).map((p) => escapeHtml(nameOf(p))).join(", ")}${shownParty(run.players).length > 3 ? "…" : ""}</span>`,
       side: time(run.durationSec)
     })));
     const risers = panels.risers;
@@ -1601,7 +1622,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     })));
     const broken = panels.broken;
     const recordStrip = strip(broken.map(({ run, previousSec }) => ({
-      main: `${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a> <span class="muted">${run.players.slice(0, 3).map((p) => escapeHtml(nameOf(p))).join(", ")}</span>`,
+      main: `${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a> <span class="muted">${shownParty(run.players as LeaderPlayer[]).slice(0, 3).map((p) => escapeHtml(nameOf(p))).join(", ")}</span>`,
       side: `${time(run.durationSec)}${oneReportMark(ctx, run)}${previousSec !== null ? ` <span class="muted">(${t("was", "avant")} ${time(previousSec)})</span>` : ` <span class="muted">${t("first", "premier")}</span>`}`
     })));
 
@@ -1985,6 +2006,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const run = await deps.store.run?.(id);
     if (!run) return kit.page(404, ctx.t("Not found", "Introuvable"), image ? "" : notFoundBody(ctx.t, ctx.lang, ctx.t("Run not found", "Essai introuvable"), ctx.t("This run is private, removed or never existed.", "Cet essai est privé, retiré ou n existe pas.")), { noindex: true });
     const { t, lang } = ctx;
+    // The party as it is shown and counted; the score still reads the whole run.
+    const people = shownParty(run.players);
     const seasons = await seasonsNow();
     const rules = rulesAt(seasons, run.endedAt);
     const verdict = rateRun(run, rules);
@@ -2000,7 +2023,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         : target ? (run.durationSec <= target ? t(`Target ${time(target)} · ${time(delta)} faster`, `Cible ${time(target)} · ${time(delta)} plus vite`) : t(`Target ${time(target)} · ${time(delta)} slower`, `Cible ${time(target)} · ${time(delta)} plus lent`))
           : t("No target for this route yet", "Pas encore de cible pour ce parcours");
       const cardBosses = run.challenge ? null : bossTally(run.instanceId, run.evidence?.encounters);
-      const levels = run.players.flatMap((p) => p.level ?? []);
+      const levels = people.flatMap((p) => p.level ?? []);
       const levelRange = levels.length ? (Math.min(...levels) === Math.max(...levels) ? `${levels[0]}` : `${Math.min(...levels)}–${Math.max(...levels)}`) : null;
       const stats: CardStat[] = run.challenge ? [
         { label: t("Time", "Temps"), value: displayedTime, note: timeNote, accent: run.challenge.onTime ? "green" : "red" },
@@ -2014,8 +2037,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       ];
       const roleName = (role: string | null) => role === "TANK" ? t("Tank", "Tank") : role === "HEALER" ? t("Healer", "Soigneur") : role === "DPS" ? t("DPS", "DPS") : null;
       return scoreCardResponse({ eyebrow: t("Guilded · Dungeons · Run", "Guilded · Donjons · Essai"), title, subtitle, stats,
-        rows: run.players.map((p) => ({ name: p.displayName || p.character, color: classColor(p.className), sub: p.className ? classLabel(p.className, lang) : undefined, right: roleName(p.role) ?? undefined })),
-        rowsLabel: `${t("Party", "Groupe")} · ${run.players.length} ${t("players", "joueurs")}`,
+        rows: people.map((p) => ({ name: p.displayName || p.character, color: classColor(p.className), sub: p.className ? classLabel(p.className, lang) : undefined, right: roleName(p.role) ?? undefined })),
+        rowsLabel: `${t("Party", "Groupe")} · ${people.length} ${t("players", "joueurs")}`,
         badges: [
           ...(cardBosses ? [{ text: t(`Bosses ${cardBosses.killed}/${cardBosses.total}`, `Boss ${cardBosses.killed}/${cardBosses.total}`), tone: cardBosses.killed < cardBosses.total ? "warn" as const : "ok" as const }] : []),
           ...(!run.challenge && run.deaths !== null ? [{ text: run.deaths === 1 ? t("1 death", "1 mort") : t(`${run.deaths} deaths`, `${run.deaths} morts`), tone: "muted" as const }] : []),
@@ -2024,9 +2047,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       }, ctx.request.method === "HEAD");
     }
     const bosses = run.challenge ? null : bossTally(run.instanceId, run.evidence?.encounters);
-    const names = run.players.filter((p) => !p.hidden).map((p) => p.displayName || p.character);
-    const description = t(`${title}: ${run.challenge ? "keystone" : "dungeon"} run cleared in ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ", Unrated"}, ${date(run.endedAt)}${names.length ? `, party of ${run.players.length}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}. WoW Forever on Guilded.`,
-      `${title} : donjon terminé en ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ", non classé"}, ${date(run.endedAt)}${names.length ? `, groupe de ${run.players.length} : ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}. WoW Forever sur Guilded.`);
+    const names = people.filter((p) => !p.hidden).map((p) => p.displayName || p.character);
+    const description = t(`${title}: ${run.challenge ? "keystone" : "dungeon"} run cleared in ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ", Unrated"}, ${date(run.endedAt)}${names.length ? `, party of ${people.length}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}. WoW Forever on Guilded.`,
+      `${title} : donjon terminé en ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ", non classé"}, ${date(run.endedAt)}${names.length ? `, groupe de ${people.length} : ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}. WoW Forever sur Guilded.`);
     const runUrl = publicUrl(runPath(id), currentEdition());
     const documentTitle = seoTitle(title, t(`${displayedTime} clear${verdict.score ? `, score ${verdict.score.points}` : ""}, WoW Forever dungeon run`, `essai en ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ""}, donjon WoW Forever`));
     const jsonLd = ldGraph({ "@type": "WebPage", url: runUrl, name: documentTitle, description, datePublished: run.endedAt.toISOString() },
@@ -2049,18 +2072,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<p><a href="${link("/leaderboards/scoring/", lang)}">${t("How scores work →", "Comment les scores sont calculés →")}</a></p></div>`;
     // (10.0) Role grades of the party, when a sharing guild's copy of this clear was graded.
     const grades = deps.store.runGrades ? await cached(`rungrades:${id}`, () => deps.store.runGrades!(run)).catch(() => new Map<string, RunGrade>()) : new Map<string, RunGrade>();
-    const gradeOf = (p: LeaderPlayer) => p.hidden ? undefined : grades.get(gradeKeyOf(p.character)) ?? (p.displayName ? grades.get(gradeKeyOf(p.displayName)) : undefined);
-    const showGrades = run.players.some((p) => gradeOf(p) !== undefined);
+    const gradeOf = (p: LeaderPlayer) => p.hidden ? undefined : [p.character, ...(p.displayName ? [p.displayName] : []), ...(p.spellings ?? [])].map((name) => grades.get(gradeKeyOf(name))).find((grade) => grade !== undefined);
+    const showGrades = people.some((p) => gradeOf(p) !== undefined);
     const partyTable = table([t("Character", "Personnage"), t("Class", "Classe"), t("Role", "Rôle"), t("Level", "Niveau"), ...(showGrades ? [`${t("Grade", "Note")} ${betaTag(t)}`] : [])],
-      run.players.map((p) => { const grade = gradeOf(p); return `<tr><td>${who(ctx, p)}</td><td class="c-${classSlug(p.className)}">${p.className ? escapeHtml(classLabel(p.className, lang)) : ""}</td><td>${roleEmblem(p.role)}${p.role ? escapeHtml(roleLabel(p.role, lang)) : ""}</td><td class="num">${p.level ?? "?"}</td>${showGrades ? `<td class="num">${grade === undefined ? "" : gradeHtml(grade, t)}</td>` : ""}</tr>`; }), showGrades ? [3, 4] : [3]);
+      people.map((p) => { const grade = gradeOf(p); return `<tr><td>${who(ctx, p)}</td><td class="c-${classSlug(p.className)}">${p.className ? escapeHtml(classLabel(p.className, lang)) : ""}</td><td>${roleEmblem(p.role)}${p.role ? escapeHtml(roleLabel(p.role, lang)) : ""}</td><td class="num">${p.level ?? "?"}</td>${showGrades ? `<td class="num">${grade === undefined ? "" : gradeHtml(grade, t)}</td>` : ""}</tr>`; }), showGrades ? [3, 4] : [3]);
     // Why someone in the party has no grade, or only an early one (a missing grade used to say nothing and looked broken).
-    const ungraded = run.players.filter((p) => !p.hidden && typeof gradeOf(p) !== "number");
+    const ungraded = people.filter((p) => !p.hidden && typeof gradeOf(p) !== "number");
     const metered = ungraded.length && !run.challenge && deps.store.runMetered ? await cached(`runmetered:${id}`, () => deps.store.runMetered!(run)).catch(() => undefined) : undefined;
     const gradeHint = gradeNote(ctx, metered, run.routeKey ?? String(run.instanceId), ungraded.map((p) => p.role));
     return kit.page(200, title, PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
       + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + scoreBox + tiles
       + (run.challenge ? `<p>${t("Official timer", "Chrono officiel")} · affixes ${run.challenge.affixIds.join(", ") || "—"}${run.challenge.practiceRun ? ` · ${t("Practice run", "Entraînement")}` : ""}</p>` : "")
-      + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) : "") + gradeHint
+      + `<h2>${t("Party", "Groupe")} <span class="tag">(${people.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) : "") + gradeHint
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
       + `<p class="muted">${t("Scores use this run's season rules. Targets are provisional. Not Blizzard verified.", "Les scores suivent les règles de la saison du donjon. Les cibles sont provisoires. Non vérifié par Blizzard.")}</p>`, { description, shareImage: imagePath, documentTitle, jsonLd, noindex: true });
@@ -2543,7 +2566,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         const score = run.challenge ? null : rateRun(run, rulesAt(seasons, run.endedAt)).score;
         const shown = run.challenge ? challengeClock(run.challenge.durationMs) : time(run.durationSec);
         lists[0]!.push({ kind: "dungeon", ref: source.ref, at: run.endedAt.toISOString(), title: localDungeonName(run, lang),
-          detail: [shown, run.challenge ? `+${run.challenge.level}` : score ? t(`score ${score.points}`, `score ${score.points}`) : t("unrated", "non classé"), t(`party of ${run.players.length}`, `groupe de ${run.players.length}`)].join(" · "),
+          detail: [shown, run.challenge ? `+${run.challenge.level}` : score ? t(`score ${score.points}`, `score ${score.points}`) : t("unrated", "non classé"), t(`party of ${shownParty(run.players).length}`, `groupe de ${shownParty(run.players).length}`)].join(" · "),
           url: link(runPath(run.runId), lang), card });
       } else if (source.kind === "duel") {
         const { duel } = source;

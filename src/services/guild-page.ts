@@ -13,6 +13,7 @@ import type { GuildDungeonSummary } from "./public-leaderboard.js";
 import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { loadArmoryRosterView, type ArmoryRosterView } from "./armory-sync.js";
 import { loadHiddenIdentity } from "./profile-privacy.js";
+import { loadLostLetters, withWholeNames } from "./lost-letters.js";
 import { cleanCharacterName, localClassName } from "./character-display.js";
 import { RECAP_STYLE, recapSection, type GuildPageRecap } from "./guild-page-recap.js";
 
@@ -146,6 +147,15 @@ export async function loadGuildPageView(database: PrismaClient, slug: string, al
   // The Armory roster follows the same privacy rules as the rest: hidden members are matched by name and left out.
   const armory = on("rosters") && database.armoryGuild
     ? await loadHiddenIdentity(database).then((hidden) => loadArmoryRosterView(database, page.guild.id, hidden)).catch(() => null) : null;
+  // First letters the addon cut off are put back in every list of names, as on the leaderboards (lost-letters.ts).
+  if (armory || cores.some((core) => core.roster || core.ranking)) {
+    const book = await loadLostLetters(database as never, edition, () => loadHiddenIdentity(database));
+    if (armory) armory.rows = withWholeNames(armory.rows, book);
+    for (const core of cores) {
+      if (core.roster) core.roster = withWholeNames(core.roster, book);
+      if (core.ranking) core.ranking = withWholeNames(core.ranking, book);
+    }
+  }
   return {
     armory,
     slug: page.slug, name: page.guild.name, language: settings?.language === "fr" ? "fr" : "en", indexable: page.indexable,

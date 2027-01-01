@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadLostLetters, lostLetterBook } from "../src/services/lost-letters.js";
+import { loadLostLetters, lostLetterBook, shownParty, withWholeNames } from "../src/services/lost-letters.js";
 import { withLostLetters, type LeaderPlayer, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { levelBoardJson, withShownNames, type LevelRow } from "../src/services/public-levels.js";
 import { roleBoardJson, withShownNames as withShownGrades } from "../src/services/role-board-web.js";
@@ -38,6 +38,21 @@ describe("names whose first letter was cut off", () => {
     expect(reported.restore("Kevin Smith")).toBe("Kevin Smith");
     expect(reported.restore("Amy Jones")).toBe("Amy Jones");
   });
+  it("mends the short spelling that got its capital back only when a linked character or a guild roster holds the visibly cut one", () => {
+    const names = ["Nø Ðøubt", "ÐKevin Smith", "Éric Roi"];
+    for (const proven of [lostLetterBook(["Nø øubt"], undefined, names), lostLetterBook([], undefined, names, ["Nø øubt", "Amy Jones"])]) {
+      expect(proven.restore("Nø Ubt")).toBe("Nø Ðøubt");
+      expect(proven.restore("Kevin Smith")).toBe("Kevin Smith");
+      expect(proven.restore("Ric Roi")).toBe("Ric Roi");
+    }
+    expect(lostLetterBook([], undefined, [...names, "Nø øubt"]).restore("Nø Ubt")).toBe("Nø Ubt");
+    // Somebody is really called that: nothing is changed.
+    expect(lostLetterBook(["Nø Ubt"], undefined, names, ["Nø øubt"]).restore("Nø Ubt")).toBe("Nø Ubt");
+  });
+  it("a list shows names whole and never the same one twice", () => {
+    expect(withWholeNames([{ name: "Nø øubt", level: 60 }, { name: "Nø ubt", level: 12 }, { name: "Amy Jones", level: 3 }], book)).toEqual([{ name: "Nø Ðøubt", level: 60 }, { name: "Nø ubt", level: 12 }, { name: "Amy Jones", level: 3 }]);
+    expect(withWholeNames([{ name: "Nø øubt" }, { name: "Nø Ðøubt" }], book).map((row) => row.name)).toEqual(["Nø øubt", "Nø Ðøubt"]);
+  });
   it("finds the whole name when only an addon reported it", async () => {
     const db = { character: { findMany: async () => [{ name: "Nø øubt", displayName: null }] }, deviceCharacter: { findMany: vi.fn(async () => [{ name: "Nø øubt", displayName: "Nø Ðøubt" }]) } };
     expect((await loadLostLetters(db as never, "forever")).restore("Nø ubt")).toBe("Nø Ðøubt");
@@ -56,11 +71,24 @@ describe("names whose first letter was cut off", () => {
 
 describe("where the names show", () => {
   const player = (character: string) => ({ character, realm: "", className: null, role: null, level: 60 }) as LeaderPlayer;
-  it("runs: the name shown changes, the key does not, and one party never shows a name twice", () => {
+  it("runs: the name shown changes, every player and key stays, and a second spelling is marked", () => {
     const run = { runId: "r1", players: [player("Nø øubt"), player("Nø ubt"), player("Amy Jones")] } as unknown as LeaderRun;
     const [shown] = withLostLetters([run], book);
-    expect(shown!.players.map((p) => p.displayName ?? p.character)).toEqual(["Nø Ðøubt", "Nø ubt", "Amy Jones"]);
     expect(shown!.players.map((p) => p.character)).toEqual(["Nø øubt", "Nø ubt", "Amy Jones"]);
+    expect(shownParty(shown!.players).map((p) => p.displayName ?? p.character)).toEqual(["Nø Ðøubt", "Amy Jones"]);
+    expect(shownParty(run.players)).toBe(run.players);
+  });
+  it("runs: the fuller of two spellings is the one shown, whichever came first", () => {
+    const full = { ...player("Nø ubt"), className: "Mage", role: "DPS" }, ghost = { ...player("Nø øubt"), level: null };
+    for (const players of [[full, ghost], [ghost, full]]) {
+      const shown = shownParty(withLostLetters([{ runId: "r1", players } as unknown as LeaderRun], book)[0]!.players);
+      expect(shown).toMatchObject([{ character: "Nø ubt", displayName: "Nø Ðøubt", className: "Mage", role: "DPS", level: 60 }]);
+      expect([...shown[0]!.spellings!].sort()).toEqual(["Nø ubt", "Nø øubt"]);
+    }
+  });
+  it("runs: two classes are two people, so both stay", () => {
+    const players = [{ ...player("Nø Ðøubt"), className: "Mage" }, { ...player("Nø øubt"), className: "Priest" }];
+    expect(shownParty(withLostLetters([{ runId: "r1", players } as unknown as LeaderRun], book)[0]!.players).map((p) => p.displayName ?? p.character)).toEqual(["Nø Ðøubt", "Nø øubt"]);
   });
   it("Race to 60: letters back, no doubled first name, no Forever as a last name", () => {
     const row = (name: string): LevelRow => ({ name, realm: "", level: 60, className: null, guild: { id: "g", name: "G", slug: null }, source: "reported" });

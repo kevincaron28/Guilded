@@ -8,7 +8,7 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 
 | Open | State | Waits for | Next step |
 | --- | --- | --- | --- |
-| The bot ran 60653579 on the morning of 1 January; main is 322d1924, every check green | Allowed by Kevin on 1 January | WoW closed on his PC | Back up, `git pull`, `redeploy-oracle.bat`. Right when the guild page lists each dungeon once (#2139), a hidden player is gone from old runs (#2138) and a deleted invite channel gives one line in the log, not an error every hour (#2145) |
+| The bot runs 322d1924, all of 1 January's work in it | Updated 1 January, 10:40 AM, no errors in its log | Nothing | One look: the guild page lists each dungeon once (#2139), a hidden player is gone from old runs (#2138) |
 | Officer and loot parts after 10.4.0: #2085, #2087, #2088, #2090, #2091, #2093, #2095, #2099, #2107, #2108, #2112, and the season score fix #2111 | Built, drafts, in one test build (5044ccb7) | The check in the game (`/guilded check` runs most of it) | If it passes: merge, then a release as in [docs/V10_4_0_RELEASE_ACCEPTANCE.md](docs/V10_4_0_RELEASE_ACCEPTANCE.md) |
 | 10.4.0 on the Microsoft Store | Sent 31 December | Microsoft | Nothing, unless they refuse it |
 | Role grades, again with more runs | Live since 1 January (#2124) | About 10 January | Look at the grades page; the limits are in `src/services/role-grades.ts` |

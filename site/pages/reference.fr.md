@@ -5,7 +5,7 @@
 Des tableaux courts, rien à relire. **Tout le monde** peut utiliser une ligne ainsi marquée ;
 **Officiers** demande le rôle Officier ou Maître de guilde ; **Chefs de raid** demande le rôle
 Chef de raid ; **Admin** désigne un administrateur du serveur. Discord cache les commandes
-d’officier aux membres. Nouveau ? [Commencer ici](/start/).
+d’officier aux membres. Nouveau ? [Commencer ici](/guide/start/).
 
 **Aller à :** [Bot Discord](#bot-discord) · [Addon WoW](#addon-wow) · [Compagnon Windows](#compagnon-windows)
 

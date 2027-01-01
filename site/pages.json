@@ -235,6 +235,28 @@
     "draft": false
   },
   {
+    "source": "guide-addon-window.md",
+    "sourceFr": "guide-addon-window.fr.md",
+    "path": "guide/addon-window/",
+    "title": "Tour of the Guilded addon window in WoW Forever",
+    "description": "What each page of the Guilded window does in game: home, guild, dungeon season, raid sign-up, ready check, crafting and settings, with pictures.",
+    "titleFr": "Visite de la fenêtre de l’addon Guilded dans WoW Forever",
+    "descriptionFr": "À quoi sert chaque page de la fenêtre Guilded en jeu : accueil, guilde, saison de donjons, inscription aux raids, préparation, artisanat et options, en images.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "guide-words.md",
+    "sourceFr": "guide-words.fr.md",
+    "path": "guide/words/",
+    "title": "Words used in Guilded: companion, sync, raid core, EP/GP",
+    "description": "Companion, sync, /reload, raid core, main and alt, EP/GP, base GP, soft reserve, target time: each word Guilded uses, explained once in plain words.",
+    "titleFr": "Les mots de Guilded : compagnon, synchronisation, core, EP/GP",
+    "descriptionFr": "Compagnon, synchronisation, /reload, core de raid, principal et alt, EP/GP, GP de base, réservation, temps cible : chaque mot de Guilded expliqué simplement.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "companion.md",
     "sourceFr": "companion.fr.md",
     "path": "companion/",

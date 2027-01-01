@@ -1,20 +1,22 @@
 // Trash Pull 1.3: the nameplate frame (game/cosmetics.ts FRAMES), drawn in code: a coloured border with a soft glow, an inner
-// line for the double frames and a small diamond at each corner, around a player's name and portrait (the hub's account bar,
-// the co-op party list, the season page's preview). No frame: the children as they are.
+// line for the double frames, a painted stud at each corner and the frame's crest over the middle (freeArt.ts), around a player's
+// name and portrait (the hub's account bar, the co-op party list, the season page's preview). No frame: the children as they are.
 import { useEffect, type ReactNode } from "react";
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import type { SkinId } from "../play/looks";
 import type { FrameDef } from "./cosmetics";
+import { FRAME_CREST } from "./freeArt";
 import { FRAME_ART } from "./skins";
 
-export function Nameplate({ frame, style, radius = 14, children }: { frame: FrameDef | null; style?: StyleProp<ViewStyle>; radius?: number; children: ReactNode }) {
+export function Nameplate({ frame, style, radius = 14, small, children }: { frame: FrameDef | null; style?: StyleProp<ViewStyle>; radius?: number; /** A preview the size of an icon: smaller pieces. */ small?: boolean; children: ReactNode }) {
   if (!frame) return <View style={style}>{children}</View>;
+  const art = frame.painted ? FRAME_ART[frame.painted] : FRAME_CREST[frame.id];
   return <View style={[style, { borderRadius: radius, borderWidth: 2, borderColor: frame.color, shadowColor: frame.glow, shadowOpacity: 0.85, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 }]}>
     {frame.pulse ? <Breath color={frame.glow} radius={radius} /> : null}
     {frame.inner ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { margin: 2, borderRadius: Math.max(0, radius - 3), borderWidth: 1, borderColor: frame.inner }]} /> : null}
     {children}
-    {frame.painted ? <PaintedCorners skin={frame.painted} /> : CORNERS.map((c) => <View key={c} pointerEvents="none" style={[st.gem, st[c], { backgroundColor: frame.color, borderColor: frame.inner ?? "#0d0814" }]} />)}
+    {art ? <PaintedCorners art={art} small={!!small} /> : CORNERS.map((c) => <View key={c} pointerEvents="none" style={[st.gem, st[c], { backgroundColor: frame.color, borderColor: frame.inner ?? "#0d0814" }]} />)}
   </View>;
 }
 
@@ -27,11 +29,10 @@ function Breath({ color, radius }: { color: string; radius: number }) {
 }
 
 /** A painted frame round a box of any size: its gem on each corner and its crest over the middle. */
-function PaintedCorners({ skin }: { skin: SkinId }) {
-  const art = FRAME_ART[skin];
+function PaintedCorners({ art, small }: { art: { crest: number; gem: number }; small: boolean }) {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    {CORNERS.map((c) => <Image key={c} source={art.gem} style={[st.paintedGem, st[`${c}Gem`]]} />)}
-    <View style={st.crestRow}><Image source={art.crest} style={{ width: 34, height: 29 }} /></View>
+    {CORNERS.map((c) => <Image key={c} source={art.gem} style={[st.paintedGem, st[`${c}Gem`], small && st.smallGem]} />)}
+    <View style={[st.crestRow, small && { top: -9 }]}><Image source={art.crest} style={small ? { width: 22, height: 19 } : { width: 34, height: 29 }} /></View>
   </View>;
 }
 
@@ -54,6 +55,7 @@ const st = StyleSheet.create({
   breath: { position: "absolute", top: -2, left: -2, right: -2, bottom: -2, borderWidth: 2 },
   gem: { position: "absolute", width: 8, height: 8, borderWidth: 1, transform: [{ rotate: "45deg" }] },
   paintedGem: { position: "absolute", width: 17, height: 18 },
+  smallGem: { width: 9, height: 10, margin: 4 },
   tlGem: { top: -9, left: -9 }, trGem: { top: -9, right: -9 }, blGem: { bottom: -9, left: -9 }, brGem: { bottom: -9, right: -9 },
   crestRow: { position: "absolute", top: -17, left: 0, right: 0, alignItems: "center" },
   tl: { top: -5, left: -5 }, tr: { top: -5, right: -5 }, bl: { bottom: -5, left: -5 }, br: { bottom: -5, right: -5 }

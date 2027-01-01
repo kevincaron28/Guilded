@@ -1,3 +1,5 @@
+import { missingPermissionNote } from "./grantable.js";
+import { channelAccessNote } from "./channel-access.js";
 import { pinnedMessages } from "./pins.js";
 import { ChannelType, EmbedBuilder, type Guild as DiscordGuild, type GuildTextBasedChannel, type ForumChannel, type Message } from "discord.js";
 import type { GuildSettings, PrismaClient } from "../generated/prisma/client.js";
@@ -96,7 +98,11 @@ export async function ensureBotGuide(channel: GuildTextBasedChannel, lang: Lang)
   if (existing) {
     if (existing.editable && !guideMatches(existing, lang)) await existing.edit(guideMessage(lang));
   } else {
-    const message = await channel.send(guideMessage(lang));
+    // Without Pin Messages the guide is there but not pinned: edit that one instead of posting it again on every update.
+    const recent = await (async () => channel.messages.fetch({ limit: 50 }))().catch(() => null);
+    const unpinned = recent ? [...recent.values()].find((message) => isOwnedGuide(message, channel)) : undefined;
+    if (unpinned?.editable && !guideMatches(unpinned, lang)) await unpinned.edit(guideMessage(lang));
+    const message = unpinned ?? await channel.send(guideMessage(lang));
     await message.pin().catch(() => undefined);
   }
   await removeInstallPost(channel);
@@ -159,20 +165,31 @@ export async function updateBotMessages(
   guild: DiscordGuild, settings: GuildSettings, lang: Lang,
   extra: { craftGuide?: () => Promise<void>; leaderboard?: () => Promise<unknown>; rosters?: () => Promise<unknown>; inviteGuide?: () => Promise<unknown> }
 ): Promise<string> {
-  const done: string[] = [];
+  const done: string[] = [], failed: string[] = [];
+  // One channel the bot can't use must not stop the other messages (31 December 2026): it is named, and the rest go on.
+  const part = async (label: string, work: () => Promise<unknown>, channelId?: string | null) => {
+    const blocked = channelId ? await channelAccessNote(guild, channelId, lang) : "";
+    if (blocked) { failed.push(blocked); return; }
+    try { await work(); done.push(label); }
+    catch (error) {
+      console.warn(`Bot message not updated (${label})`, error);
+      const refused = (error as { code?: unknown } | null)?.code === 50013 ? missingPermissionNote(guild, lang, guild.members?.me?.displayName ?? "Guilded") : "";
+      failed.push(tx(lang, "⚠️ Not updated: {label} ({error}).", { label, error: refused.replace(/\.$/, "") || (error instanceof Error ? error.message : String(error)).slice(0, 200) }));
+    }
+  };
   const guideChannel = await textChannel(guild, settings.guideChannelId);
-  if (guideChannel) {
-    await ensureBotGuide(guideChannel, lang); done.push(tx(lang, "bot guide"));
-  }
+  if (guideChannel) await part(tx(lang, "bot guide"), () => ensureBotGuide(guideChannel, lang), guideChannel.id);
   const finder = await textChannel(guild, settings.dungeonSignupChannelId);
-  if (finder) { await ensureDungeonSignupGuide(finder, lang); done.push(tx(lang, "group finder menu")); }
-  if (extra.craftGuide) { await extra.craftGuide(); done.push(tx(lang, "craft board guide")); }
+  if (finder) await part(tx(lang, "group finder menu"), () => ensureDungeonSignupGuide(finder, lang), finder.id);
+  if (extra.craftGuide && settings.craftChannelId) await part(tx(lang, "craft board guide"), extra.craftGuide, settings.craftChannelId);
   const welcome = await textChannel(guild, settings.welcomeChannelId);
-  if (welcome) { await ensureWelcomePanel(welcome, settings, lang); done.push(tx(lang, "welcome panel")); }
+  if (welcome) await part(tx(lang, "welcome panel"), () => ensureWelcomePanel(welcome, settings, lang), welcome.id);
   // The invite guide gets its painted banner here too, not only from the hourly invite sweep (Québec Gold, 11 December 2026).
   if (extra.inviteGuide && settings.inviteChannelId && await extra.inviteGuide().catch(() => null)) done.push(tx(lang, "invite guide"));
-  if (extra.leaderboard && settings.dungeonLeaderboardChannelId) { await extra.leaderboard(); done.push(tx(lang, "dungeon leaderboard")); }
-  if (extra.rosters) { await extra.rosters(); done.push(tx(lang, "core rosters")); }
+  if (extra.leaderboard && settings.dungeonLeaderboardChannelId) await part(tx(lang, "dungeon leaderboard"), extra.leaderboard, settings.dungeonLeaderboardChannelId);
+  if (extra.rosters) await part(tx(lang, "core rosters"), extra.rosters);
+  const problems = [...new Set(failed)];
+  if (problems.length) return [...(done.length ? [tx(lang, "Updated: {list}.", { list: done.join(", ") })] : []), ...problems].join("\n");
   return done.length ? tx(lang, "Updated: {list}.", { list: done.join(", ") }) : tx(lang, "No bot message channel is set yet.");
 }
 

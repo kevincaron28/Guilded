@@ -71,7 +71,7 @@ import { handleRaidSupplies, RAID_SUPPLY_PREFIX } from "./commands/raid-supplies
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
-import { handleOfficerPanelButton, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
+import { handleOfficerPanel, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleCoreRecruit } from "./commands/core-recruit.js";
 import { handleCoreStrategy } from "./commands/core-strategies.js";
 import { STRATEGY_PREFIX } from "./services/core-strategies.js";
@@ -123,7 +123,8 @@ import { PROFESSION_CATEGORY_PREFIX } from "./services/profession-messages.js";
 import {
   cleanupDungeonGroups, DUNGEON_GROUP_PREFIX, handleDungeonGroupButton, handleDungeonGuideButton, handleDungeonGuideModal, handleDungeonGuideSelect
 } from "./commands/dungeon-group.js";
-import { DUNGEON_GUIDE_PREFIX } from "./services/dungeon-guide.js";
+import { DUNGEON_GUIDE_PREFIX, FINDER_RAID_PREFIX } from "./services/dungeon-guide.js";
+import { handleFinderRaidModal, handleFinderRaidSelect, releaseOpenRaids } from "./commands/finder-raid.js";
 import { answerCandidate, answerMessage, FAQ_MODAL_PREFIX, handleFaqModal } from "./commands/faq.js";
 import { GROUP_ALERT_OPEN_ID, GROUP_ALERT_PREFIX, handleGroupAlertComponent, openGroupAlerts } from "./commands/group-alerts.js";
 import { runDailyRecaps, runWeeklyRecords, runWeeklyReports } from "./commands/stats.js";
@@ -134,8 +135,8 @@ import { executeDeleteMyData } from "./commands/delete-my-data.js";
 import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
-import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
-import { runSetupReminders } from "./services/setup-welcome.js";
+import { greetNewGuild, halfSetup, handleFinishSetup, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
+import { FINISH_SETUP_PREFIX, runSetupReminders } from "./services/setup-welcome.js";
 import { scoreAbandonedDailyRuns } from "./services/daily-run.js";
 import { startReleasePosts } from "./services/release-feed.js";
 import { startLineMemory } from "./services/line-memory.js";
@@ -940,8 +941,8 @@ client.once(Events.ClientReady, (readyClient) => {
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
     // One private reminder to WoW members with no linked character (off by default; only where the welcome goes by DM).
     jobs.push(runLinkReminders(readyClient).catch(reportJobError("Link reminders")));
-    // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
-    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
+    // One reminder to the owner of a server that still has not run (or finished) /setup a day after the bot joined.
+    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id), halfSetup).catch(reportJobError("Setup reminders")));
     // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.
     jobs.push(scoreAbandonedDailyRuns(prisma).catch(reportJobError("Daily Dungeon Run scoring")));
     await Promise.all(jobs);
@@ -1026,7 +1027,11 @@ client.on(Events.GuildMemberUpdate, async (before, after) => {
 client.on(Events.GuildMemberRemove, async (member) => {
   if (!hostedPilot.allows(member.guild.id)) return;
   try {
-    await forEachGuildScope(prisma, member.guild.id, () => handleMemberLeave(member.guild, member));
+    await forEachGuildScope(prisma, member.guild.id, async () => {
+      await handleMemberLeave(member.guild, member);
+      const record = await prisma.guild.findUnique({ where: guildWhere(member.guild.id), select: { id: true } });
+      if (record && !member.user?.bot) await releaseOpenRaids(member.guild, record.id, member.id, text => postToLogChannel(member.guild, text));
+    });
   } catch (error) {
     console.error("GuildMemberRemove handling failed", error);
     void errorReportService.report(client, error, { source: "GuildMemberRemove", guildId: member.guild.id, guildName: member.guild.name, userId: member.id });
@@ -1112,7 +1117,7 @@ client.on(Events.InteractionCreate, async interaction => {
   // First and at once: collectors get this same interaction next, and their answers must be noticed too.
   watchPrivateReplies(interaction);
   try {
-    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
+    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX, FINISH_SETUP_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
     const globalCommand = ("commandName" in interaction && ((OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName) || interaction.commandName === ANYWHERE_COMMAND))
@@ -1309,6 +1314,14 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     });
     return;
   }
+  if (interaction.isButton() && interaction.customId.startsWith(FINISH_SETUP_PREFIX)) {
+    await handleFinishSetup(interaction).catch(async (error: unknown) => {
+      reportInteractionError("Finish setup", interaction, error);
+      const content = "That didn't work. Run `/setup start` on your server. / Ça n'a pas fonctionné. Lance `/setup start` sur ton serveur.";
+      if (interaction.deferred) await interaction.editReply({ content }).catch(() => undefined);
+    });
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith(GAME_REMINDER_PREFIX)) {
     await handleGameReminderButton(interaction).catch(async (error: unknown) => {
       reportInteractionError("Game reminders", interaction, error);
@@ -1346,6 +1359,18 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
         else if (!interaction.replied) await interaction.reply({ content, flags: MessageFlags.Ephemeral });
       }).catch(() => undefined);
     });
+    return;
+  }
+  if ((interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(FINDER_RAID_PREFIX)) {
+    try {
+      if (interaction.isModalSubmit()) await handleFinderRaidModal(interaction);
+      else await handleFinderRaidSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Group finder raid", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not post the raid.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(BANK_REQUEST_PREFIX)) {
@@ -1486,9 +1511,9 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if (interaction.isButton() && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
     try {
-      await handleOfficerPanelButton(interaction);
+      await handleOfficerPanel(interaction);
     } catch (error) {
       reportInteractionError("Officer panel", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not open that list.");
@@ -1744,7 +1769,7 @@ async function registerUserInstallCommands(): Promise<void> {
   }
 }
 
-const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals,
+const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals, approved: () => hostedPilot.guildIds,
   liteLimit: config.HOSTED_LITE_LIMIT, replaceLite: replacePilotLite,
   activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild, false, false); },
   demote: async guild => { const lite = commandSetFor("lite", commands); if (lite) await registerCommands(guild.id, lite).catch(reportJobError("Registering Lite commands after demotion", { guildId: guild.id, guildName: guild.name })); },
@@ -1753,5 +1778,5 @@ const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled
     // Settings exist after any command; the bot-guide channel only after /setup start.
     ready: async id => Boolean(await prisma.guildSettings.findFirst({ where: { guild: { discordId: id }, guideChannelId: { not: null } }, select: { guildId: true } })) } });
 const ownerConsole = createOwnerConsole({ db: prisma, client, homeGuildId: config.OWNER_CONSOLE_GUILD_ID, ownerId: () => botOwnerId(client),
-  tier: id => hostedPilot.tier(id), setTier: (id, tier) => pilotRequests.setTier(id, tier), version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string, tools: consoleTools });
+  tier: id => hostedPilot.tier(id), setTier: (id, tier) => pilotRequests.setTier(id, tier), remove: (id, name) => pilotRequests.remove(id, name), version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string, tools: consoleTools });
 await client.login(config.DISCORD_TOKEN);

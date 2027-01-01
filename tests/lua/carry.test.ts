@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { newLuaSession, type LuaSession } from "./harness.js";
 import { tocFiles } from "../../scripts/build-dungeons-addon.mjs";
+import { exportCarriedRecords } from "../../companion/carry-content.mjs";
+import { CARRY_RECORD_MAX_JSON } from "../../src/services/carried-records.js";
 
 // 9.3.2: records carried for players near you. An addon with no companion hands its outside duels to a carrier it heard, the carrier's
 // companion uploads them, the receipts come back through Carry.lua. Both addons share the code (Modules/Carry.lua).
@@ -569,7 +571,9 @@ describe("a companion that stopped is not trusted as a carrier", () => {
     carrier.run("NS.carry.noteLoad()");
     hear(carrier, "Cee", part("1800000001-dddddd", 1, 1), "WHISPER");
     expect(here(carrier)).toBe("true");
-    // /reload 10 minutes later: the companion read the saved data and wrote again (marker newer than the record), yet no receipt.
+    // /reload (the game saves the record), and another one 10 minutes later: the companion read the saved data and wrote again (marker newer
+    // than the save), yet no receipt.
+    carrier.run(`fire_event("PLAYER_LOGOUT")`);
     CLOCK_STEP(carrier, 600);
     carrier.run(`GuildedCompanionFeatures = { ["carry-records"] = true, at = CLOCK - 60 }; GuildedCarryReceipts = {}; NS.carry.noteLoad(); NS.carry.applyReceipts()`);
     expect(here(carrier)).toBe("false");
@@ -578,6 +582,7 @@ describe("a companion that stopped is not trusted as a carrier", () => {
     quick.run("NS.carry.noteLoad()");
     hear(quick, "Cee", part("1800000003-ffffff", 1, 1), "WHISPER");
     CLOCK_STEP(quick, 5);
+    quick.run(`fire_event("PLAYER_LOGOUT")`);
     quick.run(`GuildedCompanionFeatures = { ["carry-records"] = true, at = CLOCK - 3600 }; NS.carry.noteLoad()`);
     expect(here(quick)).toBe("true");
     carrier.run("NS.carry.lastAnnounce = 0; NS.carry.announce(true)");
@@ -591,6 +596,51 @@ describe("a companion that stopped is not trusted as a carrier", () => {
     // The receipt arrives at the next load: it carries again.
     carrier.run(`GuildedCarryReceipts = { "externalDuel:1800000001-dddddd" }; NS.carry.noteLoad(); NS.carry.applyReceipts()`);
     expect(here(carrier)).toBe("true");
+  });
+
+  // The next load: the companion has been running, its marker is `markerAgo` seconds old and Carry.lua lists `receipts`.
+  const load = (s: LuaSession, markerAgo: number, receipts: string[] = []) => s.run(`GuildedCompanionFeatures = { ["carry-records"] = true, hb = 1, at = CLOCK - ${markerAgo} }
+    GuildedCarryReceipts = { ${receipts.map((id) => JSON.stringify(id)).join(", ")} }; NS.carry.receiptsSeen = nil; NS.carry.noteLoad(); NS.carry.applyReceipts()`);
+
+  it("the first /reload after receiving a record never makes it stand down, however long the record was held", () => {
+    const carrier = client("guilded", "Bee", { companion: true });
+    carrier.run("NS.carry.noteLoad()");
+    hear(carrier, "Cee", part("1800000001-dddddd", 1, 1), "WHISPER");
+    // An hour later: the companion's heartbeat rewrote the marker 20 minutes ago, but only this /reload saves the record.
+    CLOCK_STEP(carrier, 3600);
+    carrier.run(`fire_event("PLAYER_LOGOUT")`);
+    load(carrier, 1200);
+    expect(here(carrier)).toBe("true");
+  });
+
+  it("one record the bot never answers does not stop a carrier whose other records are answered, nor for longer than a day", () => {
+    const carrier = client("guilded", "Bee", { companion: true });
+    carrier.run("NS.carry.noteLoad()");
+    hear(carrier, "Aye", part("1800000001-dddddd", 1, 1), "WHISPER");
+    hear(carrier, "Cee", part("1800000002-eeeeee", 1, 1), "WHISPER");
+    carrier.run(`fire_event("PLAYER_LOGOUT")`);
+    CLOCK_STEP(carrier, 600);
+    load(carrier, 60, ["externalDuel:1800000002-eeeeee"]);
+    expect(here(carrier)).toBe("true");
+    expect(records(carrier)).toBe("1");
+    // Alone and unanswered: it stands down the same day, and tries again the next one.
+    const alone = client("guilded", "Dee", { companion: true });
+    alone.run("NS.carry.noteLoad()");
+    hear(alone, "Aye", part("1800000001-dddddd", 1, 1), "WHISPER");
+    alone.run(`fire_event("PLAYER_LOGOUT")`);
+    CLOCK_STEP(alone, 3 * 3600);
+    load(alone, 600);
+    expect(here(alone)).toBe("false");
+    CLOCK_STEP(alone, 21 * 3600);
+    load(alone, 600);
+    expect(here(alone)).toBe("true");
+    hear(alone, "Cee", part("1800000002-eeeeee", 1, 1), "WHISPER");
+    expect(records(alone)).toBe("2");
+    // A record that is answered no more either says again that nothing goes up.
+    alone.run(`fire_event("PLAYER_LOGOUT")`);
+    CLOCK_STEP(alone, 600);
+    load(alone, 60);
+    expect(here(alone)).toBe("false");
   });
 
   it("a record handed to one carrier is offered to another only after 24 hours without a receipt", () => {
@@ -1028,5 +1078,37 @@ describe.each<Kind>(["guilded", "standalone"])("own dungeon runs carry a presenc
     expect(encodedSize(player)).toBeLessThan(1200);
     expect(jsonSize(player)).toBeLessThan(1400);
     expect(record(player)!["q1"]).toBeDefined();
+  });
+});
+
+// An ordinary full party on Forever: "First Last" names, ids, meter with avoidable damage, one guild name each; `spans` presence spans.
+const fullRun = (spans: number) => `local start = CLOCK - 8000
+  local names = { "Aye", "Brunhilde Stonehand", "Corvinus Nightfall", "Delphinia Ashwood", "Ezekiel Thornbush" }
+  local roles, classes = { "TANK", "HEALER", "DPS", "DPS", "DPS" }, { "WARRIOR", "PRIEST", "WARLOCK", "HUNTER", "ROGUE" }
+  local run = { id = "QG-20270115-073320-Brunhilde Stonehand", state = "COMPLETED", instanceId = 229, name = "Lower Blackrock Spire", difficultyId = 1, startedAt = start, endedAt = start + 7200,
+    completedBy = "final boss", recorder = "Brunhilde Stonehand", reporters = { Aye = true }, encounters = {}, players = {}, meterSec = 2400,
+    integrity = { version = 2, startWitness = "unknown", startTrigger = "first combat", continuous = true, observer = "Aye", detectedAt = start - 30, combatAt = start } }
+  for i = 1, 8 do run.encounters[i] = { id = 2700 + i, success = true, at = start + 440 * i, source = "native" } end
+  for i, name in ipairs(names) do
+    local list, at, known = {}, start + i, 0
+    for k = 1, ${spans} do local len = 60 + k + i; list[#list + 1] = { at, at + len }; known = known + len; at = at + len + 31 end
+    run.players[name] = { class = classes[i], role = roles[i], level = 60, minLevel = 60, deaths = 2, presentSec = 7000, id = "0A1B2C3D" .. i .. "F", guild = "Knights of the Frozen Throne",
+      meter = { d = 1234567 + i, h = 345678 + i, t = 456789 + i, i = 12, x = 34, a = 45678 },
+      integrity = { knownSec = known, unknownSec = 0, lockedRole = roles[i], mixedRole = false, knownIntervals = list } }
+  end
+  NS.getDb().dungeon.runs[run.id] = run`;
+
+describe("a carried run reaches the bot whole", () => {
+  it.each([20, 28, 40, 60])("a five-player run with %i presence spans each passes the companion's size check and the bot's", (spans) => {
+    const player = client("guilded", "Aye"), carrier = client("guilded", "Bee", { companion: true });
+    player.run(fullRun(spans));
+    hear(player, "Bee", "HI|1", "GUILD");
+    for (const text of queued(player, "WHISPER", "Bee")) hear(carrier, "Aye", text, "WHISPER");
+    const stored = JSON.parse(carrier.run(`local function js(v) local t = type(v); if t == "string" then return string.format("%q", v) elseif t == "number" or t == "boolean" then return tostring(v)
+      elseif t == "table" then local p = {}; for k, x in pairs(v) do p[#p + 1] = js(tostring(k)) .. ":" .. js(x) end; return "{" .. table.concat(p, ",") .. "}" end; return "null" end
+      return js(NS.getDb().carry.records)`));
+    const sentUp = exportCarriedRecords({ carry: { records: stored } });
+    expect(sentUp).toHaveLength(1);
+    expect(JSON.stringify(sentUp[0]).length).toBeLessThanOrEqual(CARRY_RECORD_MAX_JSON);
   });
 });

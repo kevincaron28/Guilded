@@ -779,7 +779,10 @@ end
 local function classColored(display, classFile)
   local colors = (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)
   local c = classFile and type(colors) == "table" and colors[classFile]
-  if type(c) == "table" and c.r then return string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, display) end
+  if type(c) == "table" and c.r then
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, display)
+  end
   return display
 end
 module.classColored = classColored
@@ -1051,7 +1054,7 @@ function module.updateAlert()
   setDismissed(nil)
   if not alert then
     alert = ns.skinned("button", CreateFrame("Button", "GuildedPromotionAlert", UIParent, "UIPanelButtonTemplate"))
-    alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -140)
+    alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -112) -- above the bid and council popups (-140)
     if alert.RegisterForClicks then alert:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     alert:SetScript("OnClick", function(_, button)
       if button == "RightButton" then dismiss() else module.open() end

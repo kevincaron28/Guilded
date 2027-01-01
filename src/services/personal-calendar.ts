@@ -41,7 +41,7 @@ export function personalCalendarStore(database: PrismaClient, access: GuildDashb
     const [raids, sessions] = await Promise.all([
       database.raidSignup.findMany({ where: { member: { discordUserId: account.discordUserId, guildId: { in: ids } },
         raid: { guildId: { in: ids }, isTest: false, scheduledAt: { gte: since } } },
-        select: { status: true, raid: { select: { id: true, title: true, scheduledAt: true, status: true, signupChannelId: true, guildId: true, guild: { select: { discordId: true } } } } },
+        select: { status: true, raid: { select: { id: true, title: true, scheduledAt: true, plannedEndAt: true, status: true, signupChannelId: true, guildId: true, guild: { select: { discordId: true } } } } },
         orderBy: { raid: { scheduledAt: "asc" } }, take: 501 }),
       database.activityResponse.findMany({ where: { member: { discordUserId: account.discordUserId, guildId: { in: ids } },
         session: { core: { guildId: { in: ids } }, scheduledAt: { gte: since } } },
@@ -66,7 +66,7 @@ export function personalCalendarStore(database: PrismaClient, access: GuildDashb
       event === "CANCELLED" || ["CANCELLED", "ABSENT", "DECLINED"].includes(response) ? "CANCELLED" : ["SIGNED_UP", "CONFIRMED"].includes(response) ? "CONFIRMED" : "TENTATIVE";
     const context = (guildId: string) => { const guild = guilds.find(g => g.id === guildId)!; return `${guild.name} · ${guild.edition}`; };
     for (const row of raids.slice(0, 500)) if (await canView(row.raid.guild.discordId, row.raid.signupChannelId)) events.push({
-      id: `raid:${row.raid.id}`, title: row.raid.title, at: row.raid.scheduledAt, status: status(row.raid.status, row.status), context: context(row.raid.guildId) });
+      id: `raid:${row.raid.id}`, title: row.raid.title, at: row.raid.scheduledAt, ...(row.raid.plannedEndAt ? { end: row.raid.plannedEndAt } : {}), status: status(row.raid.status, row.status), context: context(row.raid.guildId) });
     for (const row of sessions.slice(0, 500)) if (await canView(row.session.core.guild.discordId, row.session.core.channelId)) events.push({
       id: `team:${row.session.id}`, title: row.session.core.name, at: row.session.scheduledAt, end: row.session.endsAt,
       status: status(row.session.status, row.status), context: context(row.session.core.guildId) });
@@ -90,7 +90,7 @@ export function createPersonalCalendar(load: (account: WebAccountView, now: Date
       return kit.page(200, title, `<h1>${title}</h1><p>${t("Your raid signups and team responses, including cancellations, from the last 90 days onward. Only events with a currently visible Discord channel are included. Community activities and Discord-only events are not included.", "Tes inscriptions aux raids et réponses d’équipe, annulations comprises, depuis les 90 derniers jours. Seuls les événements dont le salon Discord est actuellement visible sont inclus. Les activités communautaires et événements Discord seuls sont exclus.")}</p>`
         + `<p>${t("This is a manual snapshot, not an automatic subscription. Import into a dedicated calendar and replace its previous snapshot when refreshing; calendar apps differ in how they apply cancellations and removed access. Times are exported in UTC and displayed in your calendar’s timezone.", "Ceci est un instantané manuel, pas un abonnement automatique. Importe-le dans un calendrier dédié et remplace l’instantané précédent à chaque actualisation; les applications gèrent différemment les annulations et accès retirés. Les heures sont exportées en UTC et affichées dans le fuseau de ton calendrier.")}</p>`
         + (data.limited ? `<p class="notice">${t("Export limited to the first 500 raids and 500 team sessions. Later events may be missing.", "Export limité aux 500 premiers raids et 500 séances d’équipe. Des événements ultérieurs peuvent manquer.")}</p>` : "")
-        + `<ul>${data.events.map(e => `<li>${h(e.title)} · ${h(e.context)} · ${h(e.at.toISOString())} · ${labels[e.status]}</li>`).join("") || `<li>${t("No visible events. Check your signups and Discord access, then refresh.", "Aucun événement visible. Vérifie tes inscriptions et accès Discord, puis actualise.")}</li>`}</ul>`
+        + `<ul>${data.events.map(e => `<li>${h(e.title)} · ${h(e.context)} · ${h(e.at.toISOString())}${e.end ? ` → ${h(e.end.toISOString())}` : ""} · ${labels[e.status]}</li>`).join("") || `<li>${t("No visible events. Check your signups and Discord access, then refresh.", "Aucun événement visible. Vérifie tes inscriptions et accès Discord, puis actualise.")}</li>`}</ul>`
         + `<p><a class="button" href="${link(path, lang, { download: "ics" })}">${t("Download calendar", "Télécharger le calendrier")}</a></p>`, { noindex: true });
     } catch { return kit.page(503, title, t("Calendar unavailable. Retry when Discord and Guilded are reachable; your previous download has not been updated.", "Calendrier indisponible. Réessaie lorsque Discord et Guilded sont accessibles; le téléchargement précédent n’a pas été actualisé."), { noindex: true }); }
   };

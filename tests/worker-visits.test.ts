@@ -8,16 +8,35 @@ const get = (url: string, headers: Record<string, string> = {}) => new Request(u
 describe("site visit counts", () => {
   it("counts HTML page views with language, host and a crawler flag, and nothing personal", () => {
     const event = visitEvent(get("https://guildedwow.com/fr/forever/leaderboards/duels/?x=1", { "user-agent": "Mozilla/5.0", cookie: "secret=1" }), html());
-    expect(event).toEqual({ indexes: ["page"], blobs: ["page", "guildedwow.com", "/fr/forever/leaderboards/duels/", "fr", "", "visitor", "", "plain"], doubles: [200] });
+    expect(event).toEqual({ indexes: ["page"], blobs: ["page", "guildedwow.com", "/fr/forever/leaderboards/duels/", "fr", "", "visitor", "", "plain", "headers"], doubles: [200] });
     expect(JSON.stringify(event)).not.toContain("secret");
-    expect(visitEvent(get("https://guildedwow.com/players/?lang=fr", { "user-agent": "Googlebot/2.1" }), html())!.blobs.slice(3)).toEqual(["fr", "", "crawler", "", "plain"]);
+    expect(visitEvent(get("https://guildedwow.com/players/?lang=fr", { "user-agent": "Googlebot/2.1" }), html())!.blobs.slice(3)).toEqual(["fr", "", "crawler", "", "plain", "headers"]);
   });
 
   it("tells a page opened in a browser from a robot that only borrows a browser's name", () => {
     const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
-    const open = (headers: Record<string, string>) => visitEvent(new Request("https://guildedwow.com/", { headers: { "user-agent": chrome, ...headers } }), html())!.blobs.slice(5);
-    expect(open({ "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" })).toEqual(["visitor", "", "browser"]);
-    expect(open({})).toEqual(["visitor", "", "plain"]);
+    const open = (headers: Record<string, string>, asn?: number) => {
+      const request = new Request("https://guildedwow.com/", { headers: { "user-agent": chrome, ...headers } });
+      if (asn) Object.defineProperty(request, "cf", { value: { asn } });
+      return visitEvent(request, html())!.blobs.slice(5);
+    };
+    const person = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+    expect(open(person)).toEqual(["visitor", "", "browser", ""]);
+    expect(open({})).toEqual(["visitor", "", "plain", "headers"]);
+    // A script: Node's own fetch() adds this line by itself.
+    expect(open({ "sec-fetch-mode": "cors" })).toEqual(["visitor", "", "plain", "headers"]);
+    // A real browser driven from a rented server (Amazon, Hetzner) against a home network (Videotron) and iCloud Private Relay (Cloudflare).
+    expect(open(person, 16509)).toEqual(["visitor", "", "plain", "hosting"]);
+    expect(open(person, 24940)).toEqual(["visitor", "", "plain", "hosting"]);
+    expect(open(person, 5769)).toEqual(["visitor", "", "browser", ""]);
+    expect(open(person, 13335)).toEqual(["visitor", "", "browser", ""]);
+  });
+
+  it("counts a download asked for by a page's own link as a browser's", () => {
+    const file = () => new Response("exe", { headers: { "content-type": "application/octet-stream" } });
+    const address = "https://guildedwow.com/downloads/Guilded.Companion.Setup.exe";
+    expect(visitEvent(get(address, { "sec-fetch-mode": "navigate", "sec-fetch-dest": "empty" }), file())!.blobs[7]).toBe("browser");
+    expect(visitEvent(get(address), file())!.blobs[7]).toBe("plain");
   });
 
   it("keeps the ?ref= source tag of a marketing link, only as a short plain word", () => {

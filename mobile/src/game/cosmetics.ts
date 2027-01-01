@@ -195,6 +195,7 @@ export const wearDragonfire = (a: Account): void => { for (const kind of ["title
 export function dressHero(a: Account | null): void {
   const look = shownLook(a);
   HERO_LOOK.skin = look?.skin ?? null;
+  HERO_LOOK.look = look?.id ?? null;
   HERO_LOOK.tint = look && !look.skin ? [...look.tint, look.strength] : null;
   HERO_LOOK.pull = shownPull(a)?.style ?? null;
 }

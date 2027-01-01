@@ -50,6 +50,21 @@ describe("core planning forms", () => {
     expect(mocks.update).toHaveBeenCalledWith({ where: { id: "core" }, data: { raidSize: 10, tankLimit: 1, healerLimit: 3, dpsLimit: 6 } });
     expect(result).toContain("raids already posted stay as they are");
   });
+  it("opens the time form when the days stay the same, and asks morning or evening for 7:00", async () => {
+    mocks.core.mockResolvedValue({ id: "core", name: "December launch", weeklySchedule: "mercredi 07h00", weeklyHorizonDays: 6 });
+    const evening = { ...access(), customId: "evening:click", deferUpdate: vi.fn() };
+    const submitted = { ...access(), fields: { getTextInputValue: (key: string) => ({ time: "7:00", start: "", days: "6", custom: "" })[key] }, editReply: vi.fn(),
+      fetchReply: vi.fn().mockResolvedValueOnce({ awaitMessageComponent: async () => evening }).mockResolvedValue({ awaitMessageComponent: async () => { throw new Error("expired"); } }) };
+    const same = { ...access(), customId: "samedays:click", isStringSelectMenu: () => false, showModal: vi.fn(async modal => modal.toJSON()), awaitModalSubmit: vi.fn(async () => submitted) };
+    const i = { ...access(), id: "click", user: { id: "leader" }, editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => same })) };
+    expect(await editCoreSchedule(i as never, "guild", "core")).toBeNull();
+    expect(i.editReply.mock.calls[0]![0].components).toHaveLength(2);
+    const labels = submitted.editReply.mock.calls[0]![0].components[0].toJSON().components.map((button: { label: string }) => button.label);
+    expect(labels).toEqual(["\u{1F319} Wednesday 19:00", "\u2600\uFE0F Wednesday 07:00"]);
+    expect(submitted.editReply.mock.calls[1]![0].content).toContain("Wednesday 19:00");
+    expect(submitted.editReply.mock.calls[1]![0].content).not.toContain("in the morning");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
   it("does not save a schedule unless the officer confirms its dated preview", async () => {
     const submitted = { ...access(), fields: { getTextInputValue: (key: string) => ({ time: "20:00", start: "2026-12-04", days: "28", custom: "" })[key] },
       reply: vi.fn(), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => { throw new Error("expired"); } })) };
@@ -60,5 +75,21 @@ describe("core planning forms", () => {
     expect(submitted.editReply.mock.calls[0]![0].content).toContain("America/Toronto");
     expect(mocks.update).not.toHaveBeenCalled();
     expect(choice.showModal.mock.calls[0]![0].toJSON().components).toHaveLength(4);
+  });
+  it("answers a schedule it can't read with what to type, and reopens the form as it was typed", async () => {
+    const answers = (time: string) => ({ getTextInputValue: (key: string) => ({ time, start: "2026-12-04", days: "28", custom: "" })[key] });
+    const expired = async () => { throw new Error("expired"); };
+    const second = { ...access(), id: "second", fields: answers("8 pm to 11 pm"), deferUpdate: vi.fn(), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: expired })) };
+    const fix = { ...access(), id: "fix", showModal: vi.fn(async modal => modal.toJSON()), awaitModalSubmit: vi.fn(async () => second) };
+    const first = { ...access(), id: "first", fields: answers("8 pm to 7 pm"), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => fix })) };
+    const choice = { ...access(), id: "choice", isStringSelectMenu: () => true, values: ["5"], showModal: vi.fn(async modal => modal.toJSON()), awaitModalSubmit: vi.fn(async () => first) };
+    const i = { ...access(), id: "click", user: { id: "leader" }, reply: vi.fn(), editReply: vi.fn(), fetchReply: vi.fn(async () => ({ awaitMessageComponent: async () => choice })) };
+    expect(await editCoreSchedule(i as never, "guild", "core")).toBeNull();
+    expect(first.editReply.mock.calls[0]![0].content).toContain("more than 12 hours after the start");
+    const reopened = JSON.stringify(fix.showModal.mock.calls[0]![0].toJSON());
+    expect(reopened).toContain("8 pm to 7 pm");
+    expect(reopened).toContain("2026-12-04");
+    expect(second.editReply.mock.calls[0]![0].content).toContain("Friday 20:00 to 23:00");
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });

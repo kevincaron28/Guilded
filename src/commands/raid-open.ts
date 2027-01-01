@@ -5,7 +5,7 @@ import {
 import { prisma } from "../database.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
-import { parseRaidTime } from "../services/raid-time.js";
+import { discordWhen, whenOf } from "../services/raid-time.js";
 import { createRaidService } from "../services/raid.js";
 import { cleanCharacterName } from "../services/character-display.js";
 import { voiceAttendancePlan, nameList } from "../services/voice-attendance.js";
@@ -16,6 +16,7 @@ import {
 import { guildService } from "./context.js";
 import { officerId } from "../services/officer-buttons.js";
 import { syncSignupEmbed } from "./raid.js";
+import { askWhen } from "./when.js";
 
 // Open raids on Discord (services/open-raid.ts has the rules): /raid open posts one, the post's 👑 Lead button volunteers and
 // opens the Leader panel, whose buttons run the raid without a Raid Leader role.
@@ -30,18 +31,21 @@ const isRaidLeaderRole = (interaction: { member: unknown }) => {
   return !!member && typeof member.permissions?.has === "function" && hasPermission(member, "raidLeader");
 };
 
+/** Why this person can't post an open raid right now, or null. Raid Leaders and above always can. */
+export async function openRaidRefusal(guildId: string, userId: string, leads: boolean, settings: { openRaidsLeadersOnly?: boolean | null } | null, lang: Lang): Promise<string | null> {
+  if (leads) return null;
+  if (settings?.openRaidsLeadersOnly) return t(lang, "openRaid.leadersOnly");
+  const planned = await prisma.raid.count({ where: { guildId, open: true, createdBy: userId, status: { in: ["PLANNED", "ACTIVE"] }, isTest: false } });
+  return planned >= OPEN_RAIDS_PER_MEMBER ? t(lang, "openRaid.tooMany", { count: planned }) : null;
+}
+
 /** /raid open: any member posts a guild raid with no core, a loot method and (by default) themselves as its leader. */
 export async function executeOpenRaid(interaction: ChatInputCommandInteraction, context: { guildId: string; memberId: string }): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const settings = await guildService.getSettings(context.guildId);
   const lang = asLang(settings?.language);
-  if (!isRaidLeaderRole(interaction)) {
-    const planned = await prisma.raid.count({ where: { guildId: context.guildId, open: true, createdBy: interaction.user.id, status: { in: ["PLANNED", "ACTIVE"] }, isTest: false } });
-    if (planned >= OPEN_RAIDS_PER_MEMBER) {
-      await interaction.editReply({ content: t(lang, "openRaid.tooMany", { count: planned }) });
-      return;
-    }
-  }
+  const refusal = await openRaidRefusal(context.guildId, interaction.user.id, isRaidLeaderRole(interaction), settings, lang);
+  if (refusal) { await interaction.editReply({ content: refusal }); return; }
   const loot = interaction.options.getString("loot");
   const lootMethod = isOpenRaidLoot(loot) ? loot : DEFAULT_OPEN_RAID_LOOT;
   const lead = interaction.options.getBoolean("lead") ?? true;
@@ -52,10 +56,13 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
   const dps = interaction.options.getInteger("dps");
   const melee = interaction.options.getInteger("melee");
   const ranged = interaction.options.getInteger("ranged");
+  const when = await askWhen(interaction, { time: interaction.options.getString("time", true) }, { zone: settings?.timezone ?? "America/Toronto", lang, expired: t(lang, "when.expired") });
+  if (!when) return;
   const raid = await raidService.create({
     guildId: context.guildId,
     title: interaction.options.getString("title", true),
-    scheduledAt: parseRaidTime(interaction.options.getString("time", true), settings?.timezone ?? "America/Toronto"),
+    scheduledAt: when.start,
+    plannedEndAt: when.end,
     createdBy: interaction.user.id,
     open: true,
     lootMethod,
@@ -71,9 +78,8 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
     ...(ranged === null ? {} : { rangedLimit: ranged })
   });
   if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raid.id);
-  const when = Math.floor(raid.scheduledAt.getTime() / 1000);
-  await interaction.editReply({ content: t(lang, "openRaid.created", {
-    raid: raid.title, when: `<t:${when}:F> (<t:${when}:R>)`, loot: lootLabel(lang, lootMethod) ?? lootMethod,
+  await interaction.editReply({ components: [], content: t(lang, "openRaid.created", {
+    raid: raid.title, when: discordWhen(whenOf(raid), lang), loot: lootLabel(lang, lootMethod) ?? lootMethod,
     lead: t(lang, lead ? "openRaid.createdLead" : "openRaid.createdNoLead")
   }) });
 }
@@ -92,7 +98,8 @@ export function leaderPanel(raidId: string, status: string, lang: Lang): ActionR
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       b("STEPDOWN", "openRaid.panel.stepDown", ButtonStyle.Secondary, !planned && !active),
       b("CANCEL", "openRaid.panel.cancel", ButtonStyle.Danger, !planned),
-      // The officer tools' signup controls (remove, bench, move up), which also answer the raid's leader and poster.
+      // The officer tools' edit form and signup controls (remove, bench, move up), which also answer the raid's leader and poster.
+      new ButtonBuilder().setCustomId(officerId("raid", raidId, "edit")).setLabel(t(lang, "openRaid.panel.edit")).setStyle(ButtonStyle.Secondary).setDisabled(!planned),
       new ButtonBuilder().setCustomId(officerId("raid", raidId, "sig")).setLabel(lang === "fr" ? "👥 Inscrits" : "👥 Signups").setStyle(ButtonStyle.Secondary).setDisabled(!planned))
   ];
 }

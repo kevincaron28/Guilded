@@ -16,7 +16,8 @@ for example `D:\Kev\Desktop\qgb-rel9512`), after `npm ci` in the root and in `co
 | 3. Sign `site/releases.json` after its checksums and `guilded.github` `version` + `publishedAt` (the release day, shown on the home page) are updated | `node scripts/release/sign-feed.mjs` | `GUILDED_RELEASE_SIGNING_KEY` |
 | 4. Installer on the bot server and the R2 mirror | `node scripts/release/upload-installer.mjs` | `~/.ssh/guilded_oracle`, `npx wrangler login` |
 | 5. CurseForge upload | `node scripts/release/curseforge.mjs` | `CURSEFORGE_API_TOKEN` |
-| 6. Website PR (`site/releases.json`, `site/downloads/`), bot deploy, Store | (by hand: `docs/COMPANION_AUTO_UPDATE.md`, `docs/DEPLOY_ORACLE.md`, `docs/MICROSOFT_STORE_MSIX.md`) | |
+| 6. Website PR: `site/releases.json`, `site/downloads/` and the two tests that hold the version, before step 3 signs | `node scripts/release/site-feed.mjs` | |
+| 7. Bot deploy, Store | (by hand: `docs/COMPANION_AUTO_UPDATE.md`, `docs/DEPLOY_ORACLE.md`, `docs/MICROSOFT_STORE_MSIX.md`) | |
 
 Add `--apply` to a step once its plan looks right.
 
@@ -65,5 +66,5 @@ Kevin's go.
 
 ## Not scripted yet
 
-The version bump itself, the GitHub release, the website PR and the Microsoft Store submission are still done by hand.
+The version bump itself, the GitHub release, opening the website PR and the Microsoft Store submission are still done by hand.
 The bot deploy is `redeploy-oracle.bat` (it runs `deploy/update.sh`, which waits for green CI and dumps the database).

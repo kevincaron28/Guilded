@@ -2,7 +2,7 @@
 
 # Conditions d’utilisation
 
-*Dernière mise à jour : 22 décembre 2026.*
+*Dernière mise à jour : 31 décembre 2026.*
 
 Ces conditions couvrent le site Guilded (guildedwow.com), l’addon, le compagnon, l’application mobile et le bot
 Discord. En les utilisant, vous acceptez ce qui suit. Si un point n’est pas clair, [écrivez-nous](/contact/).
@@ -37,8 +37,8 @@ recueilli, pourquoi et pour combien de temps.
 ## Comment le site est financé
 
 Guilded est financé par des pourboires volontaires et par de la publicité sur les pages de lecture comme les guides
-et les articles. Les annonces n’apparaissent qu’après le choix de consentement décrit dans l’avis de confidentialité,
-et jamais sur les pages de téléchargement, de connexion ou de compte. Un pourboire est un remerciement : il ne change
+et les articles. Les annonces ne sont pas personnalisées, sauf si vous appuyez sur Accepter dans la bannière, comme
+l’explique l’avis de confidentialité, et elles n’apparaissent jamais sur les pages de téléchargement, de connexion ou de compte. Un pourboire est un remerciement : il ne change
 jamais un score, un classement ni ce qu’une guilde peut faire. Les partisans peuvent
 [retirer les annonces](/supporter/).
 

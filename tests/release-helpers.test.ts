@@ -7,6 +7,7 @@ import { gather, releaseFiles } from "../scripts/release/build-zips.mjs";
 import { uploadCommand } from "../scripts/release/curseforge.mjs";
 import { parseArgs } from "../scripts/release/lib.mjs";
 import { keyProblem } from "../scripts/release/sign-feed.mjs";
+import { movedTests, nextFeed, zipNames } from "../scripts/release/site-feed.mjs";
 import { serverScript, uploadSteps } from "../scripts/release/upload-installer.mjs";
 
 // Ops audit of 3 December 2026 ("December" table, item 2): the release steps live in scripts/release/, dry run by default.
@@ -98,5 +99,24 @@ describe("scripts/release", () => {
       expect(text).not.toMatch(/BEGIN [A-Z ]*PRIVATE KEY/);
       expect(text).not.toMatch(/CURSEFORGE_API_TOKEN\s*=\s*\S/);
     }
+  });
+
+  it("points the website's feed at the new release and keeps the two versions before it for older companions", () => {
+    const zips = (v: string) => Object.fromEntries(zipNames(v).map((name: string) => [name, `sum of ${name}`]));
+    expect(zipNames("2.0.0")).toHaveLength(15);
+    const feed = { verifiedAt: "x", guilded: { github: { version: "2.0.0", publishedAt: "2026-01-01", stage: "release", url: "old" }, curseforge: { version: "1.9.0" },
+      companionDirect: { version: "2.0.0", url: "same", size: 1, sha256: "a" }, addonZips: { ...zips("2.0.0"), ...zips("1.9.0"), ...zips("1.8.0") }, signature: "s" } };
+    const next = nextFeed(feed, { v: "2.1.0", day: "2026-02-03", installer: { size: 2, sha256: "b" }, zips: zips("2.1.0") });
+    expect(next.guilded.github).toEqual({ version: "2.1.0", publishedAt: "2026-02-03", stage: "release", url: "https://github.com/kevincaron28/Guilded/releases/tag/v2.1.0" });
+    expect(next.guilded.companionDirect).toEqual({ version: "2.1.0", url: "same", size: 2, sha256: "b" });
+    expect(next.guilded.curseforge).toEqual({ version: "1.9.0" });
+    expect(Object.keys(next.guilded.addonZips)).toEqual([...zipNames("2.1.0"), ...zipNames("2.0.0"), ...zipNames("1.9.0")]);
+    // The tests that hold the shown version move with it, and a text that changed shape stops the script.
+    const files = { "tests/site-release-line.test.mjs": readFileSync("tests/site-release-line.test.mjs", "utf8"), "tests/curseforge-pointer.test.mjs": readFileSync("tests/curseforge-pointer.test.mjs", "utf8") };
+    const { version, publishedAt } = JSON.parse(readFileSync("site/releases.json", "utf8")).guilded.github;
+    const moved = movedTests(files, { v: version, day: publishedAt }, { v: "99.1.0", day: "2030-12-31" });
+    expect(moved["tests/site-release-line.test.mjs"]).toContain('data-fr="31 décembre 2030">December 31, 2030</time>');
+    expect(moved["tests/curseforge-pointer.test.mjs"]).toContain('github.version).toBe("99.1.0")');
+    expect(() => movedTests(files, { v: "0.0.1", day: publishedAt }, { v: "99.1.0", day: "2030-12-31" })).toThrow("Not found in the tests");
   });
 });

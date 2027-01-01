@@ -35,7 +35,7 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 ## Start here — 14 December 2026
 
-**1 January 2027, 22:40 UTC:** 10.5.0 is out: GitHub release v10.5.0, bot on bc273660, installer, website feed (#2173). CurseForge has every file (ids in the checks page) and reviews them. Owed: the website pointer once they are approved (feed signed again, `forever-hub` baselines back, GoldCandle 0.9.1 in `data/releases.json`) and the Microsoft Store submission (draft 37, waits for Kevin). Small fix worth doing: a companion sends data for a server Discord no longer knows, about two log errors a minute.
+**1 January 2027, 22:40 UTC:** 10.5.0 is out: GitHub release v10.5.0, bot on bc273660, installer, website feed (#2173). CurseForge approved every file the same day and the website links them (#2175). The companion on Kevin's PC updated itself. Owed: the Microsoft Store submission (draft 37, waits for Kevin). GoldCandle 0.9.1 has no Discord release post. Small fix worth doing: a companion sends data for a server Discord no longer knows, about two log errors a minute.
 
 **1 January 2027:** 10.5.0 and GoldCandle 0.9.1 were prepared ([release notes](docs/V10_5_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_5_0_RELEASE_ACCEPTANCE.md)). Kevin: "release", after the in-game test of that day and its fixes (#2168), with the companion's account list (#2169). The officer and loot drafts listed above are not in it: they still wait for their check in the game.
 

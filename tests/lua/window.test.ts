@@ -293,6 +293,13 @@ describe("the tools window (sidebar and Home page)", () => {
     const member = openWindow(5);
     expect(member.run("return tostring(NS.windowState().groupButtons.Officer)")).toBe("nil");
   });
+  it("opens who runs which version on the Officer Tools page, and Back returns to its buttons", () => {
+    const s = openWindow(1, "", ["Modules/AddonCheck.lua"]);
+    s.run(`UI = NS.windowState(); UI.selectTabByName("Officer tools"); SCROLLS = 0; local real = UI.updateGuildScroll; UI.updateGuildScroll = function() SCROLLS = SCROLLS + 1; real() end
+      UI.showVersions(true)`);
+    expect(s.run(`return tostring(UI.versionsOpen) .. " " .. SCROLLS`)).toBe("true 1");
+    expect(s.run(`UI.showVersions(false); return tostring(UI.versionsOpen) .. " " .. SCROLLS`)).toBe("false 2");
+  });
   it("keeps short officer pages stationary and anchors repeated calendar selections", () => {
     const s = openWindow(1);
     s.run(`UI=NS.windowState(); UI.selectTabByName("EPGP"); UI.guildScroll.GetHeight=function() return 300 end

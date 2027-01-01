@@ -12,7 +12,7 @@ import { CharacterSheetCard } from "../stats/CharacterSheetCard";
 import { BackLine } from "../stats/ScoreParts";
 import { ShareButton } from "../v1/quick/ShareButton";
 import { characterShareMessage, characterShareUrl } from "../v1/quick/share";
-import { RUN_ROWS, bestByDungeon, bestRunIndex, cw, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
+import { RUN_ROWS, bestRunIndex, cw, dungeonBests, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
 
 // "My character" (phone app 0.6.0), opened from My characters on the Me tab and from every ranking: the dungeon score first, then gear
 // (folded), the other level ranges, recent rated runs, the duel record and a line about badges. Public numbers from the leaderboards (boards.json and duels.json with ?player=).
@@ -64,7 +64,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
   const runs = data?.standing?.runs ?? [];
   const bestRun = bestRunIndex(runs);
   const shownRuns = allRuns ? runs : runs.slice(0, RUN_ROWS);
-  const bests = bestByDungeon(runs);
+  const bests = dungeonBests(data?.standing ?? null);
   return <>
     <BackLine label={backLabel ?? w("back", lang)} onBack={onBack} />
     <View style={[common.titleRow, { alignItems: "center" }]}>
@@ -112,7 +112,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
             <Card>{bests.map((d) => <View key={d.dungeon} style={common.row}>
               <View style={{ flex: 1 }}>
                 <Text style={common.body}>{d.dungeon}</Text>
-                {d.fastest > 0 ? <Text style={common.muted}>{cw(lang, "fastest", { time: runTime(d.fastest) })}</Text> : null}
+                {d.fastest > 0 ? <Text style={common.muted}>{cw(lang, d.sameRun ? "inTime" : "fastest", { time: runTime(d.fastest) })}</Text> : null}
               </View>
               <Text style={[common.body, { color: d.points ? colors.green : colors.muted }]}>{d.points ?? w("unrated", lang)}</Text>
             </View>)}</Card>

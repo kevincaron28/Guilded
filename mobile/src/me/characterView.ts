@@ -13,7 +13,11 @@ export function topPercent(rank: number, of: number): number | null {
   return Math.min(100, Math.max(1, Math.ceil((rank / of) * 100)));
 }
 
-export interface DungeonBest { dungeon: string; points: number | null; fastest: number }
+export interface DungeonBest { dungeon: string; points: number | null; fastest: number; /** `fastest` is the time of that best run itself. */ sameRun?: true }
+const bestFirst = (a: DungeonBest, b: DungeonBest) => (b.points ?? -1) - (a.points ?? -1) || a.dungeon.localeCompare(b.dungeon);
+/** The server's own list covers the whole season; an older server sends the ten newest runs only, and those are all there is to go by. */
+export const dungeonBests = (standing: DungeonStanding | null): DungeonBest[] =>
+  standing?.bests ? standing.bests.map((best) => ({ dungeon: best.dungeon, points: best.points, fastest: best.durationSec, sameRun: true as const })).sort(bestFirst) : bestByDungeon(standing?.runs ?? []);
 /** One line per dungeon: the best points (null when no run there was rated) and the fastest time, best points first. */
 export function bestByDungeon(runs: CharacterRun[]): DungeonBest[] {
   const map = new Map<string, DungeonBest>();
@@ -24,7 +28,7 @@ export function bestByDungeon(runs: CharacterRun[]): DungeonBest[] {
     if (points !== null && (seen.points === null || points > seen.points)) seen.points = points;
     if (run.durationSec > 0 && (seen.fastest <= 0 || run.durationSec < seen.fastest)) seen.fastest = run.durationSec;
   }
-  return [...map.values()].sort((a, b) => (b.points ?? -1) - (a.points ?? -1) || a.dungeon.localeCompare(b.dungeon));
+  return [...map.values()].sort(bestFirst);
 }
 
 export const RUN_ROWS = 5;
@@ -54,6 +58,7 @@ export const CHAR_WORDS = {
   next: { en: "Easiest next points", fr: "Prochains points les plus faciles" },
   top: { en: "Top {n}%", fr: "Top {n} %" },
   bests: { en: "BEST AT EACH DUNGEON", fr: "MEILLEUR PAR DONJON" },
+  inTime: { en: "in {time}", fr: "en {time}" },
   fastest: { en: "fastest {time}", fr: "plus rapide {time}" },
   bestRun: { en: "Best run", fr: "Meilleur donjon" },
   showAll: { en: "Show all ({n})", fr: "Tout voir ({n})" },

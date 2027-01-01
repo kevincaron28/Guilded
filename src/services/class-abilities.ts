@@ -18,7 +18,7 @@ import type { WowClass } from "../wow-specializations.js";
 
 /** Who can interrupt: every player of the class, only some of them (a talent or a pet), or nobody. */
 export type InterruptBy = "class" | "some" | "none";
-const INTERRUPTS: Record<WowClass, { by: InterruptBy; from: number }> = {
+const INTERRUPTS: Partial<Record<WowClass, { by: InterruptBy; from: number }>> = {
   Warrior: { by: "class", from: 12 }, Rogue: { by: "class", from: 12 }, Mage: { by: "class", from: 24 }, Shaman: { by: "class", from: 4 },
   Druid: { by: "some", from: 20 }, Priest: { by: "some", from: 30 }, Warlock: { by: "some", from: 36 },
   Paladin: { by: "none", from: 0 }, Hunter: { by: "none", from: 0 }

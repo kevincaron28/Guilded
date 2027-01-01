@@ -35,7 +35,7 @@ for (const [i, id] of ids.entries()) for (const lang of ["en", "fr"]) {
   const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
   await page.setContent(html.replace("<head>", `<head><base href="${LIVE}/">`)); await page.waitForTimeout(600);
   await page.screenshot({ path: `${OUT}/run-${i}-${lang}.jpg`, type: "jpeg", quality: 70, fullPage: true }); await page.close();
-  if (lang === "en") { const card = await get(`/leaderboards/run/${id}/card.png?lang=en`); report.push({ id, card: card.status }); if (card.status === 200) writeFileSync(`${OUT}/card-${i}.png`, card.body as Buffer); }
+  if (lang === "en") { const card = await get(`/leaderboards/run/${id}/card.png?lang=en`); report.push({ id, card: card.status }); if (card.status === 200) writeFileSync(`${OUT}/card-${i}.png`, (card as unknown as { binaryBody: Buffer }).binaryBody); }
 }
 await browser.close();
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));

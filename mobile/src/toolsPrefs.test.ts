@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addRecentTool, markNewsSeen, newPosts, openPollsToAnswer, parseBarTool, parseRecentTools, parseToolsSeen } from "./toolsPrefs";
+import { addRecentTool, BAR_TOOLS, markNewsSeen, newPosts, openPollsToAnswer, parseBarTool, parseRecentTools, parseToolsSeen } from "./toolsPrefs";
 
 describe("tools grid (review 7)", () => {
   it("keeps the top bar tool to the known ones", () => {
-    expect(parseBarTool("groups")).toBe("groups");
+    expect(parseBarTool("map")).toBe("map");
+    // Groups is always in the bar (28 Dec 2026): a phone that had picked it shows Crafting beside it, not Groups twice.
+    expect(BAR_TOOLS as string[]).not.toContain("groups");
+    expect(parseBarTool("groups")).toBe("crafting");
     expect(parseBarTool("")).toBe("crafting");
     expect(parseBarTool("members")).toBe("crafting");
   });

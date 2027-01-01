@@ -2,6 +2,7 @@ import { exportDungeonRuns, parseAddonExportText, readDatabase } from "./lua-exp
 import { publicScoreToLua } from "./standings-format.mjs";
 import { editionMetadata, gameEditionOf } from "./game-edition.mjs";
 import { featuresLua } from "./group-relay.mjs";
+import { foreverSameName } from "./character-identity.mjs";
 
 // The browser-safe half of personal mode (no file system): shared by personal-runs.mjs (desktop
 // and command line) and the companion engine.
@@ -63,7 +64,7 @@ export function personalResponseToLua(body) {
 // The two saved files personal mode reads, in the order it prefers them.
 export const PERSONAL_SAVED_FILES = ["GuildedDungeons.lua", "Guilded.lua"];
 
-// The finished runs to send, newest first, from one or both saved files. With both addons
+// The finished runs to send, the player's own characters' first, then the newest, from one or both saved files. With both addons
 // installed Guilded records the runs and Guilded Dungeons stays silent, so its file can be
 // empty or older: runs from both are combined (same run ids, sent once), and the character is
 // the one from the file with the newest finished run.
@@ -85,7 +86,10 @@ export function personalPayloadFrom(texts, fallbackRealm = "") {
     for (const run of finished) if (!runs.has(run.id)) runs.set(run.id, run);
     characters.push(...(file.characters ?? []));
   }
-  return { character, characters: ownCharacters(characters, fallbackRealm), runs: [...runs.values()].sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, MAX_PERSONAL_RUNS) };
+  // Own first, so the player's own run never waits behind 50 newer copies of guildmates' runs.
+  const own = (run) => (run.players ?? []).some((player) => characters.some((entry) => foreverSameName(entry.name, player.character))) ? 1 : 0;
+  const ordered = [...runs.values()].map((run) => ({ run, own: own(run) })).sort((a, b) => b.own - a.own || (b.run.endedAt ?? 0) - (a.run.endedAt ?? 0));
+  return { character, characters: ownCharacters(characters, fallbackRealm), runs: ordered.slice(0, MAX_PERSONAL_RUNS).map((entry) => entry.run) };
 }
 
 export function personalPayload(text, fallbackRealm = "") {

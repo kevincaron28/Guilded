@@ -14,7 +14,7 @@ import { useCachedResource } from "../../useCachedResource";
 import { LIVE_WAIT_S, NO_FILTER, RULESETS, SAMPLE_GROUPS, defaultCharacter, finderList, isGroupsData, isUnchanged, levelText, memberDetail, openRoles, parseGroups, ROLES,
   type Activity, type FinderFilter, type Filter, type GroupRow, type GroupsData, type PugRow, type Role, type Ruleset } from "./groups";
 
-// Guild tab > More > Groups (phone 1.0): the open dungeon and PvP groups of the guild (the same posts as the Discord group finder),
+// Guild tab > Groups (phone 1.0; a tab of its own since 28 Dec 2026): the open dungeon and PvP groups of the guild (the same posts as the Discord group finder),
 // the cross-guild PUG board when the guild takes part, join or leave with one of my characters and a role, and post a group.
 // Routes: GET /api/v1/me/groups, POST /api/v1/me/groups/join | leave | create.
 // Live dungeon finder stage 1 (1.3.0): "Playing as" picks the character; only the groups it could join show (the server decides, the

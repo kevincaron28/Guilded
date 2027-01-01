@@ -32,7 +32,9 @@ import { HEADLINER_ART, eventScene } from "./eventScenes";
 import { Confetti } from "./EventBanner";
 import { ew, goalText } from "./eventWords";
 import { frameDef, lookDef, rgb, dressHero, titleName } from "./cosmetics";
+import { LookAura, WASH } from "./LookAura";
 import { Nameplate } from "./Nameplate";
+import { TitleIcon } from "./TitleIcon";
 import { StylePicker } from "./StylePicker";
 import { addDays } from "./season";
 import { afterRun, lockAccount } from "./seasonRun";
@@ -233,9 +235,9 @@ function GoalRow({ lang, goal, portrait, value, state, canClaim, delay, color, o
   const look = k === "look" ? lookDef(id) : null;
   return <Animated.View entering={rise(delay)} style={[st.goal, canClaim && st.goalReady, state === "claimed" && { borderColor: "#3f7a44" }]}>
     <View style={[st.prize, { borderColor: canClaim ? "#ffe08a" : state === "claimed" ? "#7fd67f" : color }]}>
-      {k === "frame" ? <Nameplate frame={frameDef(id)} radius={8} style={st.goalPlate}><View /></Nameplate>
-        : look ? <View style={st.prizeImg}><Image source={portrait} style={st.prizeImg} /><Image source={portrait} style={[st.prizeImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /></View>
-          : <Glyph k="title" size={38} />}
+      {k === "frame" ? <Nameplate frame={frameDef(id)} radius={8} small style={st.goalPlate}><View /></Nameplate>
+        : look ? <View style={st.prizeImg}><LookAura look={look} size={52} /><Image source={portrait} style={st.prizeImg} /><Image source={portrait} style={[st.prizeImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength * WASH }]} /></View>
+          : <TitleIcon id={id} size={38} />}
     </View>
     <View style={{ flex: 1 }}>
       <Text style={st.goalName} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>

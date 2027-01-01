@@ -5,7 +5,7 @@ import type { OfficialWindow } from "./official-seasons.js";
 import { weekWindow } from "./dungeon-periods.js";
 import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
 import type { ChallengeEvidence } from "./challenge-evidence.js";
-import { bossTally } from "./dungeon-boss-scoring.js";
+import { bossTally, skipAdjustedSeconds, type BossTally } from "./dungeon-boss-scoring.js";
 import { wingBossName } from "./dungeon-bosses.js";
 
 // Public dungeon score (website, 7.1). The same time rating as guild seasons, with the release
@@ -26,7 +26,9 @@ import { wingBossName } from "./dungeon-bosses.js";
 export interface ScorePlayer { character: string; realm: string; className: string | null; role: string | null; level: number | null;
   minLevel?: number | null; presentSec?: number | null; integrity?: unknown;
   /** A player who hid their profile (profile-privacy.ts): kept in the party as a placeholder, never scored or ranked. */
-  hidden?: boolean }
+  hidden?: boolean;
+  /** Read as one player whatever realm spelling the run was stored with (one-row.ts, from Season 3 on). */
+  oneRow?: boolean }
 export interface RunEvidence { startedAt: Date; completedBy: string | null; encounters: unknown[]; integrity?: unknown; receivedAt?: Date | null }
 export interface ScoreRun {
   gameEdition?: string;
@@ -80,6 +82,7 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
       ...(frozen.fastReview ? { fastReview: frozen.fastReview } : {}),
       // A season frozen with scoring model 2 (Season 2) keeps it when it gains a route.
       ...(frozen.scoring ? { scoring: frozen.scoring } : {}),
+      ...(frozen.onePlayer ? { onePlayer: frozen.onePlayer } : {}),
       ...(lenient || frozen.leniency === 1 ? { leniency: 1 } : {}),
       ...(!frozen.provisional && current.provisional && routes.length ? { provisional: current.provisional } : {}),
       ...(frozen.provisional ? { provisional: { plan: frozen.provisional.plan, waiting: current.provisional?.waiting ?? frozen.provisional.waiting } } : {}),
@@ -142,6 +145,24 @@ export function publicRouteKey(instanceId: number, kills: { id?: number | undefi
 /** A run's rated score, or null when it is unrated (rateRun says why). */
 export function scoreRun(run: ScoreRun, rules: BracketedRules = publicRules()): RunScore | null {
   return rateRun(run, rules).score;
+}
+
+/** What a ranked run's points rest on, for the pages that explain a score (score-explain.ts). Display only: the points come from rateRun. */
+export interface ScoreBasis {
+  /** The target the run was rated against, and the dungeon's own one: they differ when levels (or, in a season that matches them, skipped bosses) moved it. */
+  targetSec: number; routeTargetSec: number;
+  /** The time it was rated on: its own, plus what skipped bosses add under boss rule 2. */
+  countedSec: number;
+  bosses: BossTally | null; penaltyPercent: number;
+}
+export function scoreBasis(run: ScoreRun, rules: BracketedRules = publicRules()): ScoreBasis | null {
+  const score = scoreRun(run, rules);
+  const routeTargetSec = score ? routeTargetAt(rules, score.key, run.endedAt) : undefined;
+  if (!score || !routeTargetSec) return null;
+  const verdict = run.evidence ? bracketedVerdict(ratingRun(run, run.evidence), rules) : null;
+  const targetSec = verdict?.targetSec ?? routeTargetSec;
+  return { targetSec, routeTargetSec, countedSec: verdict?.bossVersion === 2 ? Math.round(skipAdjustedSeconds(run.durationSec, targetSec, score.bosses)) : run.durationSec,
+    bosses: score.bosses ?? null, penaltyPercent: score.penaltyPercent };
 }
 
 /**

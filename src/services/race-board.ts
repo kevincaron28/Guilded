@@ -1,3 +1,4 @@
+import { grantable } from "./grantable.js";
 import { cardAttachment } from "./card-alt.js";
 import { armoryUrl } from "./armory-link.js";
 import { AttachmentBuilder, ChannelType, EmbedBuilder, escapeMarkdown, PermissionFlagsBits, type Guild as DiscordGuild, type Message } from "discord.js";
@@ -10,11 +11,13 @@ import { asLang, type Lang } from "../i18n.js";
 import { createGuildService } from "./guild.js";
 import { guildEdition } from "./game-edition.js";
 import { fullNameOf } from "./forever-names.js";
+import { isFirstNameOnly } from "./character-copies.js";
 import { localClassName, localRaceName } from "./character-display.js";
 import { professionName } from "./profession-style.js";
-import { canonicalProfessionText, mergeProfessionSkills } from "./profession-names.js";
+import { canonicalProfessionText, mergeProfessionSkills, mainProfessionsFirst } from "./profession-names.js";
 import { dayStart, participationDay } from "./participation-rules.js";
 import { deliverDiscordJob, dispatchDiscordJob, enqueueDiscordJob } from "./discord-jobs.js";
+import { wrongChannelKind } from "./board-channel.js";
 import { cardDate, loadCardTimeZone } from "./card-format.js";
 import { classColor, ladderMeta, scoreCardPng, type ScoreCard } from "./score-card.js";
 import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
@@ -27,7 +30,8 @@ import { BRAND } from "../brand.js";
 // The live "Race to 60" leaderboard and Hall of Fame (8.5, track B1). The channel's FIRST message is the live board: the
 // top N guild characters (default 50, officers pick 10-50) with class, race, level bar, professions, last seen and the
 // linked Discord member, edited in place after every sync. Every character that reaches 60 then gets its own permanent
-// Hall of Fame message, never edited or deleted, backed by a database row so history survives channel resets.
+// Hall of Fame message, backed by a database row so history survives channel resets. It is never deleted, and edited only for a
+// name that became complete, professions newer than the level-up (two days) and an officer's correction.
 // (AN3, 26 Dec 2026) The race runs to the level cap of the guild's own WoW version (edition-facts.ts): 70 for TBC Anniversary, 90 for
 // Mists Classic and Retail. "60" in the names below means that cap.
 // Same pattern as the duel board: footer marker, pure builders, refresh through discord-jobs. On by default; officers
@@ -51,14 +55,14 @@ export const RACE_CARD_FILE = "race.png", HALL_CARD_FILE = "hall-60.png";
 /** The class as the board spells it, from any capitalisation; null when the guild's WoW version has no such class. */
 export const normalizeClass = (value: string | null | undefined, edition = "forever") => editionClasses(edition).find(name => name.toLowerCase() === (value ?? "").trim().replace(/\s+/g, " ").toLowerCase()) ?? null;
 
-export interface RaceChar { aliasKeys?: string[]; key: string; name: string; className: string; race: string | null; level: number; memberId: string | null; discordId: string | null; professions: string[]; lastSeenAt: Date | null }
+export interface RaceChar { aliasKeys?: string[]; /** When the character's own game wrote its profession list; null or missing when unknown. */ professionsAt?: Date | null; key: string; name: string; className: string; race: string | null; level: number; memberId: string | null; discordId: string | null; professions: string[]; lastSeenAt: Date | null }
 export interface RaceEntryState { level: number; reachedMaxAt: Date | null; weekStartLevel: number; weekStartedAt: Date;
   /** 9.1 daily recap: the level at the start of the server's day, and the last finished day's gain (kept across the rollover). */
   dayStartLevel?: number | null; dayStartedAt?: Date | null; lastDayGain?: number; lastDayStartedAt?: Date | null;
   /** Since when the reported level has been below `level`; null or absent when it is not. */
   lowerSince?: Date | null }
 export interface RaceRow { aliasKeys?: string[]; key: string; name: string; className: string; race: string | null; level: number; reachedMaxAt: Date | null; firstSeenAt: Date; weekGain: number;
-  memberId: string | null; discordId: string | null; professions: string[]; lastSeenAt: Date | null }
+  memberId: string | null; discordId: string | null; professions: string[]; professionsAt?: Date | null; lastSeenAt: Date | null }
 export interface RaceBoardData { rows: RaceRow[]; total: number; finished: number; edition: string;
   /** When the newest guild roster reading was taken (null: no roster ever uploaded), and whether it is older than RANK_MAX_AGE_MS. */
   rosterAt?: Date | null; rosterStale?: boolean }
@@ -137,7 +141,8 @@ export const hallMode = (data: RaceBoardData, ended: boolean) => ended || (data.
 
 const bar = (level: number, cap: number) => { const filled = Math.round(Math.min(level, cap) / cap * 8); return "▰".repeat(filled) + "▱".repeat(8 - filled); };
 const stamp = (date: Date, style: "d" | "R") => `<t:${Math.floor(date.getTime() / 1000)}:${style}>`;
-const shortProfessions = (professions: string[], limit = 2) => professions.slice(0, limit).join(", ");
+// Main professions first: a level 60 card showed First Aid and Cooking 300 and left out Blacksmithing 250 (28 Dec 2026).
+const shortProfessions = (professions: string[], limit = 2) => mainProfessionsFirst(professions).slice(0, limit).join(", ");
 
 /**
  * Pure: the leaderboard picture, in the shared ladder layout. Top N (10-50, the officer's setting, 50 by default) in leaderboard
@@ -184,7 +189,7 @@ export function raceLine(row: RaceRow, rank: number, lang: Lang, hall = false, e
 }
 
 /** The board's title in each mode. */
-const raceBoardTitle = (cap: number, mode: "race" | "hall", lang: Lang) => mode === "hall"
+export const raceBoardTitle = (cap: number, mode: "race" | "hall", lang: Lang) => mode === "hall"
   ? (lang === "fr" ? `🏆 Temple de la renommée — niveau ${cap}` : `🏆 Hall of Fame — level ${cap}`)
   : (lang === "fr" ? `🏁 Course au niveau ${cap}` : `🏁 Race to ${cap}`);
 
@@ -273,12 +278,15 @@ export function hallCard(entry: HallRecord, lang: Lang, memberName: string | nul
   };
 }
 
+/** "Paladin Undead", in the server's language ("Paladin Mort-vivant"), the same words as the card. */
+const hallKind = (entry: Pick<HallRecord, "className" | "race">, lang: Lang): string => [localClassName(entry.className, lang), localRaceName(entry.race, lang)].filter(Boolean).join(" ");
+
 /** Pure: one permanent Hall of Fame post's text. Its card is attached beside it as a plain picture (22 Dec 2026), not inside the embed. */
 export function hallEmbed(entry: HallRecord, lang: Lang, guildId = "", nameKey = "", edition = "forever"): EmbedBuilder {
   const fr = lang === "fr", cap = editionLevelCap(edition);
   const t = (en: string, french: string) => fr ? french : en;
   const days = Math.max(0, Math.floor((entry.reachedAt.getTime() - entry.firstSeenAt.getTime()) / 86_400_000));
-  const lines = [`**${escapeMarkdown(entry.name).slice(0, 40)}** — ${[entry.className, entry.race].filter(Boolean).join(" ")}`,
+  const lines = [`**${escapeMarkdown(entry.name).slice(0, 40)}** — ${hallKind(entry, lang)}`,
     t(`Reached level ${cap} on ${stamp(entry.reachedAt, "d")}`, `A atteint le niveau ${cap} le ${stamp(entry.reachedAt, "d")}`)];
   const took = timeToSixty(entry);
   if (took !== null) lines.push(t(`${formatDuration(took, lang)} after launch (4 Nov 2026)`, `${formatDuration(took, lang)} après le lancement (4 nov. 2026)`));
@@ -302,7 +310,7 @@ export function hallSummaryEmbed(entries: HallRecord[], lang: Lang, guildId = ""
   const lines: string[] = [];
   let used = 0;
   for (const entry of entries) {
-    const line = `**#${entry.order}** ${escapeMarkdown(entry.name).slice(0, 32)} · ${[entry.className, entry.race].filter(Boolean).join(" ")} · ${stamp(entry.reachedAt, "d")}`;
+    const line = `**#${entry.order}** ${escapeMarkdown(entry.name).slice(0, 32)} · ${hallKind(entry, lang)} · ${stamp(entry.reachedAt, "d")}`;
     if (used + line.length + 1 > DESCRIPTION_BUDGET) { lines.push("…"); break; }
     lines.push(line); used += line.length + 1;
   }
@@ -327,10 +335,25 @@ export function bestName(name: string, displayName: string | null | undefined, o
 }
 
 /**
+ * Pure: two stored copies of one character as one. Who it is (member, class, race) comes from the linked copy, then the one stored under
+ * the full name, then the higher level. The professions come from the copy that knows them best, never from whichever row was read first
+ * (28 Dec 2026: a level 60 card showed the skills of an old level 11 "Lebowski" row): full name first, then the newest list.
+ */
+export function joinCopies(a: RaceChar, b: RaceChar, aBare = false, bBare = false): RaceChar {
+  const time = (date: Date | null | undefined) => date ? date.getTime() : 0;
+  const known = (char: RaceChar) => Boolean(char.professionsAt) || char.professions.length > 0;
+  const bFirst = Number(Boolean(a.memberId)) - Number(Boolean(b.memberId)) || Number(bBare) - Number(aBare) || a.level - b.level;
+  const bSkills = Number(known(a)) - Number(known(b)) || Number(bBare) - Number(aBare) || time(a.professionsAt) - time(b.professionsAt) || bFirst;
+  const skills = bSkills < 0 ? b : a;
+  return { ...(bFirst < 0 ? b : a), level: Math.max(a.level, b.level), professions: skills.professions, professionsAt: skills.professionsAt ?? null,
+    lastSeenAt: time(b.lastSeenAt) > time(a.lastSeenAt) ? b.lastSeenAt : a.lastSeenAt };
+}
+
+/**
  * Pure: one entry per character even when a first-name copy and a full-name copy both exist (8.4.x addons keep uploading first
  * names, and the production rename left old rows behind). A one-word key joins the full-name key when its own name is already
- * full, or when exactly one full-name character starts with it; otherwise it stays alone. The linked copy wins, then the higher
- * level; `aliasKeys` lists the first-name keys that were folded in so stored entries can be merged.
+ * full, or when exactly one full-name character starts with it; otherwise it stays alone. `joinCopies` picks what each copy gives;
+ * `aliasKeys` lists the first-name keys that were folded in so stored entries can be merged.
  */
 export function mergeFirstNames(chars: readonly RaceChar[]): RaceChar[] {
   const fullByFirst = new Map<string, Map<string, string>>(); // first word -> full key -> full name
@@ -341,6 +364,7 @@ export function mergeFirstNames(chars: readonly RaceChar[]): RaceChar[] {
     names.set(char.key, char.name); fullByFirst.set(first, names);
   }
   const out = new Map<string, RaceChar>();
+  const firstNameOnly = new Map<string, boolean>(); // joined key -> every copy so far was stored under the first name alone
   for (const char of chars) {
     let key = char.key, name = char.name;
     if (!key.includes(" ")) {
@@ -350,11 +374,11 @@ export function mergeFirstNames(chars: readonly RaceChar[]): RaceChar[] {
       else if (candidates.length === 1) { key = candidates[0]![0]; name = candidates[0]![1]; }
     }
     const aliases = key !== char.key ? [char.key] : [];
-    const have = out.get(key);
-    if (!have) { out.set(key, { ...char, key, name, aliasKeys: [...(char.aliasKeys ?? []), ...aliases] }); continue; }
-    const winner = have.memberId ? have : char.memberId ? { ...char, key, name } : have.level >= char.level ? have : { ...char, key, name };
-    out.set(key, { ...winner, key, name: name.length > have.name.length ? name : have.name, level: Math.max(have.level, char.level),
-      lastSeenAt: [have.lastSeenAt, char.lastSeenAt].filter((d): d is Date => d !== null).sort((a, b) => b.getTime() - a.getTime())[0] ?? null,
+    const have = out.get(key), bare = isFirstNameOnly(char.key);
+    if (!have) { out.set(key, { ...char, key, name, aliasKeys: [...(char.aliasKeys ?? []), ...aliases] }); firstNameOnly.set(key, bare); continue; }
+    const joined = joinCopies(have, char, firstNameOnly.get(key) === true, bare);
+    firstNameOnly.set(key, firstNameOnly.get(key) === true && bare);
+    out.set(key, { ...joined, key, name: name.length > have.name.length ? name : have.name,
       aliasKeys: [...new Set([...(have.aliasKeys ?? []), ...(char.aliasKeys ?? []), ...aliases])] });
   }
   return [...out.values()];
@@ -372,19 +396,23 @@ export function mergeStored<T extends { level: number; reachedMaxAt: Date | null
 export async function loadRaceBoardData(db: Pick<PrismaClient, "character" | "unclaimedCharacter" | "levelRaceEntry"> & Partial<Pick<PrismaClient, "guildRosterEntry">>, guildId: string, edition: string, now = new Date(), timezone?: string): Promise<RaceBoardData> {
   const dayFrom = timezone ? dayStart(participationDay(now, timezone), timezone) : undefined;
   const linked = await db.character.findMany({ where: { guildId, gameEdition: edition, level: { not: null }, member: { guildId, status: "ACTIVE" } },
-    select: { name: true, displayName: true, realm: true, className: true, race: true, level: true, memberId: true, lastSeenAt: true, member: { select: { discordUserId: true } },
+    select: { name: true, displayName: true, realm: true, className: true, race: true, level: true, memberId: true, lastSeenAt: true, professionsUpdatedAt: true, member: { select: { discordUserId: true } },
       professions: { select: { profession: true, skillLevel: true }, orderBy: { skillLevel: "desc" } } } });
   const unclaimed = await db.unclaimedCharacter.findMany({ where: { guildId, gameEdition: edition, level: { not: null } },
-    select: { nameKey: true, name: true, displayName: true, className: true, race: true, level: true, professions: true, lastSeenAt: true } });
+    select: { nameKey: true, name: true, displayName: true, className: true, race: true, level: true, professions: true, professionsUpdatedAt: true, lastSeenAt: true } });
   const unclaimedFull = new Map(unclaimed.flatMap(row => { const full = fullNameOf({ name: row.name, displayName: row.displayName }); return full ? [[row.nameKey, full] as const] : []; }));
   const chars = new Map<string, RaceChar>();
   for (const row of unclaimed) if (row.level) chars.set(row.nameKey, { key: row.nameKey, name: bestName(row.name, row.displayName), className: row.className, race: row.race, level: row.level,
-    memberId: null, discordId: null, professions: jsonProfessions(row.professions), lastSeenAt: row.lastSeenAt });
-  // A linked character wins over a stale unclaimed copy of the same name.
+    memberId: null, discordId: null, professions: jsonProfessions(row.professions), professionsAt: row.professionsUpdatedAt ?? null, lastSeenAt: row.lastSeenAt });
+  // A linked character wins over a stale unclaimed copy of the same name, and two linked rows of one name (another realm spelling) are one.
   for (const row of linked) {
     const key = String(characterKey(row.name, row.realm, edition));
-    if (row.level) chars.set(key, { key, name: bestName(row.name, row.displayName, unclaimedFull.get(key) ?? null), className: row.className, race: row.race, level: row.level, memberId: row.memberId, discordId: row.member?.discordUserId ?? null,
-      professions: mergeProfessionSkills((row.professions ?? []).map(skill => ({ name: skill.profession, skillLevel: skill.skillLevel }))).map(skill => professionText(skill.name, skill.skillLevel)), lastSeenAt: row.lastSeenAt });
+    if (!row.level) continue;
+    const char: RaceChar = { key, name: bestName(row.name, row.displayName, unclaimedFull.get(key) ?? null), className: row.className, race: row.race, level: row.level, memberId: row.memberId, discordId: row.member?.discordUserId ?? null,
+      professions: mergeProfessionSkills((row.professions ?? []).map(skill => ({ name: skill.profession, skillLevel: skill.skillLevel }))).map(skill => professionText(skill.name, skill.skillLevel)), professionsAt: row.professionsUpdatedAt ?? null, lastSeenAt: row.lastSeenAt };
+    const twin = chars.get(key);
+    const joined = twin ? joinCopies(twin, char) : char;
+    chars.set(key, twin && !twin.memberId ? { ...joined, level: char.level, lastSeenAt: char.lastSeenAt } : joined);
   }
   const roster: RosterLite[] = db.guildRosterEntry ? await db.guildRosterEntry.findMany({ where: { guildId, gameEdition: edition }, select: { name: true, nameKey: true, inGuild: true, observedAt: true }, take: 10_000 }) : [];
   const rosterAt = roster.reduce<Date | null>((max, row) => !max || row.observedAt > max ? row.observedAt : max, null);
@@ -405,16 +433,16 @@ export async function loadRaceBoardData(db: Pick<PrismaClient, "character" | "un
       create: { guildId, nameKey: char.key, name: char.name, className: char.className, ...next, firstSeenAt: before?.firstSeenAt ?? now }, update: { name: char.name, className: char.className, ...next, ...(before ? { firstSeenAt: before.firstSeenAt } : {}) } });
     if (legacy.length) await db.levelRaceEntry.deleteMany({ where: { guildId, nameKey: { in: char.aliasKeys ?? [] } } });
     rows.push({ ...(char.aliasKeys?.length ? { aliasKeys: char.aliasKeys } : {}), key: char.key, name: char.name, className: char.className, race: char.race, level: next.level, reachedMaxAt: next.reachedMaxAt, firstSeenAt: before?.firstSeenAt ?? now,
-      weekGain: Math.max(0, next.level - next.weekStartLevel), memberId: char.memberId, discordId: char.discordId, professions: char.professions, lastSeenAt: char.lastSeenAt });
+      weekGain: Math.max(0, next.level - next.weekStartLevel), memberId: char.memberId, discordId: char.discordId, professions: char.professions, professionsAt: char.professionsAt ?? null, lastSeenAt: char.lastSeenAt });
   }
   const ordered = orderRace(rows, cap);
   return { rows: ordered, total: ordered.length, finished: ordered.filter(row => row.level >= cap).length, edition, rosterAt, rosterStale };
 }
 
 type HallDb = Pick<PrismaClient, "raceHallEntry" | "memberMilestone">;
-interface HallPayload { embeds: EmbedBuilder[]; files: AttachmentBuilder[]; allowedMentions: { parse: never[] }; attachments?: never[] }
-interface HallMessage { id: string; editable?: boolean; embeds?: { footer?: { text?: string | null } | null }[]; edit(payload: HallPayload): Promise<unknown>; delete?: () => Promise<unknown> }
-interface HallChannel {
+export interface HallPayload { content?: string; embeds: EmbedBuilder[]; files: AttachmentBuilder[]; allowedMentions: { parse: never[] }; attachments?: never[] }
+export interface HallMessage { id: string; editable?: boolean; embeds?: { footer?: { text?: string | null } | null }[]; edit(payload: HallPayload): Promise<unknown>; delete?: () => Promise<unknown> }
+export interface HallChannel {
   send(payload: HallPayload): Promise<{ id: string }>;
   messages?: { fetch(arg: string | { limit: number }): Promise<unknown> };
 }
@@ -423,7 +451,7 @@ interface HallChannel {
  * The Hall of Fame. First run (no `raceHallBackfilledAt`): every 60 already on the board is stored, in order of the member's
  * recorded level-60 milestone date when there is one, and announced with ONE summary message. Afterwards each new 60 is
  * claimed in the database first (the unique keys stop a second post after a restart or a parallel refresh), then posted;
- * a post that failed is retried on the next refresh. Posted messages are never edited or deleted.
+ * a post that failed is retried on the next refresh. Posted messages change only as the file header says.
  */
 export interface HallStored extends HallRecord { id: string; nameKey: string; messageId: string | null; posted: boolean; backfilled: boolean; removed?: boolean }
 
@@ -478,6 +506,36 @@ export async function refreshHallNames(db: HallDb, channel: HallChannel, guildId
   return renamed;
 }
 
+/** How long after the level-up a new post still takes the character's own newer profession list. */
+export const HALL_SKILLS_MS = 48 * 60 * 60_000;
+/** Pure: the profession text a Hall entry stores: the board row's first three, main professions before Cooking, First Aid and Fishing. */
+const hallProfessions = (row: Pick<RaceRow, "professions">): string | null => row.professions.length ? shortProfessions(row.professions, 3) : null;
+
+/**
+ * A level reaches the board from any guildmate's roster within minutes, but professions only come from the character's own game, saved at
+ * /reload or logout. So a new post can be drawn from the list of days before. For two days a post takes a list written AFTER the
+ * level-up, once the character's game has sent one; an older list never changes a post. A failed edit is tried again at the next refresh.
+ */
+export async function refreshHallProfessions(db: HallDb, channel: HallChannel, guildId: string, existing: HallStored[], rows: readonly RaceRow[], lang: Lang, now = new Date(), memberName: (discordId: string) => string | null = () => null, edition = "forever"): Promise<number> {
+  const byKey = new Map(rows.map(row => [row.key, row]));
+  let refreshed = 0;
+  for (const entry of existing) {
+    if (entry.removed || entry.backfilled || !entry.posted || !entry.messageId || !channel.messages) continue;
+    if (now.getTime() - entry.reachedAt.getTime() > HALL_SKILLS_MS) continue;
+    const row = byKey.get(entry.nameKey);
+    if (!row?.professionsAt || row.professionsAt <= entry.reachedAt) continue;
+    const professions = hallProfessions(row);
+    if (!professions || professions === entry.professions) continue;
+    try {
+      const message = await channel.messages.fetch(entry.messageId).catch(() => null) as HallMessage | null | undefined;
+      if (message && typeof message.edit === "function") await message.edit({ ...await hallPayload({ ...entry, professions }, lang, guildId, entry.nameKey, entry.memberDiscordId ? memberName(entry.memberDiscordId) : null, undefined, edition), attachments: [] });
+      await db.raceHallEntry.update({ where: { id: entry.id }, data: { professions } });
+      entry.professions = professions; refreshed++;
+    } catch (error) { console.warn(`Hall of Fame profession edit failed for ${entry.nameKey}; retrying next refresh`, error); }
+  }
+  return refreshed;
+}
+
 /**
  * One Hall of Fame entry per character. When a first-name entry and a full-name entry both exist for the same character, the
  * earliest number is kept (moved to the full-name key), the other row and its post are removed. A lone first-name entry just
@@ -515,11 +573,11 @@ export async function syncHallOfFame(db: HallDb, channel: HallChannel, guildId: 
   const existing = await db.raceHallEntry.findMany({ where: { guildId }, orderBy: { order: "asc" } });
   await dedupeHallEntries(db, channel, existing as HallStored[], data.rows);
   await refreshHallNames(db, channel, guildId, existing as HallStored[], data.rows, lang, memberName, data.edition);
+  await refreshHallProfessions(db, channel, guildId, existing as HallStored[], data.rows, lang, now, memberName, data.edition);
   const known = new Set(existing.map(entry => entry.nameKey));
   const fresh = finishers.filter(row => !known.has(row.key));
   let posted = 0;
   let nextOrder = existing.reduce((max, entry) => Math.max(max, entry.order), 0) + 1;
-  const professions = (row: RaceRow) => row.professions.length ? shortProfessions(row.professions, 3) : null;
   const send = (embed: EmbedBuilder) => channel.send({ embeds: [embed], files: [], allowedMentions: { parse: [] as never[] } });
   if (!backfilledAt) {
     if (fresh.length) {
@@ -532,8 +590,8 @@ export async function syncHallOfFame(db: HallDb, channel: HallChannel, guildId: 
       for (const { row, at } of dated) {
         const order = nextOrder++;
         await db.raceHallEntry.create({ data: { guildId, nameKey: row.key, order, name: row.name, className: row.className, race: row.race, reachedAt: at, firstSeenAt: row.firstSeenAt,
-          professions: professions(row), memberDiscordId: row.discordId, backfilled: true, posted: true } });
-        records.push({ order, name: row.name, className: row.className, race: row.race, reachedAt: at, firstSeenAt: row.firstSeenAt, professions: professions(row), memberDiscordId: row.discordId });
+          professions: hallProfessions(row), memberDiscordId: row.discordId, backfilled: true, posted: true } });
+        records.push({ order, name: row.name, className: row.className, race: row.race, reachedAt: at, firstSeenAt: row.firstSeenAt, professions: hallProfessions(row), memberDiscordId: row.discordId });
       }
       await send(hallSummaryEmbed(records, lang, guildId, data.edition));
       posted++;
@@ -549,7 +607,7 @@ export async function syncHallOfFame(db: HallDb, channel: HallChannel, guildId: 
     let created;
     try {
       created = await db.raceHallEntry.create({ data: { guildId, nameKey: row.key, order: nextOrder, name: row.name, className: row.className, race: row.race, reachedAt: row.reachedMaxAt ?? now,
-        firstSeenAt: row.firstSeenAt, professions: professions(row), memberDiscordId: row.discordId,
+        firstSeenAt: row.firstSeenAt, professions: hallProfessions(row), memberDiscordId: row.discordId,
         sinceLaunchKnown: data.edition === "forever" && Boolean(row.reachedMaxAt && row.reachedMaxAt > row.firstSeenAt && row.reachedMaxAt >= LAUNCH_AT) } });
     } catch { continue; } // another refresh claimed this character or number first
     nextOrder++;
@@ -616,7 +674,7 @@ export async function addHallEntry(db: HallEditDb, channel: HallChannel, guildId
   if (same && !same.removed) return { ok: false, error: "exists" };
   const reachedAt = input.reachedAt ?? row?.reachedMaxAt ?? now;
   const known = edition === "forever" && (input.reachedAt ? input.reachedAt >= LAUNCH_AT : Boolean(row?.reachedMaxAt && row.reachedMaxAt > row.firstSeenAt && row.reachedMaxAt >= LAUNCH_AT));
-  const data = { name, className, race: input.race ?? row?.race ?? null, reachedAt, firstSeenAt: row?.firstSeenAt ?? reachedAt, professions: row?.professions.length ? shortProfessions(row.professions, 3) : null,
+  const data = { name, className, race: input.race ?? row?.race ?? null, reachedAt, firstSeenAt: row?.firstSeenAt ?? reachedAt, professions: row ? hallProfessions(row) : null,
     memberDiscordId: input.memberDiscordId ?? row?.discordId ?? null, sinceLaunchKnown: known, removed: false, posted: false, messageId: null, backfilled: false };
   const entry = asStored(same
     ? await db.raceHallEntry.update({ where: { id: same.id }, data })
@@ -646,7 +704,8 @@ export async function removeHallEntry(db: HallEditDb, channel: HallChannel, guil
 
 export interface HallEditChanges { newName?: string | null; className?: string | null; race?: string | null; reachedAt?: Date | null; memberDiscordId?: string | null }
 
-/** Corrects an entry's name, class, race, date or member, then rewrites its post (card included) or the backfill summary. */
+/** Corrects an entry's name, class, race, date or member, then rewrites its post (card included) or the backfill summary. Naming the entry alone
+ *  is enough to correct its professions: they are read from the board again on every edit. */
 export async function editHallEntry(db: HallEditDb, channel: HallChannel, guildId: string, query: string, changes: HallEditChanges, rows: readonly RaceRow[], lang: Lang,
   memberName: (id: string) => string | null = () => null, edition = "forever"): Promise<HallResult> {
   const all = (await db.raceHallEntry.findMany({ where: { guildId }, orderBy: { order: "asc" } })).map(asStored);
@@ -663,6 +722,9 @@ export async function editHallEntry(db: HallEditDb, channel: HallChannel, guildI
   if (changes.race) data["race"] = changes.race.trim();
   if (changes.memberDiscordId) data["memberDiscordId"] = changes.memberDiscordId;
   if (changes.reachedAt) { data["reachedAt"] = changes.reachedAt; data["sinceLaunchKnown"] = edition === "forever" && changes.reachedAt >= LAUNCH_AT; }
+  const own = rows.find(row => row.key === (data["nameKey"] ?? entry.nameKey));
+  const professions = own ? hallProfessions(own) : null;
+  if (professions && professions !== entry.professions) data["professions"] = professions;
   if (!Object.keys(data).length) return { ok: true, entry };
   await db.raceHallEntry.update({ where: { id: entry.id }, data });
   Object.assign(entry, data);
@@ -699,11 +761,11 @@ export async function createRaceChannel(discordGuild: DiscordGuild, memberRoleId
   const lockBits = [PermissionFlagsBits.SendMessages, PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.CreatePrivateThreads, PermissionFlagsBits.SendMessagesInThreads];
   const channel = await discordGuild.channels.create({ name: lang === "fr" ? `course-au-${cap}` : `race-to-${cap}`, type: ChannelType.GuildText,
     topic: lang === "fr" ? `Course au niveau ${cap} de la guilde et temple de la renommée, tenus à jour par Guilded.` : `The guild's race to level ${cap} and its Hall of Fame, kept up to date by Guilded.`,
-    permissionOverwrites: [
+    permissionOverwrites: grantable(discordGuild, [
       gated ? { id: discordGuild.id, deny: [PermissionFlagsBits.ViewChannel, ...lockBits] } : { id: discordGuild.id, deny: lockBits },
       ...(gated ? [{ id: memberRoleId!, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: lockBits }] : []),
       { id: me, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles] }
-    ], reason: `Guilded race to ${cap} board` });
+    ]), reason: `Guilded race to ${cap} board` });
   return { id: channel.id, open: !gated };
 }
 
@@ -739,7 +801,7 @@ export async function ensureRaceBoard(discordGuild: DiscordGuild, guildId: strin
 /**
  * Edits the saved board message in place (it stays the channel's first message), then posts any new Hall of Fame entries.
  * If the board is gone, adopts an existing bot board in the channel before ever posting a new one. Never throws.
- * `delivery` is the job worker's call; any other call queues the refresh.
+ * `delivery` is the job worker's call (it throws what went wrong); any other call queues the refresh.
  */
 export async function updateRaceBoard(discordGuild: DiscordGuild | null, delivery = false): Promise<boolean> {
   if (!discordGuild) return false;
@@ -755,20 +817,27 @@ export async function updateRaceBoard(discordGuild: DiscordGuild | null, deliver
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     const settings = await guildService.getSettings(guild.id);
     if (!settings?.raceBoardEnabled || !settings.raceBoardChannelId) return false;
-    const channel = await discordGuild.channels.fetch(settings.raceBoardChannelId).catch(() => null);
-    if (!channel?.isTextBased() || !("send" in channel)) return false;
+    const channel = await discordGuild.channels.fetch(settings.raceBoardChannelId);
+    if (!channel?.isTextBased() || !("send" in channel)) throw wrongChannelKind();
     const lang = asLang(settings.language);
     const top = clampTop(settings.raceBoardTop);
     const data = await loadRaceBoardData(prisma, guild.id, guild.gameEdition ?? "forever", new Date(), settings.timezone);
     const hall = hallMode(data, settings.raceEnded);
     const names = await memberNames(discordGuild, [...new Set(data.rows.flatMap(row => row.discordId ? [row.discordId] : []))]);
+    const { inRecapChannel, pinRacePost, raceListUrl, recapHallChannel, recapRacePost } = await import("./recap-channel.js");
+    const recap = inRecapChannel(settings);
     // Today's ranks are stored on every refresh; the card shows the change since the latest earlier day.
-    const moves = data.total && !hall ? await trackRanks(prisma, guild.id, "race", leaderboardOrder(data.rows).map(row => row.key)) : null;
-    const png = data.total && !hall ? await scoreCardPng(raceCard(data, lang, top, names, new Date(), moves, settings.timezone)).catch(() => null) : null;
+    const moves = data.total && !hall && !recap ? await trackRanks(prisma, guild.id, "race", leaderboardOrder(data.rows).map(row => row.key)) : null;
+    const png = data.total && !hall && !recap ? await scoreCardPng(raceCard(data, lang, top, names, new Date(), moves, settings.timezone)).catch(() => null) : null;
     const embed = raceBoardEmbed(data, lang, { image: png ? RACE_CARD_FILE : undefined, top, hall }).setTimestamp(new Date());
-    const payload = { embeds: [embed], files: png ? [cardAttachment(png, RACE_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
+    const recapPost = async () => recapRacePost(prisma, guild.id, data, lang, { url: raceListUrl((await import("../config.js")).config.PUBLIC_SITE_URL, settings.publicDungeonRuns, guild.id, lang), timeZone: settings.timezone });
+    const payload = recap ? await recapPost() : { embeds: [embed], files: png ? [cardAttachment(png, RACE_CARD_FILE)] : [], allowedMentions: { parse: [] as never[] } };
     const botId = discordGuild.client.user?.id ?? "";
-    let existing: Message | null = settings.raceBoardMessageId ? await channel.messages.fetch(settings.raceBoardMessageId).catch(() => null) : null;
+    let existing: Message | null = settings.raceBoardMessageId ? await channel.messages.fetch(settings.raceBoardMessageId).catch((error: unknown) => {
+      // In the busier recap channel the post is soon past the 50 messages searched below: only a deleted one is replaced, never one Discord failed to give.
+      if (recap && Number((error as { code?: unknown } | null)?.code) !== 10008) throw error;
+      return null;
+    }) : null;
     if (existing && existing.author.id !== botId) existing = null;
     if (!existing) {
       const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
@@ -779,14 +848,21 @@ export async function updateRaceBoard(discordGuild: DiscordGuild | null, deliver
       if (existing.id !== settings.raceBoardMessageId) await guildService.updateSettings(guild.id, { raceBoardMessageId: existing.id });
     } else {
       const sent = await channel.send(payload);
+      existing = sent;
       await guildService.updateSettings(guild.id, { raceBoardMessageId: sent.id });
     }
     // The board is posted first, so it stays the first message; the Hall of Fame follows it.
-    const result = await syncHallOfFame(prisma, channel as unknown as HallChannel, guild.id, data, lang, settings.raceHallBackfilledAt ?? null, new Date(), id => names.get(id) ?? null).catch((error: unknown) => { console.error("Hall of Fame sync failed", error); return null; });
+    const hallChannel = channel as unknown as HallChannel;
+    const result = await syncHallOfFame(prisma, recap ? recapHallChannel(hallChannel) : hallChannel, guild.id, data, lang, settings.raceHallBackfilledAt ?? null, new Date(), id => names.get(id) ?? null).catch((error: unknown) => { console.error("Hall of Fame sync failed", error); return null; });
     if (result?.markBackfilled) await guildService.updateSettings(guild.id, { raceHallBackfilledAt: new Date() });
+    if (recap) {
+      // The post above was drawn before this refresh's new level 60s were stored: draw it again with them on it.
+      if (result?.posted && existing.editable) await existing.edit({ ...await recapPost(), attachments: [] });
+      await pinRacePost(existing);
+    }
     return true;
   } catch (error) {
     console.error("Failed to update race board", error);
-    return false;
+    throw error; // the delivery job keeps Discord's answer (board-channel.ts)
   }
 }

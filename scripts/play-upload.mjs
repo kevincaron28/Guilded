@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Sends a finished Trash Pull store bundle to Google Play's closed test (docs/plans/TRASH_PULL_PLAY_UPLOAD.md). Run by the
-// workflow trash-pull-play-upload.yml, which only a person or a session starts by hand; nothing runs it on its own.
+// Sends a finished store bundle to Google Play's test tracks: Trash Pull's closed test, and the Guilded app's internal test
+// (docs/plans/TRASH_PULL_PLAY_UPLOAD.md). Run by the workflow trash-pull-play-upload.yml, which only a person or a session
+// starts by hand; nothing runs it on its own. Every command takes --app trash-pull (the default) or --app guilded.
 //
 //   node scripts/play-upload.mjs find --code 30                        (which store build made version code 30)
 //   node scripts/play-upload.mjs send --code 30 --version 1.3.3 --file trash-pull.aab --mode check|draft|testers
@@ -8,7 +9,10 @@
 //
 //   check    uploads the bundle to a throwaway edit, asks Google to validate it, then deletes the edit. Nothing changes on Play.
 //   draft    leaves a draft release in the closed test. Testers get nothing until someone sends it from Play Console.
-//   testers  sends the release to the closed testers, after Google's review.
+//   testers  sends the release to the closed testers, after Google's review. Trash Pull only.
+//
+// For Guilded, `draft` is a way to get the big file to Google: the bundle is then in Play Console's library, and a person or a
+// session adds it to the public release there ("Add from library"), on Kevin's yes to that version.
 //
 // There is no production mode, and the Google account it signs in as has no right to release to production.
 // Sign-in: GitHub's own token for this workflow run is exchanged for a one-hour Google token (workload identity federation), so
@@ -19,10 +23,19 @@ import { open } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CONFIG_FILE = "mobile/store/trash-pull/play-upload.json";
 export const MODES = ["check", "draft", "testers"];
+/** The apps this can send. `track` is the only track each one ever touches, and none is production. */
+export const APPS = {
+  "trash-pull": {
+    name: "Trash Pull", folder: "mobile/store/trash-pull", place: "the closed test", modes: MODES, language: "en-US",
+    buildWorkflow: "game-store-build.yml", artifact: /^trash-pull-(\d+\.\d+\.\d+)-(\d+)$/,
+  },
+  guilded: {
+    name: "Guilded", folder: "mobile/store/guilded", place: "the internal test", modes: ["check", "draft"], language: "en-CA",
+    buildWorkflow: "mobile-store-build.yml", artifact: /^guilded-(\d+\.\d+\.\d+)-(\d+)-production$/,
+  },
+};
 export const NOTES_LIMIT = 500;
-const BUILD_WORKFLOW = "game-store-build.yml";
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const CHUNK = 8 * 1024 * 1024; // Google wants a multiple of 256 KB
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
@@ -40,10 +53,16 @@ const REVIEW_STATES = {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The "What's new for closed testing" texts of a release file, one per language: [{ language, text }]. */
-export function testerNotes(markdown) {
-  const section = /^## What's new for closed testing[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(markdown.replace(/\r\n/g, "\n"))?.[1];
-  if (!section) throw new Error("The release file has no \"What's new for closed testing\" section.");
+/** The app somebody asked for, or a refusal that names the ones there are. */
+export function appNamed(key) {
+  if (!Object.hasOwn(APPS, key)) throw new Error(`--app must be ${Object.keys(APPS).join(" or ")}.`);
+  return APPS[key];
+}
+
+/** The "What's new" texts of a release file, one per language: [{ language, text }]. `required` is the store page's own language. */
+export function testerNotes(markdown, required = "en-US") {
+  const section = /^## What's new(?: for closed testing)?(?=[ (\n])[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(markdown.replace(/\r\n/g, "\n"))?.[1];
+  if (!section) throw new Error("The release file has no \"What's new\" section.");
   const notes = [];
   for (const match of section.matchAll(/^### ([^\n]+)\n+```[^\n]*\n([\s\S]*?)\n```/gm)) {
     for (const language of match[1].split(",").map((part) => part.trim())) {
@@ -55,7 +74,7 @@ export function testerNotes(markdown) {
       notes.push({ language, text });
     }
   }
-  if (!notes.some((note) => note.language === "en-US")) throw new Error("The testers' text has no en-US version.");
+  if (!notes.some((note) => note.language === required)) throw new Error(`The release text has no ${required} version.`);
   return notes;
 }
 
@@ -85,7 +104,7 @@ function refusal(action, status, { text, json }) {
   const message = (typeof error === "object" ? error?.message : json?.error_description ?? error) ?? text.slice(0, 300);
   const reasons = JSON.stringify(error?.details ?? "");
   if (/CHANGES_ALREADY_IN_REVIEW/.test(`${reasons} ${message}`)) {
-    return new Error("Google is still reviewing an earlier Trash Pull change. Nothing was sent; try again when that review ends.");
+    return new Error("Google is still reviewing an earlier change of this app. Nothing was sent; try again when that review ends.");
   }
   const hint = status === 401 || status === 403 ? " Check the one-time setup in docs/plans/TRASH_PULL_PLAY_UPLOAD.md; a new permission can take a day or two to work." : "";
   return new Error(`Google refused to ${action} (${status}): ${message}${hint}`);
@@ -172,7 +191,7 @@ export function playClient({ token, packageName, fetcher = fetch, pause = wait, 
   return {
     openEdit: async () => (await call("open an edit", `${app}/edits`, { method: "POST", body: {} })).id,
     bundles: async (editId) => (await call("list the bundles", `${app}/edits/${editId}/bundles`)).bundles ?? [],
-    track: async (editId, track) => (await call("read the closed test", `${app}/edits/${editId}/tracks/${track}`)).releases ?? [],
+    track: async (editId, track) => (await call("read the test track", `${app}/edits/${editId}/tracks/${track}`)).releases ?? [],
     setTrack: (editId, track, releases) => call("write the release", `${app}/edits/${editId}/tracks/${track}`, { method: "PUT", body: { track, releases } }),
     validate: (editId) => call("validate the release", `${app}/edits/${editId}:validate`, { method: "POST" }),
     // ERROR_IF_IN_REVIEW: Google's default would cancel a review that is under way.
@@ -185,30 +204,30 @@ export function playClient({ token, packageName, fetcher = fetch, pause = wait, 
 }
 
 /** What Google says about one version on the track: { state, text }. One read; it changes nothing on Google Play. */
-export async function reviewStatus({ client, track, code }) {
+export async function reviewStatus({ client, track, code, app = APPS["trash-pull"] }) {
   const releases = await client.releases(track);
   const codes = (release) => (release.activeArtifacts ?? []).map((artifact) => Number(artifact.versionCode));
   const mine = releases.find((release) => codes(release).includes(code));
   if (!mine) {
     const others = releases.map((release) => release.releaseName || codes(release).join(", ")).filter(Boolean).join("; ");
-    return { state: "NOT_FOUND", text: `Google lists no version code ${code} in the closed test. It lists: ${others || "nothing"}.` };
+    return { state: "NOT_FOUND", text: `Google lists no version code ${code} in ${app.place}. It lists: ${others || "nothing"}.` };
   }
   const state = String(mine.releaseLifecycleState ?? "").replace(/^RELEASE_LIFECYCLE_STATE_/, "") || "UNSPECIFIED";
-  return { state, text: `Trash Pull ${mine.releaseName || code} ${REVIEW_STATES[state] ?? "is in a state this script doesn't know"} (${state}).` };
+  return { state, text: `${app.name} ${mine.releaseName || code} ${REVIEW_STATES[state] ?? "is in a state this script doesn't know"} (${state}).` };
 }
 
-/** Everything between a signed bundle and the closed test. Only `draft` and `testers` ever reach the commit. */
-export async function sendToPlay({ client, track, code, version, file, size, sha256, notes, mode, log = console.log }) {
-  if (!MODES.includes(mode)) throw new Error(`Unknown mode "${mode}". Use ${MODES.join(", ")}.`);
+/** Everything between a signed bundle and the app's test track. Only `draft` and `testers` ever reach the commit. */
+export async function sendToPlay({ client, track, code, version, file, size, sha256, notes, mode, app = APPS["trash-pull"], log = console.log }) {
+  if (!app.modes.includes(mode)) throw new Error(`Unknown mode "${mode}" for ${app.name}. Use ${app.modes.join(", ")}.`);
   const editId = await client.openEdit();
   let committing = false;
   try {
     const current = await client.track(editId, track);
     if (mode === "check" && current.some((release) => release.status !== "draft" && (release.versionCodes ?? []).map(Number).includes(code))) {
       await client.discard(editId);
-      return `The sign-in to Google Play works. Version code ${code} is already in the closed test, so there was nothing to upload.`;
+      return `The sign-in to Google Play works. Version code ${code} is already in ${app.place}, so there was nothing to upload.`;
     }
-    // Refuse before the long upload when the closed test cannot take this version.
+    // Refuse before the long upload when the track cannot take this version.
     const releases = nextReleases(current, { code, name: `${code} (${version})`, notes, mode });
     const known = (await client.bundles(editId)).find((bundle) => Number(bundle.versionCode) === code);
     if (known && known.sha256 !== sha256) throw new Error(`Play already has another bundle with version code ${code}. Build again: every build gets a new code.`);
@@ -228,11 +247,11 @@ export async function sendToPlay({ client, track, code, version, file, size, sha
     committing = true;
     await client.commit(editId);
     return mode === "testers"
-      ? `Trash Pull ${version} (${code}) went to Google for the closed test. Testers get it once Google's review is done.`
-      : `Trash Pull ${version} (${code}) is a draft in the closed test. Nobody gets it until it is sent from Play Console.`;
+      ? `${app.name} ${version} (${code}) went to Google for ${app.place}. Testers get it once Google's review is done.`
+      : `${app.name} ${version} (${code}) is a draft in ${app.place}. Nobody gets it until it is sent from Play Console.`;
   } catch (error) {
     if (committing && /did not answer|\(5\d\d\)/.test(error.message)) {
-      throw new Error(`${error.message} The release may have gone through: look at the closed test in Play Console before trying again.`, { cause: error });
+      throw new Error(`${error.message} The release may have gone through: look at ${app.place} in Play Console before trying again.`, { cause: error });
     }
     await client.discard(editId).catch(() => {});
     throw error;
@@ -240,23 +259,23 @@ export async function sendToPlay({ client, track, code, version, file, size, sha
 }
 
 /** The finished store build on main that made this version code: { runId, artifact, version }. */
-export async function findBuild({ repository, code, token, fetcher = fetch, api = "https://api.github.com" }) {
+export async function findBuild({ repository, code, token, app = APPS["trash-pull"], fetcher = fetch, api = "https://api.github.com" }) {
   const get = async (route) => {
     const response = await fetcher(`${api}/repos/${repository}/${route}`, { headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${route}.`);
     return response.json();
   };
-  const { workflow_runs: runs } = await get(`actions/workflows/${BUILD_WORKFLOW}/runs?branch=main&event=workflow_dispatch&status=success&per_page=50`);
+  const { workflow_runs: runs } = await get(`actions/workflows/${app.buildWorkflow}/runs?branch=main&event=workflow_dispatch&status=success&per_page=50`);
   for (const run of runs) {
     const { artifacts } = await get(`actions/runs/${run.id}/artifacts?per_page=100`);
     for (const artifact of artifacts) {
-      const match = /^trash-pull-(\d+\.\d+\.\d+)-(\d+)$/.exec(artifact.name);
+      const match = app.artifact.exec(artifact.name);
       if (!match || Number(match[2]) !== code) continue;
       if (artifact.expired) throw new Error(`The build of version code ${code} has expired (GitHub keeps it 30 days). Run the store build again.`);
       return { runId: run.id, artifact: artifact.name, version: match[1] };
     }
   }
-  throw new Error(`No finished Trash Pull store build on main has version code ${code}.`);
+  throw new Error(`No finished ${app.name} store build on main has version code ${code}.`);
 }
 
 /**
@@ -308,16 +327,18 @@ async function main(args) {
   };
   if (!/^[1-9]\d{0,8}$/.test(flag("code"))) throw new Error("--code must be the build's version code, a whole number.");
   const code = Number(flag("code"));
+  const app = appNamed(flag("app") || "trash-pull");
+  const releaseNotes = (version) => testerNotes(readFileSync(`${app.folder}/release-${version}.md`, "utf8"), app.language);
   if (args[0] === "find") {
-    const build = await findBuild({ repository: process.env.GITHUB_REPOSITORY, code, token: process.env.GH_TOKEN });
-    // The testers' words are checked now, before anything is downloaded.
-    testerNotes(readFileSync(`mobile/store/trash-pull/release-${build.version}.md`, "utf8"));
-    console.log(`Version code ${code} is Trash Pull ${build.version}, from store build run ${build.runId}.`);
+    const build = await findBuild({ repository: process.env.GITHUB_REPOSITORY, code, token: process.env.GH_TOKEN, app });
+    // The release's words are checked now, before anything is downloaded.
+    releaseNotes(build.version);
+    console.log(`Version code ${code} is ${app.name} ${build.version}, from store build run ${build.runId}.`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${build.runId}\nartifact=${build.artifact}\nversion=${build.version}\n`);
     return;
   }
   const signIn = async () => {
-    const config = JSON.parse(readFileSync(CONFIG_FILE, "utf8"));
+    const config = JSON.parse(readFileSync(`${app.folder}/play-upload.json`, "utf8"));
     const token = await googleToken({
       config, requestUrl: process.env.ACTIONS_ID_TOKEN_REQUEST_URL, requestToken: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
       mask: (value) => { if (value) console.log(`::add-mask::${value}`); },
@@ -326,7 +347,7 @@ async function main(args) {
   };
   if (args[0] === "status") {
     const { config, client } = await signIn();
-    const { text } = await reviewStatus({ client, track: config.track, code });
+    const { text } = await reviewStatus({ client, track: config.track, code, app });
     console.log(text);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${text}\n`);
     return;
@@ -334,14 +355,14 @@ async function main(args) {
   if (args[0] !== "send") throw new Error("Use find, send or status.");
   const [version, file, mode] = [flag("version"), flag("file"), flag("mode")];
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("--version must look like 1.3.3.");
-  if (!MODES.includes(mode)) throw new Error(`--mode must be ${MODES.join(", ")}.`);
-  const notes = testerNotes(readFileSync(`mobile/store/trash-pull/release-${version}.md`, "utf8"));
+  if (!app.modes.includes(mode)) throw new Error(`--mode must be ${app.modes.join(", ")} for ${app.name}.`);
+  const notes = releaseNotes(version);
   const handle = await open(file, "r");
   const { size } = await handle.stat();
   await handle.close();
   const sha256 = await fileSha256(file);
   const { config, client } = await signIn();
-  const result = await sendToPlay({ client, track: config.track, code, version, file, size, sha256, notes, mode });
+  const result = await sendToPlay({ client, track: config.track, code, version, file, size, sha256, notes, mode, app });
   console.log(result);
   if (process.env.GITHUB_STEP_SUMMARY) {
     const words = notes.map((note) => `**${note.language}**\n\n${note.text}\n`).join("\n");

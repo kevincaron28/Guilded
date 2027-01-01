@@ -1,3 +1,4 @@
+import { grantable } from "./grantable.js";
 import { ChannelType, OverwriteType, PermissionFlagsBits, type Client, type Guild, type GuildChannel } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
@@ -6,6 +7,7 @@ import { unlinkedLeadOf } from "./calendar-sync.js";
 import { cleanCharacterName } from "./character-display.js";
 import { RAID_PRESETS } from "./raid-presets.js";
 import { queueScheduledEvent } from "./scheduled-events.js";
+import type { PlannedTimes } from "./raid-time.js";
 
 // A voice channel of its own for each open raid (owner, 7 Dec 2026): made 2 hours before the start, next to the raid's
 // sign-up channel and seen by the same members, and deleted after the raid once it is empty (at the latest 2 hours after
@@ -19,6 +21,8 @@ export const RAID_VOICE_BEFORE_MS = 2 * 3_600_000;
 export const RAID_VOICE_AFTER_MS = 2 * 3_600_000;
 /** A raid nobody ended counts as over this long after its start (as the Discord event does). */
 const RAID_LENGTH_MS = 4 * 3_600_000;
+/** A planned end after that is waited for; an earlier one never closes the channel on a raid that runs late. */
+const presumedOver = (raid: PlannedTimes) => new Date(Math.max(raid.scheduledAt.getTime() + RAID_LENGTH_MS, raid.plannedEndAt?.getTime() ?? 0));
 
 type VoiceDb = Pick<PrismaClient, "raid" | "guildSettings" | "communityActivity" | "discordEventLink" | "discordJob">;
 
@@ -105,10 +109,10 @@ export function raidVoiceOverwrites(source: Pick<GuildChannel, "permissionOverwr
 }
 
 /** Whether the raid's voice channel should exist now ("open"), be deleted ("close"), or be deleted once empty ("close-empty"). */
-export function raidVoicePhase(raid: { status: string; scheduledAt: Date; endedAt: Date | null }, now: Date): "wait" | "open" | "close-empty" | "close" {
+export function raidVoicePhase(raid: PlannedTimes & { status: string; endedAt: Date | null }, now: Date): "wait" | "open" | "close-empty" | "close" {
   const over = raid.status === "CANCELLED" ? raid.scheduledAt
     : raid.status === "COMPLETED" ? raid.endedAt ?? now
-    : now.getTime() >= raid.scheduledAt.getTime() + RAID_LENGTH_MS ? new Date(raid.scheduledAt.getTime() + RAID_LENGTH_MS) : null;
+    : now >= presumedOver(raid) ? presumedOver(raid) : null;
   if (raid.status === "CANCELLED") return "close-empty";
   if (over) return now.getTime() >= over.getTime() + RAID_VOICE_AFTER_MS ? "close" : "close-empty";
   return now.getTime() >= raid.scheduledAt.getTime() - RAID_VOICE_BEFORE_MS ? "open" : "wait";
@@ -150,7 +154,7 @@ async function makeChannel(guild: Guild, raid: { signupChannelId: string | null 
   if (!source || source.isThread()) return null;
   const created = await guild.channels.create({
     name, type: ChannelType.GuildVoice, parent: voiceCategoryOf(guild, skip) ?? source.parentId ?? null,
-    permissionOverwrites: raidVoiceOverwrites(source, guild.client.user?.id), reason: "Guilded open raid voice channel"
+    permissionOverwrites: grantable(guild, raidVoiceOverwrites(source, guild.client.user?.id)), reason: "Guilded open raid voice channel"
   });
   return created.id;
 }
@@ -163,7 +167,7 @@ export async function runOpenRaidVoice(client: Pick<Client, "guilds">, database:
       { tempVoiceChannelId: { not: null } }
     ] },
     take: 50,
-    select: { id: true, guildId: true, title: true, description: true, status: true, scheduledAt: true, endedAt: true, signupChannelId: true, tempVoiceChannelId: true,
+    select: { id: true, guildId: true, title: true, description: true, status: true, scheduledAt: true, plannedEndAt: true, endedAt: true, signupChannelId: true, tempVoiceChannelId: true,
       calendarUnlinked: true, leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
       guild: { select: { discordId: true } } }
   });

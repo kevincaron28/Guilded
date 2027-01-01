@@ -1,6 +1,7 @@
 import { createHash, randomInt } from "node:crypto";
 import type { Prisma, PrismaClient, RaidAttendanceStatus, RaidRole } from "../generated/prisma/client.js";
 import { cleanCharacterName } from "./character-display.js";
+import { isPrivateRaid } from "./core-privacy.js";
 import type { SignupRow } from "./signup-embed.js";
 
 // Alliance raids (10.1): two or three small guilds fill one 20 or 40-man raid together. The host guild posts the raid
@@ -84,11 +85,22 @@ export async function leaveAlliance(db: Db, guildId: string) {
   return { disbanded: false, alliance, posts };
 }
 
+export const PRIVATE_RAID_SHARE = "This raid is private to its core. Press Officer on its post, then Recruit, before sharing it.";
+
+// A core raid that is private again (recruiting stopped, or a cancelled raid brought back) leaves the alliance. Its copies' records stay:
+// the refresh of the signup post that always follows takes the copies down and forgets them (syncAllianceMirrors).
+export async function takeOffAlliance(db: Db, raidId: string) {
+  await db.raid.update({ where: { id: raidId }, data: { allianceId: null } });
+  await db.raidAllianceSignup.deleteMany({ where: { raidId } });
+}
+
 // Share (or stop sharing) one of the host guild's planned raids with its alliance.
 export async function shareRaid(db: Db, raidId: string, guildId: string, share: boolean) {
   const raid = await db.raid.findFirst({ where: { id: raidId, guildId } });
   if (!raid) return fail("Raid not found in this guild.");
   if (share && raid.status !== "PLANNED") fail("Only a planned raid can be shared.");
+  // A private core raid leaves the core only when an officer recruits for it (core-privacy.ts), as for /raid pug share.
+  if (share && isPrivateRaid(raid)) fail(PRIVATE_RAID_SHARE);
   const alliance = await allianceOfGuild(db, guildId);
   if (share && !alliance) fail("This guild is not in a raid alliance yet.");
   // Only the host shares (docs/RAID_ALLIANCES.md). A partner's own shared raid would stay posted in the other guilds after

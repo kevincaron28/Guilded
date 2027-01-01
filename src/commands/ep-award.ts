@@ -13,6 +13,7 @@ import { prisma } from "../database.js";
 import { hasCorePermission, hasPermission } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { applyRaidEpProposal, computeRaidEpProposal, type EpProposal } from "../services/ep-award.js";
+import { isPrivateRaid } from "../services/core-privacy.js";
 import { notifications, notify } from "../services/notify.js";
 import { guildService } from "./context.js";
 import { postRaidReport } from "./raid-report.js";
@@ -103,6 +104,8 @@ export async function handleEpAwardButton(interaction: ButtonInteraction): Promi
   // moment the raid's numbers are final.
   if (result.created > 0) {
     const posted = await postRaidReport(interaction.guild, guild.id, raidId).catch(() => false);
-    if (!posted) await notify(interaction.guild, notifications.epAwarded(result.proposal.title, result.created, result.total));
+    // Without a report, one line in announcements; never for a private core raid, which the guild does not see (core-privacy.ts).
+    const raid = posted ? null : await prisma.raid.findUnique({ where: { id: raidId }, select: { coreId: true, recruitingAt: true } });
+    if (raid && !isPrivateRaid(raid)) await notify(interaction.guild, notifications.epAwarded(result.proposal.title, result.created, result.total));
   }
 }

@@ -34,7 +34,7 @@ describe("signup deadline", () => {
     const start = new Date(Date.now() + 48 * HOUR);
     const raid = { id: "r", guildId: "g", status: "PLANNED", scheduledAt: start, signupsCloseAt: new Date(start.getTime() - 6 * HOUR) };
     const update = vi.fn(async ({ data }) => ({ ...raid, ...data }));
-    const database = { raid: { findFirst: vi.fn().mockResolvedValue(raid), findUnique: vi.fn().mockResolvedValue(null), update } } as never;
+    const database = { raid: { findFirst: vi.fn().mockResolvedValue(raid), findUnique: vi.fn().mockResolvedValue(null), update }, raidDmReminder: { updateMany: vi.fn() } } as never;
     await createRaidService(database).edit("r", "g", { signupsCloseHours: 0 });
     expect(update.mock.calls[0]![0].data.signupsCloseAt).toBeNull();
     const moved = new Date(start.getTime() + 24 * HOUR);

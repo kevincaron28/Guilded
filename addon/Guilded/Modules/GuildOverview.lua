@@ -138,7 +138,7 @@ end
 
 local function classColor(classFile)
   local c = RAID_CLASS_COLORS and classFile and RAID_CLASS_COLORS[classFile]
-  if c and c.r then return c.r, c.g, c.b end
+  if c and c.r then return ns.util.textRGB(c.r, c.g, c.b) end
   return 0.6, 0.6, 0.6
 end
 

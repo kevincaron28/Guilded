@@ -6,16 +6,18 @@ import { hasCorePermission, hasPermission } from "../permissions.js";
 import { runCoreWizard } from "./core-wizard.js";
 import { runCoreEditor } from "./core-editor.js";
 import { addedText, linkedLine, withPlayerCharacter, type PickedCharacter, type PlayerPrompt } from "./core-link-character.js";
-import { describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
+import { saveCoreLoot } from "./core-loot.js";
+import { asLootMode, describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
 import { executeCoreItems } from "./core-items.js";
 import { executeCoreSheet } from "./core-sheet.js";
 import { executeCoreCards } from "./core-cards.js";
 import { coreSpotLabel, createRaidCoreService, ensureCoreDiscord, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { compactCoreChannels, coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
 import { setCoreOfficer } from "../services/core-officers.js";
-import { guildService, requireGuildContext } from "./context.js";
+import { guildService, memberLang, requireGuildContext } from "./context.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
 import { parseWeeklySchedule } from "../services/core-weekly-time.js";
+import { askHalfDay } from "./core-planning.js";
 
 const coreService = createRaidCoreService(prisma);
 
@@ -192,16 +194,20 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   }
 
   if (subcommand === "create") {
-    const schedule = interaction.options.getString("schedule");
+    let schedule = interaction.options.getString("schedule");
     parseWeeklySchedule(schedule ?? "");
     // Discord work (a role, a category, four channels) can take longer than the 3 s reply window.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const settings = await guildService.getSettings(guildId);
+    if (schedule) {
+      schedule = await askHalfDay(interaction, interaction.user.id, interaction.id, schedule, settings?.language === "fr" ? "fr" : "en");
+      if (schedule === null) { await interaction.editReply({ content: settings?.language === "fr" ? "Aucun core créé : la question a expiré. Relance la commande." : "No core was created: the question expired. Run the command again.", components: [] }); return; }
+    }
     const created0 = await coreService.create(guildId, interaction.options.getString("name", true), interaction.options.getString("description"), schedule,
       { timezone: settings?.timezone ?? "America/Toronto", createdBy: interaction.user.id });
     const realm = interaction.options.getString("realm")?.trim();
     const core = realm ? await coreService.setRealm(guildId, created0.id, realm) : created0;
-    const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id);
+    const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id, { strategies: "make" });
     const created = await fillCoreWeeklyRaids(prisma, guildId, core.id);
     const { runDiscordJobs } = await import("../services/discord-jobs.js");
     await runDiscordJobs(interaction.client);
@@ -216,7 +222,9 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
 📅 ${created.length} raid(s) préparé(s) pour les 6 prochains jours. Horaire : **${core.schedule}** (${core.weeklyTimezone}). La prochaine semaine s'ajoute automatiquement. Modifie l'horaire avec \`/core edit\`.`) : "")
         + (!core.weeklySchedule ? say(` Set the automatic schedule in \`/core edit\`, or create a raid with \`/lead create core:${core.name}\`.`, ` Configure l'horaire automatique dans \`/core edit\`, ou crée un raid avec \`/lead create core:${core.name}\`.`) : "")
         + (made?.categoryId ? say(` Its channels are ready${made.chatChannelId ? ` (<#${made.chatChannelId}>)` : ""}.`, ` Ses salons sont prêts${made.chatChannelId ? ` (<#${made.chatChannelId}>)` : ""}.`) : "")
-        + (discord.error ? say(` Its channels could not be made: ${discord.error} It uses the shared channels until then (\`/core edit\` > Create channels & role).`, ` Ses salons n'ont pas pu être créés : ${discord.error} Il utilise les salons communs en attendant (\`/core edit\` > Créer salons et rôle).`) : "")
+        + (made?.strategyChannelId ? say(` Its officers write the boss plans in <#${made.strategyChannelId}>, which only this core reads.`, ` Ses officiers écrivent les stratégies de boss dans <#${made.strategyChannelId}>, que seul ce core lit.`) : "")
+        + (discord.error ? say(` Its channels could not be made: ${discord.error} It uses the shared channels until then (\`/core edit\` > Create channels & role).`, ` Ses salons n'ont pas pu être créés : ${discord.error} Il utilise les salons communs en attendant (\`/core edit\` > Créer salons et rôle).`) : ""),
+      components: []
     });
     return;
   }
@@ -343,12 +351,12 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       const mode = interaction.options.getString("loot_mode");
       if (mode) data["lootMode"] = mode === "DEFAULT" ? null : mode;
     }
-    const schedule = interaction.options.getString("schedule");
+    let schedule = interaction.options.getString("schedule");
     if (schedule !== null) parseWeeklySchedule(schedule);
     const pool = interaction.options.getString("pool");
     if (settings?.coreLootOnly) {
       if (pool === "shared") throw new Error("Chaque core garde ses propres EP/GP : le pool partagé est désactivé.");
-      if (interaction.options.getString("loot_mode") === "DEFAULT") throw new Error("Choisis le système de butin de ce core : GP bids, council, reserves ou priority.");
+      if (interaction.options.getString("loot_mode") === "DEFAULT") throw new Error(settings.language === "fr" ? "Sur ce serveur, chaque core a sa propre méthode de butin : choisis-en une." : "On this server every core has its own loot method: pick one.");
       data["separatePool"] = true;
       if (data["lootMode"] === null) data["lootMode"] = core.lootMode ?? settings.lootMode;
     }
@@ -360,7 +368,20 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       data["separatePool"] = false;
     }
     if (schedule !== null) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (schedule) {
+      schedule = await askHalfDay(interaction, interaction.user.id, interaction.id, schedule, settings?.language === "fr" ? "fr" : "en");
+      if (schedule === null) { await interaction.editReply({ content: settings?.language === "fr" ? "Rien n'a changé : la question a expiré. Relance la commande." : "Nothing changed: the question expired. Run the command again.", components: [] }); return; }
+    }
+    // The method goes through the same save as the core card's button, so the card, the raids and the recruiting post follow.
+    const lootMode = data["lootMode"] as string | null | undefined;
+    delete data["lootMode"];
+    if (schedule === null) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     let updated = Object.keys(data).length ? await prisma.raidCore.update({ where: { id: core.id }, data }) : core;
+    const lootNote = lootMode === undefined || lootMode === core.lootMode ? null
+      : await saveCoreLoot(interaction.guild, guildId, core.id, lootMode === null ? null : asLootMode(lootMode), interaction.user.id);
+    if (lootMode !== undefined) updated = { ...updated, lootMode };
+    // A new number of reserves shows on the core card too.
+    if (lootNote === null && Object.keys(data).length) await syncCoreRoster(interaction.guild, prisma, guildId, core.id);
     if (schedule !== null) {
       updated = { ...updated, ...await saveCoreWeeklySchedule(prisma, guildId, core.id, schedule, interaction.user.id) };
       await fillCoreWeeklyRaids(prisma, guildId, core.id);
@@ -371,10 +392,9 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     const note = pool === "separate" && data["separatePool"] === true
       ? "\nFrom now on this core's raids pay EP and GP into its own pool (`/epgp balance core:...`). Points already in the guild pool stay there."
       : "";
-    const content = describeRules(effectiveRules(settings, updated), core.name) + note + (schedule !== null
+    const content = (lootNote ? `${lootNote}\n\n` : "") + describeRules(effectiveRules(settings, updated), core.name) + note + (schedule !== null
       ? `\n📅 ${updated.weeklySchedule ? `${updated.schedule} (${updated.weeklyTimezone}) — inscriptions des 6 prochains jours, renouvelées automatiquement.` : "Création automatique arrêtée."} Les raids déjà affichés gardent leurs inscriptions; annule-les avec /lead cancel au besoin.` : "");
-    if (interaction.deferred) await interaction.editReply({ content });
-    else await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    await interaction.editReply({ content: content.slice(0, 2000), components: [] });
     return;
   }
 
@@ -395,18 +415,19 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
 
   if (subcommand === "list") {
     const cores = await coreService.list(guildId);
+    const fr = await memberLang(guildId) === "fr";
     const me = await prisma.member.findFirst({ where: { guildId, discordUserId: interaction.user.id }, select: { id: true } });
     // The cores you are in, with your role and character there.
     const mine = (core: (typeof cores)[number]) => {
       const spot = me ? core.members.find((entry) => entry.memberId === me.id) : undefined;
       if (!spot) return "";
-      const state = spot.trial ? ", trial" : spot.bench ? ", bench" : "";
-      return ` · you: ${spot.role}${spot.character ? ` (${displayCharacterName(spot.character)})` : ""}${state}`;
+      const state = spot.trial ? (fr ? ", à l'essai" : ", trial") : spot.bench ? (fr ? ", réserviste" : ", bench") : "";
+      return ` · ${fr ? "toi :" : "you:"} ${spot.role}${spot.character ? ` (${displayCharacterName(spot.character)})` : ""}${state}`;
     };
     await interaction.reply({
       content: cores.length
-        ? cores.map((core) => `• **${core.name}** — ${core.members.length} player${core.members.length === 1 ? "" : "s"}, ${core._count.raids} raid${core._count.raids === 1 ? "" : "s"}${mine(core)}`).join("\n").slice(0, 1990)
-        : "No raid cores yet. Create one with `/core create`.",
+        ? cores.map((core) => `• **${core.name}** — ${core.members.length} ${fr ? "joueur" : "player"}${core.members.length === 1 ? "" : "s"}, ${core._count.raids} raid${core._count.raids === 1 ? "" : "s"}${mine(core)}`).join("\n").slice(0, 1990)
+        : fr ? "Aucun core pour l'instant. Crée-en un avec `/core setup`." : "No raid cores yet. Create one with `/core setup`.",
       flags: MessageFlags.Ephemeral
     });
     return;
@@ -426,7 +447,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   const pooled = toDelete.separatePool ? await prisma.epgpTransaction.count({ where: { guildId, coreId: toDelete.id } }) : 0;
   if (pooled > 0) throw new Error(`${toDelete.name} has ${pooled} entries in its own point pool. Deleting it would orphan them, so it can't be deleted while it keeps its own points.`);
   const hasDiscord = [toDelete.roleId, toDelete.categoryId, toDelete.rosterChannelId, toDelete.signupChannelId,
-    toDelete.lootChannelId, toDelete.raidLogChannelId, toDelete.chatChannelId, toDelete.voiceChannelId, toDelete.officerChannelId, toDelete.officerRoleId].some(Boolean);
+    toDelete.lootChannelId, toDelete.raidLogChannelId, toDelete.chatChannelId, toDelete.voiceChannelId, toDelete.officerChannelId, toDelete.strategyChannelId, toDelete.officerRoleId].some(Boolean);
   if (hasDiscord && !interaction.guild) throw new Error("I could not access this Discord server. The core was kept; retry /core delete in the server.");
   const cleanup = hasDiscord && interaction.guild ? await deleteCoreDiscord(interaction.guild, toDelete) : { removed: 0, failed: [] };
   if (cleanup.failed.length > 0) {

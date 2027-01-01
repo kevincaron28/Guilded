@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, getJsonBounded } from "./api";
-import { fetchBoards, fetchDuels, fetchCharacterSheet, parseBoards, parseCharacterSheet, parseDuels, parseSeasons, shortBracket } from "./publicApi";
+import { fetchBoards, fetchDuels, fetchCharacterSheet, parseBoards, parseCharacterSheet, parseDuels, parseSeasons } from "./publicApi";
 
 afterEach(() => (vi.unstubAllGlobals(), vi.useRealTimers()));
 const answer = (body: unknown, status = 200) => vi.fn().mockImplementation(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
@@ -19,9 +19,9 @@ describe("public boards and duels", () => {
     const fetchMock = answer({ season: "S", brackets: [] });
     vi.stubGlobal("fetch", fetchMock);
     await fetchBoards("https://guildedwow.com", "fr", "season-1");
-    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=fr&limit=50&dungeons=1&season=season-1");
+    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=fr&limit=50&season=season-1");
     await fetchBoards("https://guildedwow.com", "en");
-    expect(String(fetchMock.mock.calls[1]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=en&limit=50&dungeons=1");
+    expect(String(fetchMock.mock.calls[1]![0])).toBe("https://guildedwow.com/leaderboards/boards.json?lang=en&limit=50");
   });
   it("reads the duel ladder and asks for a season with ?when=", async () => {
     const body = { season: "2026-12", seasons: [{ id: "2026-12", label: "December 2026" }], duels: 12, players: [
@@ -59,15 +59,6 @@ describe("bounded public requests", () => {
   });
 });
 
-describe("shortBracket", () => {
-  it("keeps the level range for the one-line picker", () => {
-    expect(shortBracket("Levels 15–29")).toBe("15–29");
-    expect(shortBracket("Niveaux 45–59")).toBe("45–59");
-    expect(shortBracket("Level 60")).toBe("60");
-    expect(shortBracket("Endgame")).toBe("Endgame");
-  });
-});
-
 describe("armory character sheet", () => {
   const body = { sheet: { name: "Aldric Stone", level: 60, className: "Paladin", figure: "/leaderboards/character/x/figure.webp", fetchedAt: "2026-12-10T00:00:00Z",
     gear: [{ slot: "HEAD", itemId: 1, name: "Helm", quality: "EPIC", enchants: ["+8 Stats", 5], level: 66, iconUrl: "/i/1.jpg" }, { slot: "BOGUS", name: "x" }, { slot: "NECK", name: "" }, { slot: "BACK", itemId: 2, name: "Cloak", quality: "weird" }],
@@ -96,7 +87,7 @@ describe("armory character sheet", () => {
 
 describe("(10.0) role grade boards", () => {
   it("reads the website's roles.json and colours grades like the website", async () => {
-    const { parseRoleBoard, gradeColor } = await import("./publicApi");
+    const { parseRoleBoard, gradeColor, comparedText } = await import("./publicApi");
     const board = parseRoleBoard({ role: "tank", rules: { minCohort: 20, minDungeons: 3 }, players: [{ rank: 1, name: "Aye", class: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }, { rank: 2 }] });
     expect(board).toEqual({ role: "tank", minCohort: 20, minDungeons: 3, players: [{ rank: 1, name: "Aye", className: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }] });
     expect(parseRoleBoard({ role: "x", players: [] }).role).toBe("dps");
@@ -104,18 +95,13 @@ describe("(10.0) role grade boards", () => {
     expect(parseRoleBoard({ role: "dps", players: [], betaNote: { en: "Beta: soon tuned.", fr: "Bêta : bientôt ajusté." } }).betaNote).toEqual({ en: "Beta: soon tuned.", fr: "Bêta : bientôt ajusté." });
     expect(parseRoleBoard({ role: "dps", players: [], betaNote: { en: "Beta only" } }).betaNote).toBeUndefined();
     expect(() => parseRoleBoard(null)).toThrow();
+    // (31 December 2026) Who each player is compared with; a site that does not say so yet shows the row as before.
+    const byClass = parseRoleBoard({ role: "tank", rules: { minCohort: 20, minDungeons: 3, classFrom: 10, classFull: 20 }, players: [{ rank: 1, name: "Aye", grade: 80, best: 90, dungeons: 3, compared: { class: 2, mixed: 0, role: 1 } }, { rank: 2, name: "Bee", grade: 70, best: 75, dungeons: 3, compared: "x" }] });
+    expect(byClass).toMatchObject({ classFrom: 10, classFull: 20, players: [{ compared: { class: 2, mixed: 0, role: 1 } }, { name: "Bee" }] });
+    expect(byClass.players[1]!.compared).toBeUndefined();
+    expect(comparedText({ class: 2, mixed: 0, role: 1 }, "tank", "en")).toBe("vs own class in 2 of 3");
+    expect(comparedText({ class: 0, mixed: 3, role: 0 }, "tank", "fr")).toBe("comparé à : classe et rôle");
+    expect(comparedText({ class: 0, mixed: 0, role: 3 }, "healer", "en")).toBe("vs all healers");
     expect([100, 99.5, 96, 80, 60, 30, 3].map(gradeColor)).toEqual(["#e5cc80", "#e268a8", "#ff8000", "#a335ee", "#0070ff", "#1eff00", "#9d9d9d"]);
-  });
-});
-
-describe("each dungeon's board (page review 18)", () => {
-  it("reads the dungeons part and nothing from an older server", async () => {
-    const { parseBoards } = await import("./publicApi");
-    expect(parseBoards({ season: "S1", brackets: [] }).dungeons).toBeUndefined();
-    const boards = parseBoards({ season: "S1", brackets: [], dungeons: [
-      { instanceId: 36, name: "The Deadmines", runs: 12, bestSec: 1500, fastest: [{ runId: "r1", durationSec: 1500, endedAt: "2026-12-20T00:00:00Z", players: [{ name: "Aelira", className: "Priest" }, { bad: 1 }] }, { durationSec: 3 }] },
-      { name: "No id" }
-    ] });
-    expect(boards.dungeons).toEqual([{ instanceId: 36, name: "The Deadmines", runs: 12, bestSec: 1500, fastest: [{ runId: "r1", durationSec: 1500, endedAt: "2026-12-20T00:00:00Z", players: [{ name: "Aelira", className: "Priest" }] }] }]);
   });
 });

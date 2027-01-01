@@ -7,7 +7,8 @@ import { frameDef, lookDef, rgb, titleName } from "./cosmetics";
 import { Nameplate } from "./Nameplate";
 import type { Reward } from "./season";
 import { sw } from "./seasonWords";
-import { Glyph } from "../play/Glyph";
+import { LookAura, WASH } from "./LookAura";
+import { TitleIcon } from "./TitleIcon";
 
 export function rewardLabel(lang: Lang, r: Reward): string {
   if (r.k === "embers") return sw(lang, "rewardEmbers", { n: r.n });
@@ -22,13 +23,14 @@ export const rewardFull = (lang: Lang, r: Reward): string => r.k === "title" ? s
 export function RewardIcon({ r, hero, size = 32 }: { r: Reward; hero: number; size?: number }) {
   const box = { width: size, height: size };
   if (r.k === "embers") return <Image source={UPGRADE_ICON.heat} style={box} />;
-  if (r.k === "frame") return <View style={[box, { justifyContent: "center" }]}><Nameplate frame={frameDef(r.id)} radius={Math.round(size / 4)} style={{ width: size, height: Math.round(size * 0.72) }}><View /></Nameplate></View>;
+  if (r.k === "frame") return <View style={[box, { justifyContent: "center" }]}><Nameplate frame={frameDef(r.id)} radius={Math.round(size / 4)} small style={{ width: size, height: Math.round(size * 0.72) }}><View /></Nameplate></View>;
   if (r.k === "look") {
     const look = lookDef(r.id);
     return <View style={box}>
+      <LookAura look={look} size={size} />
       <Image source={hero} style={box} />
-      {look ? <Image source={hero} style={[box, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
+      {look ? <Image source={hero} style={[box, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength * WASH }]} /> : null}
     </View>;
   }
-  return <Glyph k="title" size={size} />;
+  return <TitleIcon id={r.id} size={size} />;
 }

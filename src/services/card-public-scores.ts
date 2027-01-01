@@ -4,7 +4,8 @@ import { integrityRole } from "./dungeon-integrity.js";
 import type { DungeonImportResult } from "./dungeon-import.js";
 import { loadOfficialWindows } from "./official-seasons.js";
 import { prismaLeaderboardStore, type LeaderboardStore } from "./public-leaderboard.js";
-import { characterId, characterScores, periodRules, publicSeasons, rateRun, type PublicPeriod, type ScorePlayer, type ScoreRun } from "./public-score.js";
+import { isCharacter } from "./one-row.js";
+import { characterScores, periodRules, publicSeasons, rateRun, type PublicPeriod, type ScorePlayer, type ScoreRun } from "./public-score.js";
 import { runKeyOf } from "./public-runs.js";
 
 /**
@@ -21,9 +22,8 @@ export function publicCardScore(runs: ScoreRun[], thisRunId: string, me: Pick<Sc
   const history = runs.filter((candidate) => (!period.from || candidate.endedAt >= period.from) && (!period.to || candidate.endedAt < period.to));
   const bracket = rateRun(run, rules).score?.bracket;
   if (!bracket) return null;
-  const id = characterId(me);
   const roleOf = (player: ScorePlayer) => rules.evidencePolicy === "current-v2" ? integrityRole(player.integrity) : dungeonRole(player.role);
-  const pointsOf = (list: ScoreRun[], filterRole: boolean) => characterScores(list, rules, (player) => characterId(player) === id && (!filterRole || roleOf(player) === role)).find((row) => row.bracket === bracket)?.points;
+  const pointsOf = (list: ScoreRun[], filterRole: boolean) => characterScores(list, rules, (player) => isCharacter(player, me) && (!filterRole || roleOf(player) === role)).find((row) => row.bracket === bracket)?.points;
   // The role's score when the character has one in that role, else the overall score.
   const useRole = !!role && pointsOf(history, true) !== undefined;
   const total = pointsOf(history, useRole);

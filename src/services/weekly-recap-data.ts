@@ -5,6 +5,7 @@ import { PUBLIC_RAID_WHERE } from "./core-privacy.js";
 import type { HighlightKind } from "./dungeon-records.js";
 import { RECAP_HIGHLIGHTS, RECAP_HIGHLIGHT_SELECT, recapRecords } from "./recap-dungeons.js";
 import { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
+import { isBonusBoss } from "./raid-boards.js";
 
 /**
  * The extra facts of the redesigned weekly recap card (23 Dec 2026, owner pick "One card"): raid progress from the members' addons
@@ -58,6 +59,9 @@ export type RecapExtrasDb = Partial<Pick<PrismaClient, "raidKill" | "raidPull" |
 
 export const EMPTY_EXTRAS: WeeklyRecapExtras = { raids: [], previousRaidBosses: 0, nextRaid: null, newSixties: [], joined: [], promoted: [], pvp: null, records: null };
 
+/** 28 Dec 2026: these rows are COUNTED on the card, so no small limit (the week's new level 60s stopped at 12, joins and promotions together at 200). */
+const COUNTED = 10_000;
+
 const quiet = async <T>(work: (() => Promise<T>) | null, fallback: T): Promise<T> => { if (!work) return fallback; try { return await work(); } catch { return fallback; } };
 
 /** The raid's and boss's English names, by id when the bot knows them, else what the addon reported. */
@@ -66,7 +70,7 @@ export function raidNames(instanceId: number, encounterId: number, instanceName:
   return {
     raid: catalog?.name.en ?? hint?.name ?? instanceName,
     boss: catalog?.bosses[encounterId]?.en ?? hint?.bosses[encounterId] ?? bossName,
-    total: catalog ? Object.keys(catalog.bosses).length : hint?.bossCount ?? null
+    total: catalog ? Object.keys(catalog.bosses).filter((id) => !isBonusBoss(instanceId, Number(id))).length : hint?.bossCount ?? null
   };
 }
 
@@ -74,20 +78,20 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
   const edition = await guildEdition(db, guildId);
   const window = { gte: start, lt: end }, before = new Date(start.getTime() - 7 * 86_400_000);
   const [kills, earlier, lastWeek, pulls, next, sixties, events, duels, bgs, settings, highlights] = await Promise.all([
-    quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: window }, orderBy: { killedAt: "asc" }, take: 300,
+    quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: window }, orderBy: { killedAt: "asc" }, take: COUNTED,
       select: { instanceId: true, instanceName: true, encounterId: true, difficultyId: true, bossName: true, durationSec: true } }) : null, []),
-    quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: { lt: start } }, select: { instanceId: true, encounterId: true, difficultyId: true }, take: 3000 }) : null, []),
-    quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: { gte: before, lt: start } }, select: { instanceId: true, encounterId: true, difficultyId: true }, take: 300 }) : null, []),
+    quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: { lt: start } }, distinct: ["instanceId", "encounterId", "difficultyId"], select: { instanceId: true, encounterId: true, difficultyId: true } }) : null, []),
+    quiet(db.raidKill ? () => db.raidKill!.findMany({ where: { guildId, valid: true, killedAt: { gte: before, lt: start } }, distinct: ["instanceId", "encounterId", "difficultyId"], select: { instanceId: true, encounterId: true, difficultyId: true } }) : null, []),
     quiet(db.raidPull ? () => db.raidPull!.findMany({ where: { guildId, lastPullAt: window, wipes: { gt: 0 } }, take: 50,
       select: { instanceId: true, instanceName: true, encounterId: true, difficultyId: true, bossName: true, wipes: true, bestPct: true, lastPullAt: true } }) : null, []),
     quiet(db.raid ? () => db.raid!.findFirst({ where: { guildId, AND: [PUBLIC_RAID_WHERE], status: "PLANNED", isTest: false, scheduledAt: { gte: now } }, orderBy: { scheduledAt: "asc" },
       select: { title: true, scheduledAt: true, tankLimit: true, healerLimit: true, dpsLimit: true, _count: { select: { signups: { where: { status: "SIGNED_UP" } } } } } }) : null, null),
-    quiet(db.raceHallEntry ? () => db.raceHallEntry!.findMany({ where: { guildId, reachedAt: window, removed: false, backfilled: false }, orderBy: { order: "asc" }, take: 12, select: { name: true, className: true } }) : null, []),
-    quiet(db.guildEventEntry ? () => db.guildEventEntry!.findMany({ where: { guildId, gameEdition: edition, at: window, kind: { in: ["join", "promote"] } }, orderBy: { at: "asc" }, take: 200,
+    quiet(db.raceHallEntry ? () => db.raceHallEntry!.findMany({ where: { guildId, reachedAt: window, removed: false, backfilled: false }, orderBy: { order: "asc" }, take: COUNTED, select: { name: true, className: true } }) : null, []),
+    quiet(db.guildEventEntry ? () => db.guildEventEntry!.findMany({ where: { guildId, gameEdition: edition, at: window, kind: { in: ["join", "promote"] } }, orderBy: { at: "asc" }, take: COUNTED,
       select: { kind: true, actor: true, target: true, rank: true } }) : null, []),
-    quiet(db.duelResult ? () => db.duelResult!.findMany({ where: { guildId, counted: true, archived: false, endedAt: window }, select: { winnerId: true, winnerCharacter: true }, take: 3000 }) : null, []),
+    quiet(db.duelResult ? () => db.duelResult!.findMany({ where: { guildId, counted: true, archived: false, endedAt: window }, select: { winnerId: true, winnerCharacter: true }, take: COUNTED }) : null, []),
     quiet(db.battlegroundReport ? () => db.battlegroundReport!.findMany({ where: { guildId, endedAt: window, status: { notIn: ["WITHDRAWN", "CONFLICT"] }, member: { status: "ACTIVE", battlegroundConsent: { guildStats: true } } },
-      select: { outcome: true }, take: 3000 }) : null, []),
+      select: { outcome: true }, take: COUNTED }) : null, []),
     quiet(db.guildSettings ? () => db.guildSettings!.findUnique({ where: { guildId }, select: { weeklyRecordsEnabled: true } }) : null, null),
     quiet(db.dungeonHighlight ? () => db.dungeonHighlight!.findMany({ where: { guildId, createdAt: window, kind: { in: ["clear", "quick", "boss", "first", "deathless"] } }, orderBy: { createdAt: "asc" }, take: RECAP_HIGHLIGHTS,
       select: RECAP_HIGHLIGHT_SELECT }) : null, [])
@@ -119,7 +123,7 @@ export async function weeklyRecapExtras(db: RecapExtrasDb, guildId: string, star
     if (raid.seen.has(pull.encounterId) || raid.tries.some((row) => row.boss === raidNames(pull.instanceId, pull.encounterId, pull.instanceName, pull.bossName).boss)) continue;
     raid.tries.push({ boss: raidNames(pull.instanceId, pull.encounterId, pull.instanceName, pull.bossName).boss, wipes: pull.wipes, bestPct: pull.bestPct ?? null });
   }
-  const raidWeeks: RaidWeek[] = [...raids.values()].map(({ seen, ...raid }) => ({ ...raid, killed: seen.size, tries: raid.tries.slice(0, 2) }))
+  const raidWeeks: RaidWeek[] = [...raids.values()].map(({ seen, ...raid }) => ({ ...raid, killed: seen.size, total: raid.total === null ? null : Math.max(raid.total, seen.size), tries: raid.tries.slice(0, 2) }))
     .sort((a, b) => b.killed - a.killed || b.tries.length - a.tries.length || a.name.localeCompare(b.name));
 
   // The guild log: who joined and who was promoted this week (in-game names, at most a handful are drawn).

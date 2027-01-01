@@ -111,7 +111,7 @@ function M.groups()
       end
       entry.leaderIsMe = sameName(entry.leader, myName)
       local answer = answerFor(group.id)
-      if type(answer) == "table" and (tonumber(answer.at) or 0) + GRACE > stamp then entry.pending = answer end
+      if type(answer) == "table" and not ns.util.listKnowsClick(answer, stamp, GRACE) then entry.pending = answer end
       out[#out + 1] = entry
     end
   end
@@ -188,6 +188,7 @@ function M.answer(entry, action, role)
   end
   role = ROLE_TEXT[role] and role or M.role()
   answers()[entry.id] = { action = action, role = action == "JOIN" and role or nil, at = epoch(), name = name }
+  ns.util.noteClick(answers()[entry.id])
   if action == "JOIN" then
     M.setRole(role)
     say(string.format(L("Joining %s as %s."), entry.title, L(ROLE_TEXT[role])) .. " " .. L("It reaches Discord with the next companion upload."))

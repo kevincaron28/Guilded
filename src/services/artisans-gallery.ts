@@ -7,6 +7,7 @@ import { itemDetailLines, itemDetails } from "./item-details.js";
 import type { ItemDataProvider } from "./item-preview-data.js";
 import { professionEmoji, professionLegend, professionName, seenDot, skillBar } from "./profession-style.js";
 import type { GuildDashboardAccess } from "./guild-dashboard-access.js";
+import { compareProfessions, COPY_SELECT, withoutOldCopies } from "./character-copies.js";
 import { escapeHtml as h, link, SECURITY_HEADERS } from "./web-layout.js";
 import type { WebContext, WebRoute } from "./web-app.js";
 
@@ -32,11 +33,12 @@ const key = (value: string) => value.trim().toLowerCase();
 /** What the gallery shows for a search. An empty search lists crafter cards only. */
 export async function loadGallery(db: Db, guildId: string, query: string, now = new Date()): Promise<GalleryData> {
   const text = query.trim();
-  const people = await db.character.findMany({ where: { member: { guildId, status: "ACTIVE", isTest: false } }, select: { name: true, lastSeenAt: true, member: { select: { displayName: true } } }, take: 3_000 });
+  // One card per character: an old copy (its first name alone, another realm spelling) gives neither a card nor skills.
+  const people = withoutOldCopies(await db.character.findMany({ where: { member: { guildId, status: "ACTIVE", isTest: false } }, select: { ...COPY_SELECT, member: { select: { displayName: true } } }, take: 3_000 }), person => person);
   const personByName = new Map(people.map(person => [key(person.name), person]));
   const book = fullNameBook(people);
   const shown = (name: string) => displayCharacterName(name, book);
-  const skills = await db.professionSkill.findMany({ where: { character: { member: { guildId, status: "ACTIVE", isTest: false } } }, select: { profession: true, skillLevel: true, character: { select: { name: true } } }, take: 6_000 });
+  const skills = withoutOldCopies(await db.professionSkill.findMany({ where: { character: { member: { guildId, status: "ACTIVE", isTest: false } } }, select: { profession: true, skillLevel: true, character: { select: COPY_SELECT } }, take: 6_000 }), row => row.character, compareProfessions);
   const skillOf = new Map(skills.map(row => [`${key(row.character.name)}|${key(row.profession)}`, row.skillLevel]));
   // Crafters whose name (or Discord name) matches the search, so "Kev" lists what Kev can make.
   const matchedNames = text ? people.filter(person => key(person.name).includes(key(text)) || key(person.member.displayName).includes(key(text))).map(person => person.name) : [];

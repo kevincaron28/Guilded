@@ -29,6 +29,13 @@ describe("community chat channel lookup", () => {
     const noSeason = { communitySeason: { findFirst: async () => null }, communityHonors: { findUnique: async () => ({ channelId: "fame" }) } } as never;
     expect(await promotionCongratsChannel(noSeason, "g")).toBe("fame");
   });
+  it("goes to the channel officers chose for them, and back to the chat when it is gone or refuses the bot", async () => {
+    const db = { guildSettings: { findUnique: async () => ({ promotionCongratsChannelId: "fame", wowChatChannelId: null }) }, communitySeason: { findFirst: async () => null }, communityHonors: { findUnique: async () => null } } as never;
+    const channels = [cat("c1", "Community"), text("t1", "community-chat", "c1"), text("fame", "🏅・palmarès", "c1")];
+    expect(await promotionCongratsChannel(db, "g", channels)).toBe("fame");
+    expect(await promotionCongratsChannel(db, "g", channels.slice(0, 2))).toBe("t1");
+    expect(await promotionCongratsChannel(db, "g", channels, async (id) => id !== "fame")).toBe("t1");
+  });
   it("posts the live congratulations to the chat channel of the guild cache", async () => {
     const jobs = new Map<string, { payload: Record<string, unknown> }>();
     const db = {

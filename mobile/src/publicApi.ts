@@ -6,10 +6,7 @@ export interface BoardCharacter { rank: number; name: string; realm: string | nu
 export interface BoardGuild { rank: number; id: string; name: string; slug: string | null; points: number; rated: number }
 export interface BoardBracket { key: string; name: string; characters: BoardCharacter[]; guilds: BoardGuild[] }
 export interface SeasonChoice { id: string; label: string }
-export interface Boards { season: string; seasonId: string; seasons: SeasonChoice[]; brackets: BoardBracket[]; /** Each dungeon's fastest runs (page review 18, a newer server). */ dungeons?: DungeonBoard[] }
-export interface DungeonRun { runId: string; durationSec: number; endedAt: string; players: { name: string; className: string | null }[] }
-export interface DungeonBoard { instanceId: number; name: string; runs: number; bestSec: number | null; fastest: DungeonRun[] }
-
+export interface Boards { season: string; seasonId: string; seasons: SeasonChoice[]; brackets: BoardBracket[] }
 export interface DuelPlayer { rank: number | null; name: string; realm: string | null; className: string | null; level: number | null; guild: string | null; rating: number; ranked: boolean; wins: number; losses: number; winRate: number; streak: number }
 export interface Duels { season: string; seasons: SeasonChoice[]; duels: number; players: DuelPlayer[]; /** The latest duels, newest first (page review 19). */ recent: RecentDuel[] }
 export interface RecentDuel { at: string; winner: string; loser: string; winnerChange: number; loserChange: number; rated: boolean; fled: boolean }
@@ -44,25 +41,8 @@ export function parseBoards(body: unknown): Boards {
         characters: arr(b.characters).flatMap((r) => { const c = obj(r); return c && str(c.name) ? [{ rank: num(c.rank), name: str(c.name)!, realm: str(c.realm), className: str(c.className), role: str(c.role), points: num(c.points), guild: str(c.guild) }] : []; }),
         guilds: arr(b.guilds).flatMap((r) => { const g = obj(r); return g && str(g.id) && str(g.name) ? [{ rank: num(g.rank), id: str(g.id)!, name: str(g.name)!, slug: str(g.slug), points: num(g.points), rated: num(g.rated) }] : []; })
       }];
-    }),
-    ...(Array.isArray(data.dungeons) ? { dungeons: parseDungeonBoards(data.dungeons) } : {})
+    })
   };
-}
-
-/** Page review 18: each dungeon's fastest runs, as the boards answer gives them with ?dungeons=1. */
-export function parseDungeonBoards(raw: unknown[]): DungeonBoard[] {
-  return raw.slice(0, 60).flatMap((entry) => {
-    const d = obj(entry);
-    const name = str(d?.name);
-    if (!d || !name || !Number.isFinite(d.instanceId)) return [];
-    const fastest = arr(d.fastest).slice(0, 10).flatMap((r) => {
-      const run = obj(r);
-      if (!run || !str(run.runId) || !Number.isFinite(run.durationSec)) return [];
-      const players = arr(run.players).slice(0, 10).flatMap((p) => { const player = obj(p); return player && str(player.name) ? [{ name: str(player.name)!.slice(0, 40), className: str(player.className) }] : []; });
-      return [{ runId: str(run.runId)!, durationSec: num(run.durationSec), endedAt: str(run.endedAt) ?? "", players }];
-    });
-    return [{ instanceId: num(d.instanceId), name: name.slice(0, 60), runs: num(d.runs), bestSec: Number.isFinite(d.bestSec) ? num(d.bestSec) : null, fastest }];
-  });
 }
 
 /** The duel ladder (GET /leaderboards/duels.json). The server answers 404 until the ladder opens (1 December 2026). */
@@ -136,8 +116,8 @@ export function parsePublicGuild(body: unknown): PublicGuild {
 const getJson = getJsonBounded;
 
 export const fetchBoards = async (origin: string, lang: "en" | "fr", season?: string): Promise<Boards> =>
-  // Page review 18: up to 50 rows of each board and each dungeon's fastest runs (an older server ignores both and sends 10 rows).
-  parseBoards(await getJson(`${origin}/leaderboards/boards.json?lang=${lang}&limit=50&dungeons=1${season ? `&season=${encodeURIComponent(season)}` : ""}`));
+  // Page review 18: up to 50 rows of each board. Each dungeon's runs have their own answer (leaderboards.ts).
+  parseBoards(await getJson(`${origin}/leaderboards/boards.json?lang=${lang}&limit=50${season ? `&season=${encodeURIComponent(season)}` : ""}`));
 /** Null while the duel ladder is not open yet (the server answers 404). */
 export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: string): Promise<Duels | null> => {
   try { return parseDuels(await getJson(`${origin}/leaderboards/duels.json?lang=${lang}${season ? `&when=${encodeURIComponent(season)}` : ""}`)); }
@@ -145,16 +125,32 @@ export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: str
 };
 /** (10.0) One role's grade board (GET /leaderboards/roles.json?role=tank|healer|dps): grades 0-100 from the game's damage meter. */
 export type GradeRoleKey = "tank" | "healer" | "dps";
-export interface RoleGradeRow { rank: number; name: string; className: string | null; guild: string | null; grade: number; best: number; dungeons: number }
-export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; players: RoleGradeRow[]; /** (27 December 2026) The beta line in both languages, when the site sends one. */ betaNote?: { en: string; fr: string } }
+/** In how many of the counted dungeons a grade compares the player with their own class, partly with it, or with everyone of the role. */
+export interface ComparedCount { class: number; mixed: number; role: number }
+export interface RoleGradeRow { rank: number; name: string; className: string | null; guild: string | null; grade: number; best: number; dungeons: number; /** Left out by a site older than role grades version 4. */ compared?: ComparedCount }
+export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; /** Runs of the own class from which it starts to count, and counts fully. */ classFrom?: number; classFull?: number; players: RoleGradeRow[]; /** (27 December 2026) The beta line in both languages, when the site sends one. */ betaNote?: { en: string; fr: string } }
+const comparedOf = (raw: unknown): { compared?: ComparedCount } => {
+  const count = obj(raw), compared = { class: num(count?.class), mixed: num(count?.mixed), role: num(count?.role) };
+  return compared.class + compared.mixed + compared.role > 0 ? { compared } : {};
+};
+/** Who a row's grades compare the player with, in the website's words (role-board-web.ts comparedText). */
+export function comparedText(count: ComparedCount, role: GradeRoleKey, lang: "en" | "fr"): string {
+  const fr = lang === "fr", total = count.class + count.mixed + count.role;
+  const label = { class: fr ? "sa classe" : "own class", mixed: fr ? "classe et rôle" : "class and role",
+    role: role === "tank" ? (fr ? "tous les tanks" : "all tanks") : role === "healer" ? (fr ? "tous les soigneurs" : "all healers") : fr ? "tous les DPS" : "all DPS" };
+  const one = (["class", "mixed", "role"] as const).find((how) => count[how] === total);
+  const how = count.class ? "class" : "mixed";
+  return `${fr ? "comparé à :" : "vs"} ${one ? label[one] : `${label[how]} ${fr ? "dans" : "in"} ${count[how]} ${fr ? "sur" : "of"} ${total}`}`;
+}
 export function parseRoleBoard(body: unknown): RoleGradeBoard {
   const data = obj(body);
   if (!data) throw new Error("The role board answer was not understood.");
   const rules = obj(data.rules);
   const role = data.role === "tank" || data.role === "healer" ? data.role : "dps";
+  const classFrom = num(rules?.classFrom), classFull = num(rules?.classFull);
   const note = obj(data.betaNote), noteEn = str(note?.en), noteFr = str(note?.fr);
-  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3, ...(noteEn && noteFr ? { betaNote: { en: noteEn, fr: noteFr } } : {}),
-    players: arr(data.players).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ rank: num(p.rank), name: str(p.name)!, className: str(p.class), guild: str(p.guild), grade: num(p.grade), best: num(p.best), dungeons: num(p.dungeons) }] : []; }) };
+  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3, ...(classFull ? { classFrom, classFull } : {}), ...(noteEn && noteFr ? { betaNote: { en: noteEn, fr: noteFr } } : {}),
+    players: arr(data.players).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ rank: num(p.rank), name: str(p.name)!, className: str(p.class), guild: str(p.guild), grade: num(p.grade), best: num(p.best), dungeons: num(p.dungeons), ...comparedOf(p.compared) }] : []; }) };
 }
 export const fetchRoleBoard = async (origin: string, role: GradeRoleKey): Promise<RoleGradeBoard> => parseRoleBoard(await getJson(`${origin}/leaderboards/roles.json?role=${role}`));
 /** Grade colours, the same steps as the website and the addon (Warcraft Logs style). */
@@ -231,6 +227,3 @@ export function classMix(guild: PublicGuild): { className: string; count: number
   for (const className of seen.values()) counts.set(className, (counts.get(className) ?? 0) + 1);
   return [...counts].map(([className, count]) => ({ className, count })).sort((a, b) => b.count - a.count || a.className.localeCompare(b.className));
 }
-
-/** "Levels 15–29" / "Niveaux 15–29" as "15–29" for the one-line level picker (UX audit 6 Dec); a name without a number stays whole. */
-export const shortBracket = (name: string): string => name.replace(/^[^0-9]+/, "").trim() || name;

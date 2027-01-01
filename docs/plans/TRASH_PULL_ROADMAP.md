@@ -4,11 +4,13 @@ The release plan for Trash Pull's phone game, written down on 23 December 2026 f
 
 | Version | Date | What | State |
 | --- | --- | --- | --- |
-| 1.0.0 | Now | First public release on Google Play (version and release drafts #1792, true production answers #1796) | Production application sent to Google 22 December 2026, 5:16 AM Toronto; answer by email, usually within 7 days. Then Kevin's final release click in Play Console |
-| 1.2.0, the launch | 7 January 2027 at the latest | The Great Pull launch event (18 days), 1.1 and 1.2 below, and everything after them already inside, opening on its own date | Built, #1914; merge, upload and release wait for Kevin's yes |
+| 1.0.0 | Now | First public release on Google Play (version and release drafts #1792, true production answers #1796) | Replaced by 1.3.5 below: production access is open |
+| 1.2.0, the launch | 7 January 2027 at the latest | The Great Pull launch event (18 days), 1.1 and 1.2 below, and everything after them already inside, opening on its own date | Merged (#1914); inside 1.3.5 |
 | 1.1 Second Wind | With the launch | Crypt reminder, streak rewards and return calendar (#1793); anonymous play counts (#1795) | Merged 22 December 2026 |
 | 1.2 Full Party | With the launch | AI allies fill empty co-op dungeon and raid seats (#1844); weekly crypt (#1845); Endless Horde (#1846) | Merged 22 December 2026 |
-| 1.3 One-minute fights (the redesign) | Before the launch, if Kevin says yes | One-minute campaign fights with a crowd from the first second, the PULL, level-up cards in slow motion, the new home and result screens (branch `trash-pull-redesign`), and a balance patch (`TRASH_PULL_BALANCE.md`) | Built 24 December 2026; merging and the store build each wait for Kevin's yes |
+| 1.3 One-minute fights (the redesign) | Before the launch, if Kevin says yes | One-minute campaign fights with a crowd from the first second, the PULL, level-up cards in slow motion, the new home and result screens (branch `trash-pull-redesign`), and a balance patch (`TRASH_PULL_BALANCE.md`) | Merged; inside 1.3.5 |
+| 1.3.5, the first public version | 7 January 2027 | 1.3 plus the calmer menus, the Dragonfire sign-up reward, class powers and the movement stick fix (#2005, #2017, #2031, #2034, #2049) | Approved by Google (seen 31 December 2026) and held back. Going public is one press on Publish, on Kevin's own yes. Send nothing else to Google before that. New art for the weak spots and the real ads went to the testers over the air on 31 December, without Google (#2097, #2098, #2100) |
+| 1.3.6 | After 7 January 2027 | The store's goblin icons and look-alike foes in colours of their own (#2096), the right ghosts in the daily crypt (#2074, merged), and a first open that does not stay dark on very slow internet | #2096 is a draft; the slow first open is being built. Sending it to Google waits for 1.3.5 to be public and for Kevin's yes |
 | Horde Weeks, Obsidra's Roost | 25 January 2027 | Second raid and a two-week Endless Horde and weekly crypt event | Built, opens by date |
 | Season of Frost | 9 February 2027 | Free season track, codex, four new weapons, Frostfall | Built, opens by date |
 | The Hollow Crown, the Frost Crypt | 23 February 2027 | Third raid and a two-week event | Built, opens by date |
@@ -65,11 +67,11 @@ A program that plays by itself can't be fully stopped, which is why prizes are l
 
 **Order:** the bot first (database table and checks), then the game version. The update comes out on Tuesday 2 February, so the first race can start on Monday 8 February, the day before the Season of Frost.
 
-**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. If the race is late, the pack goes out without it.
+**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. Its look is the War Banner since 31 December 2026 (Kevin: "Keep the crown"): the banner drop, the crown and the title are a draft (#2102) on the shop branch. If the race is late, the pack goes out without it.
 
 **Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
 
-- [ ] Found on the way, for any version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replay one-minute runs with the old six-minute rules (`createRun`, not `createDailyRun`), so their Health is wrong. Scores are not affected.
+- [x] Fixed 31 December 2026, in the app after the first public version: ghosts in the daily crypt (`mobile/src/play/ghosts.ts`) replayed one-minute runs with the old six-minute rules, so their Health and path were wrong. They now play in the crypt their run was made in. Scores were never affected.
 
 ## Powers that belong to one class (asked 27 December 2026)
 
@@ -87,7 +89,7 @@ Kevin: "we should add this and use play games to login by default?" Details in [
 - [x] Sidekick prepared: Google's button starts on the right edge, clear of the game's own buttons, and stays away for a new player's first 15 minutes (branch `trash-pull-sidekick`).
 - [x] The automatic sign-in starts with the app itself, as Google asks (same branch).
 - [ ] Turn Sidekick on in Play Console with the next version, after 1.3.2 is approved. Waits for Kevin's yes.
-- [ ] Confirm the Play Games sign-in on a real phone, from a Google Play install.
+- [x] Confirm the Play Games sign-in on a real phone, from a Google Play install. Kevin's phone, 28 December 2026: sign-in and achievements work.
 - Idea, not picked (Kevin chose "Merge all" without it, 26 December 2026): a small sign-in card after the first won fight for players who are not signed in.
 
 ## Art still to paint (updated 24 December 2026)

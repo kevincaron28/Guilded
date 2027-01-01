@@ -3,6 +3,7 @@ import { applyGuildmateRelay, relayableCraftData, relayableDungeonRuns, RELAYED_
 import { personalSnapshot } from "../src/services/companion-access.js";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
 import { parseAddonExportText } from "../companion/lua-export-content.mjs";
+import { acknowledgements, pruneAcknowledged } from "../companion/delta.mjs";
 
 // Track K (8.5): a paired member's upload relays guildmates' self-reported digests and witnessed
 // dungeon runs, without ever linking characters or replacing newer first-hand data.
@@ -152,6 +153,23 @@ describe("guildmate relay: dungeon runs", () => {
     const kept = relayableDungeonRuns(runs, owned, nowSec);
     expect(kept).toHaveLength(RELAYED_RUNS_PER_UPLOAD);
     expect((kept[0] as { id: string }).id).toBe("r0");
+  });
+
+  it("keeps the member's own waiting run when guildmates' newer runs fill every upload", () => {
+    // 15 abandoned runs and 10 runs with a note go with every upload (the bot answered them all); the member's own run of 4 days ago never got through.
+    const at = Math.floor(Date.now() / 1000);
+    const lua = (id: string, endedAt: number, who: string, state = "COMPLETED") => `["${id}"] = { id = "${id}", state = "${state}", instanceId = 389, name = "Ragefire Chasm", difficultyId = 1, startedAt = ${endedAt - 1500}, endedAt = ${endedAt}, recorder = "${who}", reporters = { ["${who}"] = true }, encounters = {}, players = { ["${who}"] = { class = "MAGE", role = "DPS", level = 20, presentSec = 1500, deaths = 0 } } }`;
+    const abandoned = Array.from({ length: 15 }, (_, i) => `QG-ab-${i}`), noted = Array.from({ length: 10 }, (_, i) => `QG-no-${i}`);
+    const rows = [lua("QG-mine", at - 4 * 86400, "Kev Me"), ...abandoned.map((id, i) => lua(id, at - 3600 * (i + 1), "Mate Other", "ABANDONED")), ...noted.map((id, i) => lua(id, at - 3600 * (i + 20), "Mate Other"))];
+    const full = parseAddonExportText(`GuildedDB = { version = 3, interface = 16001, guildKey = "G-R", character = { name = "Kev Me", class = "MAGE", level = 20, interface = 16001 }, epgp = {}, dungeon = { runs = { ${rows.join(",")} } } }`, "R");
+    const refs = [...abandoned, ...noted];
+    const ack = acknowledgements({ personal: { acceptedRunRefs: refs, runNotes: Object.fromEntries(noted.map((id) => [id, "Too low for this dungeon"])) } });
+    const { exported } = pruneAcknowledged(full, ack, new Set(["ledger-delta"]), Date.now(), { resendRuns: false, fullSent: new Set(refs) });
+    const kept = (relayableDungeonRuns(exported.dungeonRuns, new Set(["kev me"]), at) as { id: string }[]).map((r) => r.id);
+    expect(kept).toHaveLength(RELAYED_RUNS_PER_UPLOAD);
+    expect(kept[0]).toBe("QG-mine");
+    // The newest guildmates' runs fill the rest; the oldest one is the one left out.
+    expect(kept).not.toContain("QG-no-9");
   });
 
   it("a member's upload now carries witnessed runs but still no ledger, prices or other players' readiness", () => {

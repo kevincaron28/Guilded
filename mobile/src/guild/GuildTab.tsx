@@ -64,14 +64,14 @@ type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" 
 type RaidPage = "raidPrep" | "away" | "raidRecord";
 const RAID_PAGES: Section[] = ["raidPrep", "away", "raidRecord"];
 /** The parts that live in the Tools grid (12 Dec 2026: replaces the second row of tabs behind More; Crafting moved to the bar). Page review 7:
- * the second tab of the bar is the member's choice (Crafting by default), and that tool leaves the grid. */
-const TOOL_PARTS: Section[] = ["groups", "crafting", "map", "roster", "bank", "polls", "news", "activity", "applications"];
-type BarTab = "raids" | BarTool | "members" | "tools";
+ * one tab of the bar is the member's choice (Crafting by default), and that tool leaves the grid. 28 Dec 2026: Groups has its own tab. */
+const TOOL_PARTS: Section[] = ["crafting", "map", "roster", "bank", "polls", "news", "activity", "applications"];
+type BarTab = "raids" | "groups" | BarTool | "members" | "tools";
 const ALL_SECTIONS: Section[] = ["roster", "activity", "crafting", "map", "raids", "members", "bank", "groups", "polls", "news", "applications", "tools", "raidPrep", "away", "raidRecord"];
-const BAR_ICON: Record<"raids" | "members" | "tools", string> = { raids: "⚔️", members: "👥", tools: "🧰" };
+const BAR_ICON: Record<"raids" | "groups" | "members" | "tools", string> = { raids: "⚔️", groups: "🧭", members: "👥", tools: "🧰" };
 
 /**
- * Guild tab: Raids | Loot (reserves, then my characters and raid teams) | Map | Crafting | Activity. Signed out, it is the sign-in screen.
+ * Guild tab: Raids | Groups | the member's tool (Crafting by default) | Members | Tools. Signed out, it is the sign-in screen.
  * UX audit (6 December 2026, docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md): it opens on Raids, the part a raider needs on raid night;
  * my characters alone duplicated the Me tab, so they moved under the reserves. The five parts sit on one line.
  */
@@ -213,8 +213,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         <Text style={common.textButtonLabel}>+ {t(lang, "addServer")}</Text>
       </Pressable>
     </View> : null}
-    <SegmentedTabs<BarTab> fill options={(["raids", barTool, "members", "tools"] as BarTab[]).map((value) => ({ value, label: t(lang, value),
-      icon: value === "raids" || value === "members" || value === "tools" ? BAR_ICON[value] : toolIcon(value) }))}
+    <SegmentedTabs<BarTab> fill options={(["raids", "groups", barTool, "members", "tools"] as BarTab[]).map((value) => ({ value, label: t(lang, value),
+      icon: value === "raids" || value === "groups" || value === "members" || value === "tools" ? BAR_ICON[value] : toolIcon(value) }))}
       value={section === "tools" || inTools ? "tools" : RAID_PAGES.includes(section) ? "raids" : section as BarTab} onChange={(next) => pick(next)} />
     {section === "tools" ? <ToolsHub lang={lang} officer={officerHere} session={preview ? null : session} barTool={barTool} recent={recent} onBarTool={chooseBarTool}
       onOpen={(tool, form) => { pick(tool, true); if (form && (tool === "news" || tool === "polls")) setStartForm(tool); }} /> : null}

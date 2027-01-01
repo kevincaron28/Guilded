@@ -4,12 +4,13 @@ import { createGuildService } from "./guild.js";
 import { applyToCoreButtonRow } from "./application.js";
 import { fillSpecsFromApplications } from "./application-spec.js";
 import { officerEntryRow } from "./officer-buttons.js";
-import { asLootMode, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js";
+import { asLootMode, coreLootText, extraLootRules, usesPoints } from "./core-rules.js";
 import { asLang, t, tx, type Lang } from "../i18n.js";
 import { allocate, clip, fit, SIGNUP_TEXT_LIMIT } from "./signup-layout.js";
 import { openAllCoreChannels, setupCoreDiscord, syncCoreRole } from "./core-channels.js";
+import { syncCoreStrategies } from "./core-strategies.js";
 import { assertRealm, requiredRealm } from "./realm-check.js";
-import { weeklyScheduleData } from "./core-weekly-time.js";
+import { shownSchedule, weeklyScheduleData } from "./core-weekly-time.js";
 import { CHARACTER_REQUIRED, CharacterNeededError, ownedSignupCharacter } from "./signup-character.js";
 import { CHARACTER_DISPLAY_SELECT, characterDisplayLine, hasStaleGear, loadClassEmojis, staleGearNote, type ClassEmojis, type DisplayCharacter, displayCharacterName } from "./character-display.js";
 import { boundRosterEmbed, clipRosterLines } from "./roster-embed-limits.js";
@@ -321,6 +322,7 @@ type CoreForEmbed = {
   name: string;
   description: string | null;
   schedule?: string | null;
+  weeklySchedule?: string | null;
   lootMode?: string | null;
   reservesPerPlayer?: number | null;
   separatePool?: boolean;
@@ -359,16 +361,14 @@ export function coreRosterEmbed(core: CoreForEmbed, guildLootMode?: string | nul
   const label = (entry: CoreSpot) => characterDisplayLine(coreSpotLabel(entry), spotCharacter(entry), lang, emojis, now);
   const embed = new EmbedBuilder().setColor(0xd4af37).setTitle(`⚜️ ${core.name}`);
   if (core.description) embed.setDescription(core.description);
-  if (core.schedule) embed.addFields({ name: `📅 ${tx(lang, "Schedule")}`, value: core.schedule, inline: true });
+  const schedule = shownSchedule(core, lang);
+  if (schedule) embed.addFields({ name: `📅 ${tx(lang, "Schedule")}`, value: schedule, inline: true });
   if (core.weeklyStartDate) embed.addFields({ name: lang === "fr" ? "Début des raids" : "Raids start", value: `${core.weeklyStartDate} · ${core.weeklyTimezone ?? ""}`, inline: true });
   if (core.raidSize) embed.addFields({ name: lang === "fr" ? "Taille du raid" : "Raid size", value: String(core.raidSize), inline: true });
   const mode = asLootMode(core.lootMode ?? guildLootMode);
-  const reserves = mode === "RESERVE" && core.reservesPerPlayer
-    ? ` (${core.reservesPerPlayer === 1 ? tx(lang, "{n} reserve/player", { n: core.reservesPerPlayer }) : tx(lang, "{n} reserves/player", { n: core.reservesPerPlayer })})`
-    : "";
-  embed.addFields({ name: `🎲 ${tx(lang, "Loot")}`, value: `${lang === "fr" ? LOOT_MODE_LABEL_FR[mode] : LOOT_MODE_LABEL[mode]}${reserves}`, inline: true });
-  // Shared pool: points earned in any core count here too. Own pool: this core's points only.
-  if (core.separatePool !== undefined) {
+  embed.addFields({ name: `🎲 ${tx(lang, "Loot")}`, value: coreLootText(lang, mode, core.reservesPerPlayer), inline: true });
+  // Shared pool: points earned in any core count here too. Own pool: this core's points only. Left out when the method spends none.
+  if (core.separatePool !== undefined && usesPoints(mode)) {
     embed.addFields({ name: `💰 ${tx(lang, "Points")}`, value: core.separatePool ? tx(lang, "This core's own pool") : tx(lang, "Shared guild pool"), inline: true });
   }
   for (const role of ROLE_ORDER) {
@@ -418,25 +418,26 @@ export function coreRosterLayout(core: CoreForEmbed & { id: string }, options: {
     options.guild ? `**${escapeMarkdown(clip(options.guild.name, 100))}**` : "",
     `### ⚜️ ${escapeMarkdown(clip(core.name, 200))}`,
     core.description ? clip(core.description, 500) : "",
-    core.lootRulesNote ? `-# ${fr ? "Butin" : "Loot"}: ${escapeMarkdown(clip(core.lootRulesNote, 300))}` : "",
     core.archivedAt ? `-# 🗄️ ${fr ? "Core archivé : plus de candidatures." : "Archived core: no new applications."}` : ""
   ].filter(Boolean).join("\n");
 
   const mode = asLootMode(core.lootMode ?? options.guildLootMode);
-  const reserves = mode === "RESERVE" && core.reservesPerPlayer
-    ? ` (${core.reservesPerPlayer === 1 ? tx(lang, "{n} reserve/player", { n: core.reservesPerPlayer }) : tx(lang, "{n} reserves/player", { n: core.reservesPerPlayer })})`
-    : "";
   const facts: [string, string][] = [];
-  if (core.schedule) facts.push([`📅 ${tx(lang, "Schedule")}`, escapeMarkdown(clip(core.schedule, 120))]);
+  const schedule = shownSchedule(core, lang);
+  if (schedule) facts.push([`📅 ${tx(lang, "Schedule")}`, escapeMarkdown(clip(schedule, 120))]);
   if (core.weeklyStartDate) facts.push([fr ? "Début des raids" : "Raids start", `${core.weeklyStartDate} · ${core.weeklyTimezone ?? ""}`]);
   if (core.raidSize) facts.push([fr ? "Taille du raid" : "Raid size", String(core.raidSize)]);
-  facts.push([`🎲 ${tx(lang, "Loot")}`, `${fr ? LOOT_MODE_LABEL_FR[mode] : LOOT_MODE_LABEL[mode]}${reserves}`]);
-  if (core.separatePool !== undefined) facts.push([`💰 ${tx(lang, "Points")}`, core.separatePool ? tx(lang, "This core's own pool") : tx(lang, "Shared guild pool")]);
-  const summary = facts.reduce<string[]>((lines, fact, index) => {
+  facts.push([`🎲 ${tx(lang, "Loot")}`, coreLootText(lang, mode, core.reservesPerPlayer)]);
+  if (core.separatePool !== undefined && usesPoints(mode)) facts.push([`💰 ${tx(lang, "Points")}`, core.separatePool ? tx(lang, "This core's own pool") : tx(lang, "Shared guild pool")]);
+  const summaryLines = facts.reduce<string[]>((lines, fact, index) => {
     const text = `**${fact[0]}** ${fact[1]}`;
     if (index % 2) lines[lines.length - 1] += ` · ${text}`; else lines.push(text);
     return lines;
-  }, []).join("\n");
+  }, []);
+  // The core has one loot method, the fact above. An officer's own words are extra rules under it, never a second method.
+  const extraRules = extraLootRules(core.lootRulesNote);
+  if (extraRules) summaryLines.push(`-# 📝 ${tx(lang, "Extra loot rules")}: ${escapeMarkdown(clip(extraRules, 300))}`);
+  const summary = summaryLines.join("\n");
 
   // Role blocks: one player per line, with the class/spec details players check before a raid.
   const badge = (icon: string, name: string, count: string) => `${icon} **\`${name}\`** \`${count}\``;
@@ -579,13 +580,15 @@ export async function removeCoreRosterMessage(discordGuild: DiscordGuild | null,
 
 // A core's own category, channels and role (made when the core is created, since 5.0), then its
 // roster in its own channel. Never throws; the error says what permission is missing.
-export async function ensureCoreDiscord(discordGuild: DiscordGuild | null, database: Db, guildId: string, coreId: string): Promise<{ created: string[]; error?: string }> {
+// `strategies: "make"` (a new core) also makes its strategies channel; "refresh" only brings an existing one up to date.
+export async function ensureCoreDiscord(discordGuild: DiscordGuild | null, database: Db, guildId: string, coreId: string, options: { strategies?: "make" | "refresh" } = {}): Promise<{ created: string[]; error?: string }> {
   if (!discordGuild) return { created: [] };
   const result = await setupCoreDiscord(discordGuild, database, coreId,
-    (messageId, channelId) => removeCoreRosterMessage(discordGuild, database, guildId, messageId, channelId));
+    (messageId, channelId) => removeCoreRosterMessage(discordGuild, database, guildId, messageId, channelId), { strategies: options.strategies === "make" });
   // Every core's roster and signups stay readable by the whole guild (this core's new role too).
   await openAllCoreChannels(discordGuild, database, guildId);
   await syncCoreRoster(discordGuild, database, guildId, coreId);
+  if (options.strategies) await syncCoreStrategies(discordGuild, database, coreId);
   return result;
 }
 
@@ -593,7 +596,7 @@ export async function ensureCoreDiscord(discordGuild: DiscordGuild | null, datab
 // their channels too).
 export async function ensureAllCoresDiscord(discordGuild: DiscordGuild | null, database: Db, guildId: string): Promise<void> {
   const cores = await database.raidCore.findMany({ where: { guildId }, select: { id: true } });
-  for (const core of cores) await ensureCoreDiscord(discordGuild, database, guildId, core.id);
+  for (const core of cores) await ensureCoreDiscord(discordGuild, database, guildId, core.id, { strategies: "refresh" });
 }
 
 // Reposts every core's roster (used when the roster channel is first set).

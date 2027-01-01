@@ -10,6 +10,7 @@ import { characterTrustMap, trustSuffix } from "./character-trust.js";
 import { loadRosterPresence, withoutDeparted } from "./roster-presence.js";
 import { characterKey } from "../../companion/character-identity.mjs";
 import { claimCharacter } from "./character-autolink.js";
+import { shownFullName } from "./character-copies.js";
 import { DETACHED } from "./character-move.js";
 import { linkBackRow, tellAutoLinked, unlinkNotMine } from "./companion-link-dm.js";
 
@@ -106,8 +107,13 @@ export async function linkView(database: Db, context: Context): Promise<PanelVie
   // Departed players (the in-game roster says inGuild=false) are not offered; the roster is read before the cut so the menu stays full.
   const waitingAll = await database.unclaimedCharacter.findMany({ where: { guildId: member.guildId }, orderBy: { name: "asc" }, take: MAX_OPTIONS * 2 });
   const presence = await loadRosterPresence(database, member.guildId, waitingAll[0]?.gameEdition ?? "forever").catch(() => []);
-  const waiting = withoutDeparted(waitingAll.map((row) => ({ ...row, key: row.nameKey ?? characterKey(row.name, row.realm, row.gameEdition) })), presence).slice(0, MAX_OPTIONS);
-  const rows = [...own, ...waiting].slice(0, MAX_OPTIONS);
+  // A copy of a character that is already linked is not a choice: an old first-name report, or the member's own copy that was put away.
+  const fullOf = (row: { name: string; displayName: string | null; gameEdition: string }, always: boolean) => shownFullName(row) ?? (always ? row.name : null);
+  const copyNames = [...new Set([...own.map((row) => fullOf(row, true)), ...waitingAll.map((row) => fullOf(row, false))].filter((name): name is string => Boolean(name)))];
+  const linkedNames = new Set(copyNames.length ? (await database.character.findMany({ where: { guildId: member.guildId, detachedAt: null, OR: copyNames.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) }, select: { name: true } })).map((row) => row.name.toLowerCase()) : []);
+  const isCopy = (name: string | null) => name !== null && linkedNames.has(name.toLowerCase());
+  const waiting = withoutDeparted(waitingAll.filter((row) => !isCopy(fullOf(row, false))).map((row) => ({ ...row, key: row.nameKey ?? characterKey(row.name, row.realm, row.gameEdition) })), presence).slice(0, MAX_OPTIONS);
+  const rows = [...own.filter((row) => !(row.gameEdition === "forever" && isCopy(fullOf(row, true)))), ...waiting].slice(0, MAX_OPTIONS);
   const book = await loadFullNameBook(database, member.guildId);
   const guildId = member.guild.discordId;
   const components: PanelView["components"] = [];

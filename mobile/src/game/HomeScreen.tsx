@@ -24,6 +24,7 @@ import { shownFrame, shownLook, shownOutfit, shownTitle, titleName } from "./cos
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
 import { HeroFigure } from "./HeroFigure";
+import { LookAura } from "./LookAura";
 import { Nameplate, PaintedPlate } from "./Nameplate";
 import { skinHero } from "./skins";
 import { GLASS, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
@@ -102,6 +103,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       <Animated.View key={heroId} entering={appear()} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
+        {outfit.set ? null : <LookAura look={look} size={heroSize} />}
         <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={outfit} look={look?.skin ? null : look} {...(look?.skin ? { plain: skinHero(look.skin, heroId) } : {})} /></Animated.View>
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>

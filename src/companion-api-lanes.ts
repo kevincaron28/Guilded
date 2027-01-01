@@ -58,7 +58,8 @@ export async function craftRequestNeedsPost(id: string): Promise<boolean> {
 // (9.4 T1.5) Answer first, work after. The upload is already stored (the import row and its ledger refs are written before this
 // point), so the response waits for the apply only for a short grace and otherwise answers "received, applying" (the companion
 // handles `applying` and does not resend). The apply keeps running in the background; a failure is logged, told and retried
-// (failApply / retryApplyLater), and a PREVIEWED import left by a restart is applied again when the companion resends the file.
+// (failApply / retryApplyLater), and a PREVIEWED import left by a restart is applied again shortly after the start (import-resume.ts)
+// or when the companion resends the file.
 export const APPLY_GRACE_MS = 2_500;
 /** How long an upload's answer waits for its side-effect lanes (they carry on and the apply runs after them). */
 export const LANES_WAIT_MS = Math.max(0, Math.floor(Number(process.env["UPLOAD_LANES_WAIT_MS"])) || 3_000);
@@ -86,7 +87,8 @@ export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promi
   const lane: { pending: unknown; kept: unknown[] } = { pending: null, kept: [] };
   applyLanes.set(key, lane);
   const first = run(job);
-  void first.then(async () => {
+  // The lane is background work until it is empty: the upload is answered long before its apply ends, and a restart must wait for it.
+  inBackground("Upload lane", () => first.then(async () => {
     try {
       for (;;) {
         const next = (lane.kept.length ? lane.kept.shift() : lane.pending) as J | null;
@@ -95,7 +97,7 @@ export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promi
         onNext(await run(next), next);
       }
     } finally { applyLanes.delete(key); }
-  });
+  }));
   return first;
 }
 

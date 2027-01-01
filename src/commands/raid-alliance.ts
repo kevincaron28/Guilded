@@ -7,7 +7,7 @@ import { createAuditService } from "../services/audit.js";
 import { withGuildScope } from "../services/guild-scope.js";
 import { createRaidService } from "../services/raid.js";
 import { ALLIANCE_PREFIX, AllianceError, allianceLedger, allianceOfGuild, allianceRoster, createAlliance, createInvite, joinAlliance, leaveAlliance,
-  MAX_ALLIANCE_GUILDS, partnerSignup, recordAllianceLoot, recordPartnerAttendance, removeAllianceLoot, shareRaid, type PartnerAnswer } from "../services/raid-alliance.js";
+  MAX_ALLIANCE_GUILDS, partnerSignup, PRIVATE_RAID_SHARE, recordAllianceLoot, recordPartnerAttendance, removeAllianceLoot, shareRaid, type PartnerAnswer } from "../services/raid-alliance.js";
 import { ALLIANCE_SIGNUP_PREFIX, deleteMirror, syncAllianceMirrors, tellAlliancePromoted } from "../services/raid-alliance-posts.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { syncSignupEmbed } from "./raid.js";
@@ -61,6 +61,7 @@ const FR: Record<string, string> = {
   "That invite code is wrong or has expired. Ask the host guild's officers for a new one.": "Ce code d'invitation est faux ou expiré. Demande-en un nouveau aux officiers de la guilde hôte.",
   "A test server and a real guild cannot share raids.": "Un serveur de test et une vraie guilde ne peuvent pas partager de raids.",
   "Raid not found in this guild.": "Raid introuvable dans cette guilde.",
+  [PRIVATE_RAID_SHARE]: "Ce raid est privé à son core. Appuie sur Officier sous son message, puis sur Recruter, avant de le partager.",
   "Only a planned raid can be shared.": "Seul un raid prévu peut être partagé.",
   "No other guild has joined the alliance yet. Send them an invite code first.": "Aucune autre guilde n'a encore rejoint l'alliance. Envoie-leur d'abord un code d'invitation.",
   "This raid is no longer shared with your guild.": "Ce raid n'est plus partagé avec ta guilde.",

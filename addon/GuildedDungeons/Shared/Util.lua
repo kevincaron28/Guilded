@@ -31,6 +31,17 @@ end
 -- ---------------------------------------------------------------------
 local util = ns.util or {}
 ns.util = util
+-- The game's blue (0070dd: Shaman names, good scores) is hard to read as text on Guilded's navy panels, so text uses a lighter blue.
+-- Icons, bars and item links keep the game's own colour; so does a colour the player set with another addon.
+util.TEXT_BLUE = "4da3ff"
+function util.textRGB(r, g, b)
+  if type(r) == "number" and type(g) == "number" and type(b) == "number" and r < 0.02 and math.abs(g - 0.44) < 0.02 and math.abs(b - 0.87) < 0.02 then return 0.3, 0.64, 1 end
+  return r, g, b
+end
+function util.textHex(hex)
+  if type(hex) ~= "string" then return hex end
+  return (string.gsub(hex, "0070[dD][dDeE]$", util.TEXT_BLUE))
+end
 
 -- Quiet login (9.3.6): Core.lua replaces these with the real filters. Until then (and in the standalone
 -- Guilded Dungeons addon, which has no Core) they simply print.
@@ -953,6 +964,27 @@ function util.inviteButton(parent, kind, text, width, height, onClick)
     if onClick then onClick(target, shown, line) end
   end)
   return button
+end
+
+-- (28 December 2026) A click the companion takes to Discord (a raid answer, a group join, a supply promise) is laid over the list the
+-- companion wrote until that list can know it. The click reaches the companion only when the game saves (/reload or logout), so a list written
+-- before that save, for someone else's change, says nothing about it. `savedAt` on the click is the first save that held it.
+local unsavedClicks, clickSaver = {}, nil
+function util.noteClick(click)
+  unsavedClicks[click] = true
+  if clickSaver or not CreateFrame then return end
+  clickSaver = CreateFrame("Frame")
+  clickSaver:RegisterEvent("PLAYER_LOGOUT")
+  clickSaver:SetScript("OnEvent", function(_, event)
+    if event ~= "PLAYER_LOGOUT" then return end
+    for saved in pairs(unsavedClicks) do saved.savedAt = util.serverTime() end
+    unsavedClicks = {}
+  end)
+end
+-- Whether a list written at `stamp` is newer than the click, `grace` seconds after it included. A click of an older addon has no savedAt.
+function util.listKnowsClick(click, stamp, grace)
+  if not stamp or unsavedClicks[click] then return false end
+  return stamp >= (tonumber(click.at) or 0) + grace and stamp > (tonumber(click.savedAt) or 0)
 end
 
 function util.serverTime()

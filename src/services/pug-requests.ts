@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { editionClass } from "./edition-facts.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
+import { applyAbsencesToRaid } from "./mobile-absences.js";
 
 // Cross-guild PUG board (opt-in). A request belongs to one raid of one guild; every guild that
 // joined the board and plays the same WoW edition shows it as one message, edited in place.
@@ -168,6 +169,7 @@ export async function createPugRequest(db: Db, input: CreatePugRequestInput, all
   // Asking other guilds for a core's raid is an officer's recruit choice too: the raid goes up in this guild's own signup channel as well.
   if (raid.coreId && !raid.recruitingAt) {
     await db.raid.update({ where: { id: raid.id }, data: { recruitingAt: now, recruitingBy: input.createdBy } });
+    await applyAbsencesToRaid(db, { ...raid, recruitingAt: now });
     await enqueueDiscordJob(db, input.guildId, `raid:${raid.id}`, "RAID_POST", { raidId: raid.id });
   }
   const posts = await fanOutPugRequest(db, request.id, allows, now);

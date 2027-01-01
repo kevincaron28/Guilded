@@ -21,7 +21,7 @@ function fixture() {
       findUnique: vi.fn(async () => link), findMany: vi.fn(async () => link ? [link] : []),
       upsert: vi.fn(async ({ create, update }) => { link = link ? { ...link, ...update } : { id: "link", ...create }; return link; })
     },
-    discordJob: { findUnique: vi.fn(async () => job), upsert: vi.fn(async () => { job = { status: "PENDING" }; return job; }) }
+    discordJob: { findUnique: vi.fn(async () => job), upsert: vi.fn<(args: { create: { payload: unknown } }) => Promise<unknown>>(async () => { job = { status: "PENDING" }; return job; }) }
   };
   const database = withTransactionMock(tx);
   const overwrites = new Collection<string, { id: string; type: number; allow: PermissionsBitField; deny: PermissionsBitField }>();
@@ -225,6 +225,26 @@ describe("event delivery repair and privacy", () => {
     s.setJob({ status: "PENDING" });
     await queueScheduledEvent(s.database as never, "guild", "raid", "raid", now);
     expect(s.tx.discordJob.upsert).not.toHaveBeenCalled();
+  });
+  it("does not start a stopped delivery again every minute, only when its raid changed or hours later", async () => {
+    const s = fixture();
+    await queueScheduledEvent(s.database as never, "guild", "raid", "raid", now);
+    const payload = s.tx.discordJob.upsert.mock.calls[0]![0].create.payload;
+    s.tx.discordJob.upsert.mockClear();
+    const stopped = { status: "FAILED", payload, updatedAt: now };
+    s.setJob(stopped);
+    for (let minute = 1; minute < 60; minute++) await queueScheduledEvent(s.database as never, "guild", "raid", "raid", new Date(now.getTime() + minute * 60_000));
+    // A job stopped before the payload said what was tried waits too.
+    s.setJob({ ...stopped, payload: { sourceType: "raid", sourceId: "raid" } } as never);
+    await queueScheduledEvent(s.database as never, "guild", "raid", "raid", now);
+    expect(s.tx.discordJob.upsert).not.toHaveBeenCalled();
+    s.setJob(stopped);
+    await queueScheduledEvent(s.database as never, "guild", "raid", "raid", new Date(now.getTime() + 6 * 3_600_000));
+    expect(s.tx.discordJob.upsert).toHaveBeenCalledTimes(1);
+    s.setJob(stopped);
+    s.raid.signupChannelId = "new-channel";
+    await queueScheduledEvent(s.database as never, "guild", "raid", "raid", now);
+    expect(s.tx.discordJob.upsert).toHaveBeenCalledTimes(2);
   });
   it("does not queue unchanged deliveries, test raids or non-calendar activities", async () => {
     const s = fixture();

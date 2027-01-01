@@ -1,3 +1,6 @@
+import { channelAccessNote } from "./channel-access.js";
+import { OfficerCanFixError } from "./setup-status.js";
+import { grantable } from "./grantable.js";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, type Guild as DiscordGuild, type TextChannel } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
@@ -112,14 +115,14 @@ async function install(guild: DiscordGuild, db: PrismaClient, guildId: string, l
   await guild.roles.fetch();
   let settings = await db.guildSettings.findUniqueOrThrow({ where: { guildId } });
   const save = async (data: Parameters<typeof db.guildSettings.update>[0]["data"]) => { settings = await db.guildSettings.update({ where: { guildId }, data }); };
-  const fail = (en: string, fr: string): never => { throw new Error(say(lang, en, fr)); };
+  const fail = (en: string, fr: string): never => { throw new OfficerCanFixError(say(lang, en, fr)); };
   const checkOwner = async (id: string) => {
     // Match every ownership source used by interactionGuildScope, for channels AND parents.
     const [other, core, activity, binding] = await Promise.all([
       db.guildSettings.findFirst({ where: { guildId: { not: guildId }, guild: { discordId: guild.id }, OR: [
         "raidSignupChannelId", "logChannelId", "notifyChannelId", "weeklyReportChannelId", "answerChannelId", "dungeonChannelId", "dungeonLeaderboardChannelId", "dungeonSignupChannelId", "bgCategoryId", "bgGroupsChannelId", "bgResultsChannelId", "bgStatsChannelId", "duelBoardChannelId", "raidLogChannelId", "lootChannelId", "craftChannelId", "craftOrdersChannelId", "craftArchiveChannelId", "craftLadderChannelId", "readinessChannelId", "coreChannelId", "applicationChannelId", "attendanceChannelId", "guideChannelId", "pugChannelId"
       ].map(f => ({ [f]: id })) } }),
-      db.raidCore.findFirst({ where: { guildId: { not: guildId }, guild: { discordId: guild.id }, OR: ["categoryId", "rosterChannelId", "signupChannelId", "lootChannelId", "raidLogChannelId", "chatChannelId", "voiceChannelId", "attendanceChannelId"].map(f => ({ [f]: id })) } }),
+      db.raidCore.findFirst({ where: { guildId: { not: guildId }, guild: { discordId: guild.id }, OR: ["categoryId", "rosterChannelId", "signupChannelId", "lootChannelId", "raidLogChannelId", "chatChannelId", "voiceChannelId", "attendanceChannelId", "strategyChannelId"].map(f => ({ [f]: id })) } }),
       db.activityCore.findFirst({ where: { guildId: { not: guildId }, guild: { discordId: guild.id }, channelId: id } }),
       db.wowGuildChannel.findUnique({ where: { discordId_channelId: { discordId: guild.id, channelId: id } } })
     ]);
@@ -151,6 +154,8 @@ async function install(guild: DiscordGuild, db: PrismaClient, guildId: string, l
   }
   if (selection) {
     const chosen = await fetchChannel(selection.channelId);
+    const blocked = await channelAccessNote(guild, chosen.id, lang);
+    if (blocked) throw new OfficerCanFixError(blocked.replace(/^⚠️ /, ""));
     if (chosen.type !== ChannelType.GuildText || !chosen.permissionsFor(me)?.has(posting)) fail("Choose a text channel where I can view, read history, send and embed links.", "Choisis un salon texte où je peux voir, lire l’historique, envoyer et intégrer des liens.");
     const fields = BG_SETUP_FIELDS[selection.part];
     if (BG_SETUP_PARTS.some(p => p !== selection.part && settings[BG_SETUP_FIELDS[p].channel] === chosen.id)) fail("Use a separate channel for each panel.", "Utilise un salon distinct pour chaque panneau.");
@@ -184,11 +189,11 @@ async function install(guild: DiscordGuild, db: PrismaClient, guildId: string, l
     const matches = guild.channels.cache.filter(c => c.type === ChannelType.GuildCategory && (c.name === name || c.name === oldName));
     if (matches.size) fail("An unsaved category has this name. Select its existing channels manually to avoid duplicates.", "Une catégorie non enregistrée porte ce nom. Choisis ses salons manuellement pour éviter les doublons.");
     {
-      const category = await guild.channels.create({ name, type: ChannelType.GuildCategory, permissionOverwrites: gated ? [
+      const category = await guild.channels.create({ name, type: ChannelType.GuildCategory, permissionOverwrites: grantable(guild, gated ? [
         { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
         { id: memberRoleId!, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.UseApplicationCommands] },
         { id: me.id, allow: posting }
-      ] : [{ id: me.id, allow: posting }], reason: "Guilded optional battleground setup" });
+      ] : [{ id: me.id, allow: posting }]), reason: "Guilded optional battleground setup" });
       categoryId = category.id;
     }
     await save({ bgCategoryId: categoryId });
@@ -236,7 +241,7 @@ async function install(guild: DiscordGuild, db: PrismaClient, guildId: string, l
         if (bot) { bot.allow |= botAllow; bot.deny &= ~botAllow; }
         else overwrites.push({ id: me.id, type: 1, allow: botAllow, deny: 0n });
         const created = await guild.channels.create({ name: PVP_SETUP_NAMES[lang][part === "duels" ? "duels" : part], type: ChannelType.GuildText, parent: category.id,
-          permissionOverwrites: overwrites, reason: "Guilded optional battleground setup" });
+          permissionOverwrites: grantable(guild, overwrites), reason: "Guilded optional battleground setup" });
         id = created.id;
       }
       await save({ [fields.channel]: id });

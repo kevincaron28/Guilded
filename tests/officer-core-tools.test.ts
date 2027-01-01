@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { PermissionFlagsBits } from "discord.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { guildService } from "../src/commands/context.js";
 import { handleOfficerButton, handleOfficerModal, officerAccess, resolveRole, type OfficerDeps } from "../src/commands/officer-tools.js";
 import { applicationChannelOverwrites, coreApplicationChannelName } from "../src/services/core-channels.js";
 import { applicationChannelFor } from "../src/services/notify.js";
@@ -26,6 +27,7 @@ function setup(rows: { raid?: unknown; core?: unknown } = {}) {
     raid: { findFirst: vi.fn(async () => rows.raid ?? null), update: vi.fn(async () => ({ ...raid })) },
     raidCore: { findFirst: vi.fn(async () => rows.core ?? null), update: vi.fn(async () => ({})) },
     raidSignup: { findMany: vi.fn(async () => []) },
+    raidDmReminder: { updateMany: vi.fn(async () => ({ count: 0 })) },
     auditLog: { create: vi.fn(async () => ({})) }
   };
   Object.assign(db, { $transaction: async (work: (tx: unknown) => unknown) => work(db), $executeRaw: vi.fn(async () => 0) });
@@ -47,7 +49,7 @@ describe("officer button ids", () => {
 
 describe("officer permissions", () => {
   it("rejects a member click before touching the database, for every action", async () => {
-    for (const action of ["menu", "edit", "cancel", "cancel-ok", "cancel-ping", "reopen", "lock", "unlock"] as const) {
+    for (const action of ["menu", "cancel", "cancel-ok", "cancel-ping", "reopen", "lock", "unlock"] as const) {
       const { db, deps } = setup({ raid });
       const interaction = click(officerId("raid", "r1", action), false);
       await handleOfficerButton(interaction as never, deps);
@@ -62,6 +64,21 @@ describe("officer permissions", () => {
       expect(db.raidCore.findFirst).not.toHaveBeenCalled();
       expect(db.raidCore.update).not.toHaveBeenCalled();
     }
+  });
+
+  it("opens the edit form for an open raid's poster, and for no other member or core raid", async () => {
+    const settings = vi.spyOn(guildService, "getSettings").mockResolvedValue(null);
+    const press = async (over: object) => {
+      const { deps } = setup({ raid: { ...raid, createdBy: "officer1", leaderMemberId: null, ...over } });
+      const interaction = click(officerId("raid", "r1", "edit"), false);
+      await handleOfficerButton(interaction as never, deps);
+      return interaction;
+    };
+    const own = click("x", false).user.id;
+    expect((await press({ open: true, createdBy: own })).showModal).toHaveBeenCalled();
+    expect((await press({ open: true, createdBy: "somebody-else" })).showModal).not.toHaveBeenCalled();
+    expect((await press({ open: false, createdBy: own })).showModal).not.toHaveBeenCalled();
+    settings.mockRestore();
   });
 
   it("rejects a member's modal submission", async () => {

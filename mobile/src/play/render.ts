@@ -960,9 +960,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       radial(canvas, k.glow, heroX, heroY, 74, [c4(0.45, 1, 0.35, 0.5), c4(0.3, 0.8, 0.2, 0)], null); k.glow.setShader(null);
       stand(SPRITES.get(bearKey), heroY, heroX + hx, heroY - 14 + hy, 98, ha, true, struck);
     } else if (!(session.partners.length && !run.alive)) {
+      // a look glows in its own colour, under the hero
+      if (wash) { radial(canvas, k.glow, heroX, heroY - 6, 58, [c4(wash[0], wash[1], wash[2], 0.45), c4(wash[0], wash[1], wash[2], 0)], null); k.glow.setShader(null); }
       // the shop's wings sit behind the shoulders, folding a little with each step; its outfit takes the plain hero's place, a fifth larger in its box so the body keeps its size
       if (wear?.back) stand(SPRITES.get(`shop:${wear.back}:${wingFrame(run.moving, t)}`), heroY - 0.01, heroX + hx, heroY - 21 + breathe + hy, 82, ha * 0.6);
-      stand(SPRITES.get(set ? `shop:${set}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey), heroY, heroX + hx, heroY - (set ? 18 : 12) + breathe + hy, set ? 72 : 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3]) : undefined);
+      stand(SPRITES.get(set ? `shop:${set}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey), heroY, heroX + hx, heroY - (set ? 18 : 12) + breathe + hy, set ? 72 : 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3] * 0.7) : undefined);
     }
   }
   if (wear?.pet && run.alive) companion(fx, "me", wear.pet, heroX, heroY, run.face, t, now);

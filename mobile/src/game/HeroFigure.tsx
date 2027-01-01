@@ -5,6 +5,7 @@ import { Image, View } from "react-native";
 import type { HeroId } from "../play/engine";
 import { PET_MOVES } from "../play/looks";
 import { HERO_ART } from "./gameKit";
+import { WASH } from "./LookAura";
 import { rgb, type LookDef } from "./cosmetics";
 import { shopItem, type Outfit } from "./shop";
 import { SHOP_ART } from "./shopArt";
@@ -22,7 +23,7 @@ export function HeroFigure({ hero, size, outfit, look, strike, plain }: { hero: 
     {wings ? <Image source={wings} style={{ position: "absolute", width: wide, height: wide * WINGS_TALL, left: (size - wide) / 2, top: size * (strike ? 0.03 : -0.16) }} resizeMode="contain" /> : null}
     {set ? <Image source={set} style={{ position: "absolute", width: big, height: big, left: (size - big) / 2, bottom: 0 }} resizeMode="contain" /> : <>
       <Image source={plain ?? HERO_ART[hero]} style={{ width: size, height: size }} resizeMode="contain" />
-      {look ? <Image source={HERO_ART[hero]} style={{ position: "absolute", width: size, height: size, tintColor: rgb(look.tint), opacity: look.strength }} resizeMode="contain" /> : null}
+      {look ? <Image source={HERO_ART[hero]} style={{ position: "absolute", width: size, height: size, tintColor: rgb(look.tint), opacity: look.strength * WASH }} resizeMode="contain" /> : null}
     </>}
     {pet ? <Image source={pet} style={{ position: "absolute", width: small, height: small * PET_TALL, left: size * 0.72, bottom: size * (outfit.pet && PET_MOVES[outfit.pet]?.flaps ? 0.16 : -0.07) }} resizeMode="contain" /> : null}
   </View>;

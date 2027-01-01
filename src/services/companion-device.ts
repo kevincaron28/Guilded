@@ -6,7 +6,7 @@ import { mergeProfessionSkills } from "./profession-names.js";
 import { characterKey, idKey, sameCharacter } from "../../companion/character-identity.mjs";
 import { runCardsOf, type ReceiptCardRow } from "./dungeon-card.js";
 import { cardWithGrades, roleGradesOf, roleWaitsOf, type RunGrade } from "./role-grades.js";
-import { enrichStoredRun, firstNameKey, importDungeonRuns, receiptReason, RETRY_OUTCOME, saveRunReceipts, type DungeonImportSummary } from "./dungeon-import.js";
+import { countableRun, enrichStoredRun, firstNameKey, importDungeonRuns, receiptReason, replaceableCopy, RETRY_OUTCOME, saveRunReceipts, type DungeonImportSummary } from "./dungeon-import.js";
 import { plausibilityFlags, type Anomaly, type NeighbourRun } from "./run-plausibility.js";
 import { invalidateDungeonBoard } from "./dungeon-board-cache.js";
 import { challengeSecret, holdsRun, integrityConfig } from "./run-integrity-config.js";
@@ -186,7 +186,8 @@ export interface ServerCandidate {
 /** The device a batch of runs came from, and the characters it reported. */
 export interface DeviceRunSource { deviceId: string; characterKeys: readonly string[];
   /** Character ids: the game id (decimal text) each of those keys reported; keys without one are absent. */ characterIds?: KeyIds; /** Signing key derived from the device key sent with this upload. */ sealKey?: string | null;
-  /** (9.3.2) A copy of a run another guild's lane stored (cross-guild-runs.ts): judged like a device's run, but there is no device signature to check. */ shared?: boolean }
+  /** (9.3.2) A copy of a run another guild's lane stored (cross-guild-runs.ts): judged like a device's run, but there is no device signature to check. */ shared?: boolean;
+  /** A run that waited for the daily limit, judged again from its kept copy (daily-limit-runs.ts): the checks of its upload are read back from it. */ again?: boolean }
 export interface DeviceRunResult { stored: number; skipped: number; /** Run ref -> why it waits (not a run anywhere yet). */ pending?: Record<string, string>;
   /** (9.3.2) The runs stored by this call (for the other guilds with a member in them). */ shareable?: unknown[];
   /** (9.3.2) What each stored run came to, for the run cards. */ summaries?: DungeonImportSummary[]
@@ -601,7 +602,7 @@ const COPY_REASON = "Counted with a guildmate's copy of this run";
 const epoch = (date: Date | null | undefined) => date ? Math.floor(date.getTime() / 1000) : null;
 const near = (endedAt: number) => ({ gte: new Date((endedAt - RUN_TRUST.endToleranceSec) * 1000), lte: new Date((endedAt + RUN_TRUST.endToleranceSec) * 1000) });
 interface WitnessRow { id: string; deviceId: string; runRef: string; kind: string; voucher: string; instanceId: number; difficultyId: number; startedAt: Date | null; endedAt: Date | null;
-  players: string[]; bosses: number[]; payload: unknown; status: string; reason?: string | null; firstSeenAt: Date }
+  players: string[]; bosses: number[]; payload: unknown; status: string; reason?: string | null; flags?: unknown; firstSeenAt: Date }
 const statementOfRow = (row: WitnessRow): Statement => ({ deviceId: row.deviceId, voucher: row.voucher, kind: row.kind === "relay" ? "relay" : "first-hand", instanceId: row.instanceId,
   difficultyId: row.difficultyId, startedAt: epoch(row.startedAt), endedAt: epoch(row.endedAt), players: row.players, bosses: row.bosses });
 
@@ -625,11 +626,15 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
   const deviceIds: KeyIds = source.characterIds ?? new Map();
   const nowSec = Math.floor(now.getTime() / 1000);
   const guild = await tx.guild.findUnique({ where: { id: guildId }, select: { gameEdition: true } });
-  const heldRows = await tx.dungeonRun.findMany({ where: { guildId, runRef: { in: refs } }, select: { id: true, runRef: true, trust: true, state: true } });
+  const heldRows = await tx.dungeonRun.findMany({ where: { guildId, runRef: { in: refs } }, select: { id: true, runRef: true, trust: true, state: true, valid: true, invalidReason: true } });
   const mineRows = await tx.dungeonRunWitness.findMany({ where: { guildId, deviceId: source.deviceId, runRef: { in: refs } } }) as WitnessRow[];
   const characters = await tx.character.findMany({ where: { member: { guildId } }, include: { member: true } });
   const roster = await tx.guildRosterEntry.findMany({ where: { guildId, gameEdition: "forever", inGuild: true }, select: { nameKey: true, wowId: true }, take: 5000 });
-  const held = new Map(heldRows.map((row) => [row.runRef, row] as const));
+  // A stored copy that is unfinished, or refused by a check, does not stand in the way of a good finished one: that run is judged like a
+  // new one (every check below included) and the import upgrades the stored copy in place (replaceableCopy, dungeon-import.ts).
+  const good = new Set(entries.filter((entry) => { const run = dungeonRunSchema.safeParse(entry.raw); return run.success && countableRun(run.data, now); }).map((entry) => entry.ref));
+  const inTheWay = (ref: string, row: { state: string; valid: boolean; invalidReason: string | null }) => !(good.has(ref) && replaceableCopy(row));
+  const held = new Map(heldRows.filter((row) => inTheWay(row.runRef, row)).map((row) => [row.runRef, row] as const));
   const mine = new Map(mineRows.map((row) => [row.runRef, row] as const));
   // Character ids: a row with a stored game id carries it, so a run player with an id is matched by it (anchored in run-trust.ts).
   const knownNames: KnownCharacter[] = [...roster.map((row) => typeof row.wowId === "bigint" ? { name: row.nameKey, id: row.wowId } : row.nameKey),
@@ -699,11 +704,11 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
   };
   const othersNear = async (print: RunFingerprint): Promise<WitnessRow[]> => print.endedAt ? await tx.dungeonRunWitness.findMany({ where: { guildId, instanceId: print.instanceId,
     deviceId: { not: source.deviceId }, status: { in: ["pending", "stored"] }, endedAt: near(print.endedAt) }, take: 50 }) as WitnessRow[] : [];
-  const storedCopy = async (print: RunFingerprint) => {
+  const storedCopy = async (print: RunFingerprint, ref: string) => {
     if (!print.endedAt) return null;
     const rows = await tx.dungeonRun.findMany({ where: { guildId, instanceId: print.instanceId, difficultyId: print.difficultyId, endedAt: near(print.endedAt) },
-      select: { id: true, runRef: true, trust: true, instanceId: true, difficultyId: true, startedAt: true, endedAt: true, players: { select: { character: true } } }, take: 20 });
-    return rows.find((row) => sameRun(print, { instanceId: row.instanceId, difficultyId: row.difficultyId, startedAt: epoch(row.startedAt), endedAt: epoch(row.endedAt),
+      select: { id: true, runRef: true, trust: true, state: true, valid: true, invalidReason: true, instanceId: true, difficultyId: true, startedAt: true, endedAt: true, players: { select: { character: true } } }, take: 20 });
+    return rows.find((row) => inTheWay(ref, row) && sameRun(print, { instanceId: row.instanceId, difficultyId: row.difficultyId, startedAt: epoch(row.startedAt), endedAt: epoch(row.endedAt),
       players: [...new Set(row.players.map((player) => firstNameKey(player.character)))], bosses: [] })) ?? null;
   };
 
@@ -716,7 +721,7 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
     if (earlier?.status === "held") { await saveRunReceipts(tx, guildId, [{ runRef: ref, outcome: "stored", reason: null, runId: null }], now); continue; }
     if (excludedHere && earlier?.reason !== "released" && earlier?.status !== "stored") { await holdRun(ref, raw, statement, [{ code: "pc-excluded", detail: "PC excluded by an officer" }]); continue; }
     const sameId = held.get(ref);
-    const existing = sameId ?? await storedCopy(print);
+    const existing = sameId ?? await storedCopy(print, ref);
     if (existing) {
       // A later report fills what the stored run lacks (death map, challenge, per-player guild/faction/spec/deaths); nothing known is overwritten.
       // The receipt below still lists the run as received, so the companion prunes it only after the bot holds the rich copy.
@@ -748,7 +753,9 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
     if ("wait" in decision) {
       if (!earlier && waiting >= RUN_TRUST.pendingPerDevice) { result.skipped++; continue; }
       if (!earlier || earlier.status !== "pending") waiting++;
-      await record(ref, raw, statement, { status: "pending", reason: earlier?.reason === "released" ? "released" : decision.wait, keepPayload: true });
+      await record(ref, raw, statement, { status: "pending", reason: earlier?.reason === "released" ? "released" : decision.wait, keepPayload: true,
+        // The signature can only be checked while the PC is sending: written down for the pass that judges this run again.
+        ...(source.again ? {} : { flags: batchFlags.get(ref) ?? [] }) });
       pending[ref] = decision.wait;
       continue;
     }
@@ -756,7 +763,7 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
     // (a run that waited must not lose the season's upload window).
     const partner = decision.store === "witnessed" ? others.find((other) => independent(statement, statementOfRow(other))) : undefined;
     const usePartner = partner && statement.kind === "relay" && partner.kind === "first-hand" && partner.payload;
-    const flagList: Anomaly[] = [...(batchFlags.get(ref) ?? []), ...flagsFor(usePartner ? partner.payload : raw, ref),
+    const flagList: Anomaly[] = [...((source.again ? earlier?.flags as Anomaly[] | null | undefined : null) ?? batchFlags.get(ref) ?? []), ...flagsFor(usePartner ? partner.payload : raw, ref),
       ...(others.some((other) => contradicts(statement, statementOfRow(other), config.limits)) ? [{ code: "comparison", detail: "comparison" }] : [])];
     if (decision.store !== "witnessed" && earlier?.reason !== "released" && holdsRun(flagList.map((flag) => flag.code), config, strikes)) {
       if (!source.shared) strikes++;

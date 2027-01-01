@@ -60,7 +60,7 @@ export const PULL_LOOKS: Readonly<Record<string, PullLook>> = {
   pull_vigil: { sign: "vigil", turn: 0.8, bits: ["flame"], color: [0.26, 0.48, 1] },
   pull_cherry_gust: { sign: "cherry_gust", turn: 1.3, bits: ["petal"], color: [1, 0.42, 0.68] }
 };
-export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, wear: null };
+export const HERO_LOOK: { tier: number; weapon: number; tint?: [number, number, number, number] | null; pull?: "star" | null; skin?: SkinId | null; /** The worn look's id, for the win screen. */ look?: string | null; wear?: ((hero: string) => Wear) | null } = { tier: 0, weapon: -1, tint: null, pull: null, skin: null, look: null, wear: null };
 // `wear` answers what a hero wears from the shop (game/shop.ts), for the hero in the fight (a partner's comes with their seat: play/session.ts Partner).
 // 1.3 (game/cosmetics.ts LOOKS): `tint` is the season's hero look, a colour wash (red, green, blue, strength) over the hero.
 // `skin` is a painted set, drawn instead of the gear tier's picture and never together with a tint.

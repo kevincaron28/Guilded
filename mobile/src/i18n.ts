@@ -239,7 +239,6 @@ const copy = {
   toolsRaidNight: { en: "RAID NIGHT", fr: "SOIR DE RAID" },
   toolsGuild: { en: "GUILD LIFE", fr: "VIE DE GUILDE" },
   toolsOfficer: { en: "OFFICERS", fr: "OFFICIERS" },
-  toolDescGroups: { en: "Find a dungeon or PvP group", fr: "Trouve un groupe de donjon ou JcJ" },
   toolDescCrafting: { en: "Ask a crafter, see who makes what", fr: "Demande à un artisan, vois qui fabrique quoi" },
   toolDescMap: { en: "Where guildmates are right now", fr: "Où sont tes coéquipiers en ce moment" },
   toolDescRoster: { en: "Soft reserves, loot tonight, your characters", fr: "Réserves, butin de ce soir, tes personnages" },
@@ -426,6 +425,13 @@ export function formatWhen(iso: string, lang: Lang): string {
   }).format(date);
 }
 
+/** formatWhen with the planned end: "Fri, Jan 15, 8:00 p.m. – 11:00 p.m.". */
+export function formatWhenTo(iso: string, end: string | undefined, lang: Lang): string {
+  const to = end ? new Date(end) : null;
+  if (!to || Number.isNaN(to.getTime())) return formatWhen(iso, lang);
+  return `${formatWhen(iso, lang)} – ${new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { hour: "numeric", minute: "2-digit", ...clockOption() }).format(to)}`;
+}
+
 export function formatPr(value: number): string {
   if (!Number.isFinite(value)) return "—";
   return value >= 100 ? String(Math.round(value)) : value.toFixed(2);
@@ -436,7 +442,10 @@ export function lootModeLabel(mode: string | null, lang: Lang): string {
     EPGP: { en: "GP bids", fr: "Enchères GP" },
     COUNCIL: { en: "Loot council", fr: "Conseil" },
     RESERVE: { en: "Soft reserves", fr: "Soft reserves" },
-    PRIORITY: { en: "EPGP priority", fr: "Priorité EP/GP" }
+    PRIORITY: { en: "EPGP priority", fr: "Priorité EP/GP" },
+    MS_OS_PLUS1: { en: "MS > OS rolls, +1", fr: "Jets MS > OS, +1" },
+    // How the server names it for apps that did not know it (companion-manage.ts shownLootMode).
+    "MS > OS, +1": { en: "MS > OS rolls, +1", fr: "Jets MS > OS, +1" }
   };
   return labels[mode ?? ""]?.[lang] ?? mode ?? (lang === "fr" ? "Règle de la guilde" : "Guild default");
 }

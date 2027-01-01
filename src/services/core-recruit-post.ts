@@ -16,7 +16,8 @@ const LABEL: Record<Lang, Record<Labelled, string>> = {
 // The intro has no label: it is always this line of the post (title, blank line, intro).
 const INTRO_LINE = 2;
 
-export interface RecruitCore { name: string; schedule: string | null; raidSize: number | null; lootRulesNote: string | null }
+/** `loot`: the post's ready-made loot line (services/core-loot.ts recruitLootLine), always the core's own method. */
+export interface RecruitCore { name: string; schedule: string | null; raidSize: number | null; loot: string }
 export interface RecruitLinks { inviteChannelId?: string | null; chatChannelId?: string | null }
 
 /** One line of at most `max` characters. */
@@ -46,11 +47,10 @@ export function defaultDraft(core: RecruitCore, guildName: string, faction: stri
 export function recruitText(core: RecruitCore, draft: RecruitDraft, links: RecruitLinks, lang: Lang): string {
   const fr = lang === "fr";
   const line = (field: Labelled) => draft[field] ? [`${LABEL[lang][field]}${draft[field]}`] : [];
-  const loot = cleanLine(core.lootRulesNote ?? "", 300);
   return [
     title(core.name, lang), "", draft.intro, "",
     ...line("goal"), ...line("schedule"), ...line("needs"), ...line("expect"),
-    fr ? `💰 **Butin :** ${loot || "la méthode est annoncée avant le raid."}` : `💰 **Loot:** ${loot || "the method is announced before the raid."}`, "",
+    core.loot, "",
     fr ? "📋 **Pour postuler :** appuie sur le bouton ci-dessous, choisis ton rôle et remplis le petit formulaire. Un responsable te répond."
       : "📋 **To apply:** press the button below, pick your role and fill in the short form. An officer will get back to you.",
     ...(links.inviteChannelId ? [fr ? `Pas encore dans la guilde ? Écris d'abord le nom complet de ton perso dans <#${links.inviteChannelId}>.`

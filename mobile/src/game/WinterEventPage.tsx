@@ -16,7 +16,7 @@ import { TITLE } from "../play/font";
 import { HERO_LOOK } from "../play/looks";
 import { loadGame } from "../play/skiaReady";
 import type { GameScreen } from "../play/GameScreen";
-import { Glyph } from "../play/Glyph";
+import { TitleIcon } from "./TitleIcon";
 import { Outlined } from "../play/Outlined";
 import { Confetti } from "./EventBanner";
 import { eventScene } from "./eventScenes";
@@ -112,7 +112,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
       <Text style={say.over}>{levelLine}</Text>
       <SectionTitle sub={sw(lang, "eventRecord", { runs: record.runs, wins: record.wins })}>{fw(lang, "goals")}</SectionTitle>
       <Panel lit={titleOwned} color="#8fd0ee" style={st.prize}>
-        <Glyph k="title" size={40} />
+        <TitleIcon id={def.title} size={40} />
         <Text style={[say.name, { flex: 1 }, titleOwned && { color: "#9be08a" }]}>{titleOwned ? sw(lang, "eventTitleGot", { name: titleName(lang, def.title) ?? "" }) : sw(lang, "eventTitleToWin", { name: titleName(lang, def.title) ?? "" })}</Text>
       </Panel>
     </GamePage>

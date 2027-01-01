@@ -1,3 +1,4 @@
+import { grantable, grantableOptions } from "./grantable.js";
 import { currentGuildScope } from "./guild-scope.js";
 import {
   ChannelType, OverwriteType, PermissionFlagsBits,
@@ -22,6 +23,9 @@ import { BRAND } from "../brand.js";
 //   #<core>-officers attendance, applications, officers' chat        Guild Master + the core's officer role (its raid leaders)
 //   #<core>-chat     the core's own chat                             core role, its officers, Guild Master
 //   🔊 <core>        voice                                           core role, its officers, Guild Master
+//   #<core>-strategies boss plans (28 December 2026)                 core role reads, its officers and the Guild Master write
+// The strategies channel is made only for a new core and by "Create channels & role" (`strategies: true`), never by the repair at every
+// bot start or "Update bot messages": those run for every core of every server, and would bring back one an officer deleted.
 // Since 10 December 2026 a new core has these four text channels: several RaidCore columns point at
 // the same channel (roster = signups, loot = raid log, attendance = officers = applications). Cores
 // made earlier keep their separate channels until /core compact merges them (compactCoreChannels).
@@ -45,8 +49,8 @@ import { BRAND } from "../brand.js";
 // signups and roster channels to its own role, its officers and leadership. Every path that opens those
 // channels to the guild (start, "Update bot messages", a new core, /core compact) hides them instead.
 
-type Db = Pick<PrismaClient, "raidCore" | "raidCoreMember"> & Partial<Pick<PrismaClient, "guildSettings">>;
-type CoreLike = Pick<RaidCore, "id" | "name" | "roleId" | "categoryId" | "rosterChannelId" | "signupChannelId" | "lootChannelId" | "raidLogChannelId" | "chatChannelId" | "voiceChannelId" | "attendanceChannelId"> & Partial<Pick<RaidCore, "applicationChannelId" | "officerChannelId" | "officerRoleId">>;
+type Db = Pick<PrismaClient, "raidCore" | "raidCoreMember"> & Partial<Pick<PrismaClient, "guildSettings" | "raidCoreStrategy">>;
+type CoreLike = Pick<RaidCore, "id" | "name" | "roleId" | "categoryId" | "rosterChannelId" | "signupChannelId" | "lootChannelId" | "raidLogChannelId" | "chatChannelId" | "voiceChannelId" | "attendanceChannelId"> & Partial<Pick<RaidCore, "applicationChannelId" | "officerChannelId" | "officerRoleId" | "strategyChannelId">>;
 
 const LEADERSHIP: Permission[] = ["guildMaster", "officer", "raidLeader"];
 
@@ -61,7 +65,7 @@ export function coreSlug(name: string): string {
 export function coreChannelNames(name: string, language: string | null = "fr") {
   const slug = coreSlug(name);
   const [loot, reports, attendance, officers] = language === "en" ? ["loot", "reports", "attendance", "officers"] : ["butin", "rapports", "presences", "officiers"];
-  return { category: `⚔️ ${name}`.slice(0, 100), roster: `${slug}-roster`, signups: `${slug}-signups`, loot: `${slug}-${loot}`, reports: `${slug}-${reports}`, raidLog: `${slug}-${language === "en" ? "raid-log" : "journal"}`, chat: `${slug}-chat`, attendance: `${slug}-${attendance}`, officers: `${slug}-${officers}`, voice: `🔊 ${name}`.slice(0, 100) };
+  return { category: `⚔️ ${name}`.slice(0, 100), roster: `${slug}-roster`, signups: `${slug}-signups`, loot: `${slug}-${loot}`, reports: `${slug}-${reports}`, raidLog: `${slug}-${language === "en" ? "raid-log" : "journal"}`, chat: `${slug}-chat`, strategies: `${slug}-strategies`, attendance: `${slug}-${attendance}`, officers: `${slug}-${officers}`, voice: `🔊 ${name}`.slice(0, 100) };
 }
 
 export const coreChannelLanguage = async (database: Db, guildId: string) =>
@@ -85,7 +89,7 @@ export function coreOfficerRoleName(name: string, language: string | null = "fr"
 const isGeneratedOfficerRoleName = (roleName: string, coreName: string) =>
   roleName === coreOfficerRoleName(coreName, "en") || roleName === coreOfficerRoleName(coreName, "fr");
 
-type OfficerCore = Pick<RaidCore, "id" | "guildId" | "name"> & Partial<Pick<RaidCore, "officerRoleId" | "attendanceChannelId" | "applicationChannelId" | "officerChannelId" | "chatChannelId" | "voiceChannelId">>;
+type OfficerCore = Pick<RaidCore, "id" | "guildId" | "name"> & Partial<Pick<RaidCore, "officerRoleId" | "attendanceChannelId" | "applicationChannelId" | "officerChannelId" | "chatChannelId" | "voiceChannelId" | "strategyChannelId">>;
 
 // Creates the core's officer role when it has none (or it was deleted); a role already named like it
 // is taken instead of making a second one. Returns its id, or null when Discord refused (no Manage
@@ -114,14 +118,14 @@ export async function grantCoreOfficerChannels(guild: DiscordGuild, core: Omit<O
   let changed = 0;
   const roleId = core.officerRoleId;
   if (!roleId) return changed;
-  for (const id of new Set([core.attendanceChannelId, core.applicationChannelId, core.officerChannelId, core.chatChannelId, core.voiceChannelId])) {
+  for (const id of new Set([core.attendanceChannelId, core.applicationChannelId, core.officerChannelId, core.chatChannelId, core.voiceChannelId, core.strategyChannelId])) {
     if (!id) continue;
     const channel = await guild.channels.fetch(id).catch(() => null);
     if (!channel || !("permissionOverwrites" in channel)) continue;
     const current = channel.permissionOverwrites.cache.get(roleId);
     if (current?.allow.has(PermissionFlagsBits.ViewChannel) && current.allow.has(PermissionFlagsBits.SendMessages)) continue;
     const voice = channel.type === ChannelType.GuildVoice;
-    if (await channel.permissionOverwrites.edit(roleId, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ...(voice ? { Connect: true, Speak: true } : {}) },
+    if (await channel.permissionOverwrites.edit(roleId, grantableOptions(guild, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ...(voice ? { Connect: true, Speak: true } : {}) }),
       { reason: `${BRAND.name}: raid core officers` }).then(() => true, () => false)) changed++;
   }
   return changed;
@@ -244,7 +248,8 @@ const openServer = (guild: DiscordGuild) => guild.roles.everyone.permissions.has
 // channel so someone besides the Guild Master can run it. Public channels keep all of leadership.
 // The journal (raid log and loot, owner 11 December 2026) is the core's own too: its members read it,
 // its officer role and the Guild Master write in it; only the signups channel stays guild-wide.
-type CoreAccess = "public" | "private" | "officers" | "journal";
+// The strategies channel ("plans") is read like the journal; a player an officer lets in by hand stays, as in the chat.
+type CoreAccess = "public" | "private" | "officers" | "journal" | "plans";
 function coreAccessRoles(access: CoreAccess, officerRoleId: string | null, guild: DiscordGuild): Permission[] {
   if (access === "public") return LEADERSHIP;
   const hasOfficerRole = !!officerRoleId && guild.roles.cache.has(officerRoleId);
@@ -258,14 +263,14 @@ function coreAccessRoles(access: CoreAccess, officerRoleId: string | null, guild
 // log and loot), which used to copy its public category: every read the bot does not want goes.
 // A journal that is also the signups or roster channel (an officer's own setup) is left alone.
 // Never throws.
-export async function restrictCorePrivateChannels(guild: DiscordGuild, core: Pick<CoreLike, "roleId" | "chatChannelId" | "voiceChannelId"> & Partial<Pick<CoreLike, "officerChannelId" | "officerRoleId" | "attendanceChannelId" | "applicationChannelId" | "raidLogChannelId" | "lootChannelId" | "signupChannelId" | "rosterChannelId" | "categoryId">>): Promise<number> {
+export async function restrictCorePrivateChannels(guild: DiscordGuild, core: Pick<CoreLike, "roleId" | "chatChannelId" | "voiceChannelId"> & Partial<Pick<CoreLike, "officerChannelId" | "officerRoleId" | "attendanceChannelId" | "applicationChannelId" | "raidLogChannelId" | "lootChannelId" | "signupChannelId" | "rosterChannelId" | "categoryId" | "strategyChannelId">>): Promise<number> {
   let changed = 0;
   const leadership = new Set(guild.roles.cache.filter(role => GUILD_ROLES.some(permission => isPermissionRole(permission, role))).map(role => role.id));
   const publicIds = new Set([core.signupChannelId, core.rosterChannelId, core.categoryId].filter((id): id is string => !!id));
   const journal = (id: string | null | undefined) => (id && !publicIds.has(id) ? id : null);
   const targets: [string | null | undefined, CoreAccess][] = [[core.chatChannelId, "private"], [core.voiceChannelId, "private"],
     [core.officerChannelId, "officers"], [core.attendanceChannelId, "officers"], [core.applicationChannelId, "officers"],
-    [journal(core.raidLogChannelId), "journal"], [journal(core.lootChannelId), "journal"]];
+    [journal(core.raidLogChannelId), "journal"], [journal(core.lootChannelId), "journal"], [journal(core.strategyChannelId), "plans"]];
   const seen = new Set<string>();
   for (const [id, access] of targets) {
     if (!id || seen.has(id)) continue;
@@ -284,9 +289,9 @@ export async function restrictCorePrivateChannels(guild: DiscordGuild, core: Pic
         const roleOrMember = String(entry.id);
         if (roleOrMember === guild.roles.everyone.id || (roleOrMember === core.roleId && access === "officers")) continue;
         const current = channel.permissionOverwrites.cache.get(roleOrMember);
-        const readOnly = access === "journal" && roleOrMember === core.roleId;
+        const readOnly = (access === "journal" || access === "plans") && roleOrMember === core.roleId;
         if (current?.allow.has(PermissionFlagsBits.ViewChannel) && (!readOnly || current.deny.has(PermissionFlagsBits.SendMessages))) continue;
-        if (await channel.permissionOverwrites.edit(roleOrMember, { ViewChannel: true, SendMessages: !readOnly, ReadMessageHistory: true, ...(channel.type === ChannelType.GuildVoice ? { Connect: true, Speak: true } : {}) },
+        if (await channel.permissionOverwrites.edit(roleOrMember, grantableOptions(guild, { ViewChannel: true, SendMessages: !readOnly, ReadMessageHistory: true, ...(channel.type === ChannelType.GuildVoice ? { Connect: true, Speak: true } : {}) }),
           { reason: `${BRAND.name}: raid core channels` }).then(() => true, () => false)) touched = true;
       }
       const everyone = channel.permissionOverwrites.cache.get(guild.roles.everyone.id);
@@ -320,8 +325,8 @@ function overwrites(guild: DiscordGuild, roleId: string, access: CoreAccess, vie
     for (const id of denied) list.push({ id, deny: [PermissionFlagsBits.ViewChannel] });
   } else if (access === "officers") {
     list.push({ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] });
-  } else if (access === "journal") {
-    // Members read the bot's raid log and loot; they do not post in it.
+  } else if (access === "journal" || access === "plans") {
+    // Members read the bot's raid log, loot and boss plans; they do not post there.
     list.push({ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] });
     if (roleId !== guild.roles.everyone.id) list.push({ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: [PermissionFlagsBits.SendMessages] });
   } else {
@@ -336,7 +341,7 @@ function overwrites(guild: DiscordGuild, roleId: string, access: CoreAccess, vie
     list.push({ id: officerRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] });
   }
   if (me) list.push({ id: me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.Connect] });
-  return [...new Map(list.map(entry => [entry.id, entry])).values()];
+  return grantable(guild, [...new Map(list.map(entry => [entry.id, entry])).values()]);
 }
 
 export const coreApplicationChannelName = (name: string, language: string | null = "fr") =>
@@ -378,9 +383,19 @@ export async function createCoreApplicationChannel(guild: DiscordGuild, database
   return { channelId: channel.id, created: true };
 }
 
+// Why Discord refused a channel, in the server's language and with what to do about it.
+export function channelProblem(error: unknown, language: string | null): string {
+  const fr = language !== "en", code = (error as { code?: unknown } | null)?.code, text = error instanceof Error ? error.message : "";
+  if (code === 30013) return fr ? "Ce serveur a déjà 500 salons, la limite de Discord. Supprimes-en un, puis réessaie." : "This server already has 500 channels, Discord's limit. Delete one, then try again.";
+  if (/CHANNEL_PARENT_MAX_CHANNELS|Maximum number of channels in category/i.test(text)) return fr ? "La catégorie de ce core a déjà 50 salons, la limite de Discord. Déplaces-en un ailleurs, puis réessaie." : "This core's category already has 50 channels, Discord's limit. Move one somewhere else, then try again.";
+  if (code === 50013 || code === 50001) return fr ? "Discord m'a refusé un salon : donne à mon rôle « Gérer les salons » et « Gérer les rôles », puis réessaie." : "Discord refused me a channel: give my role \"Manage Channels\" and \"Manage Roles\", then try again.";
+  return text || (fr ? "Je n'ai pas pu créer les salons." : "Could not create the channels.");
+}
+
 // Creates what is missing of the core's role, category and four channels (safe to press again:
-// existing ones are kept). Returns the names created.
-export async function createCoreChannels(guild: DiscordGuild, database: Db, coreId: string): Promise<string[]> {
+// existing ones are kept). Returns the names created. `strategies` also makes the strategies channel: only for a new core or an
+// officer's own click (see the top of this file).
+export async function createCoreChannels(guild: DiscordGuild, database: Db, coreId: string, options: { strategies?: boolean } = {}): Promise<string[]> {
   const core = await database.raidCore.findUniqueOrThrow({ where: { id: coreId } });
   const audience = await corePublicAudience(guild, database, core.guildId);
   const roleId = await ensureCoreRole(guild, database, core);
@@ -388,35 +403,53 @@ export async function createCoreChannels(guild: DiscordGuild, database: Db, core
   // The officer role is made with the core; without it the channels are made for guild officers only.
   const officerRoleId = await ensureCoreOfficerRole(guild, database, core);
   await guild.channels.fetch();
-  const names = coreChannelNames(core.name, await coreChannelLanguage(database, core.guildId));
+  const language = await coreChannelLanguage(database, core.guildId);
+  const names = coreChannelNames(core.name, language);
   const created: string[] = [];
   const exists = (id: string | null) => !!id && guild.channels.cache.has(id);
+  // What this run made. Saved even when a later channel is refused (a full server or category, a right taken away), so the next press goes on
+  // from there and never makes a channel twice.
+  const made: { categoryId?: string; signupChannelId?: string; raidLogChannelId?: string; officerChannelId?: string; chatChannelId?: string; voiceChannelId?: string } = {};
+  const saving = async <T>(work: () => Promise<T>): Promise<T> => {
+    try { return await work(); } catch (error) {
+      if (Object.keys(made).length) await database.raidCore.update({ where: { id: core.id }, data: made });
+      throw new Error(channelProblem(error, language), { cause: error });
+    }
+  };
 
   // A members-only core's channels are made hidden, so they never show to the guild even for a moment.
   const readers = core.membersOnly ? { viewers: [], restricted: true, denied: [] } : audience;
   let categoryId = core.categoryId;
   if (!exists(categoryId)) {
-    const category = await guild.channels.create({ name: names.category, type: ChannelType.GuildCategory,
-      permissionOverwrites: overwrites(guild, roleId, "public", readers.viewers, readers.restricted, readers.denied), reason: `${BRAND.name}: raid core channels` });
-    categoryId = category.id;
+    const category = await saving(() => guild.channels.create({ name: names.category, type: ChannelType.GuildCategory,
+      permissionOverwrites: overwrites(guild, roleId, "public", readers.viewers, readers.restricted, readers.denied), reason: `${BRAND.name}: raid core channels` }));
+    made.categoryId = categoryId = category.id;
     created.push(names.category);
   }
-  const make = async (current: string | null, name: string, type: ChannelType.GuildText | ChannelType.GuildVoice, access: CoreAccess) => {
+  const make = async (current: string | null, name: string, type: ChannelType.GuildText | ChannelType.GuildVoice, access: CoreAccess, field?: Exclude<keyof typeof made, "categoryId">) => {
     if (exists(current)) return current as string;
-    const channel = await guild.channels.create({
+    const channel = await saving(() => guild.channels.create({
       name, type, parent: categoryId as string, permissionOverwrites: overwrites(guild, roleId, access, readers.viewers, readers.restricted, readers.denied, officerRoleId), reason: `${BRAND.name}: raid core channels`
-    });
+    }));
+    if (field) made[field] = channel.id;
     created.push(type === ChannelType.GuildVoice ? name : `#${name}`);
     return channel.id;
   };
   // Compact layout (10 December 2026): signups (+ roster), raid log (+ loot), officers (+ attendance),
   // chat and voice. A channel an older core already has is kept as it is; only what is missing is
   // pointed at the compact channel (/core compact merges the old ones).
-  const signupChannelId = await make(core.signupChannelId, names.signups, ChannelType.GuildText, "public");
-  const raidLogChannelId = await make(core.raidLogChannelId, names.raidLog, ChannelType.GuildText, "journal");
-  const officerChannelId = await make(core.officerChannelId, names.officers, ChannelType.GuildText, "officers");
-  const chatChannelId = await make(core.chatChannelId, names.chat, ChannelType.GuildText, "private");
-  const voiceChannelId = await make(core.voiceChannelId, names.voice, ChannelType.GuildVoice, "private");
+  const signupChannelId = await make(core.signupChannelId, names.signups, ChannelType.GuildText, "public", "signupChannelId");
+  const raidLogChannelId = await make(core.raidLogChannelId, names.raidLog, ChannelType.GuildText, "journal", "raidLogChannelId");
+  const officerChannelId = await make(core.officerChannelId, names.officers, ChannelType.GuildText, "officers", "officerChannelId");
+  const chatChannelId = await make(core.chatChannelId, names.chat, ChannelType.GuildText, "private", "chatChannelId");
+  const oldStrategies = core.strategyChannelId ?? null;
+  // Refused: the core still gets everything else first, then the officer is told.
+  let refused: unknown = null;
+  const strategyChannelId = options.strategies
+    ? await make(oldStrategies, names.strategies, ChannelType.GuildText, "plans").catch((error: unknown) => { refused = error; return oldStrategies; }) : oldStrategies;
+  // A new channel starts empty: its list and cards are posted again, with the plans already written.
+  if (strategyChannelId !== oldStrategies) await database.raidCoreStrategy?.updateMany({ where: { coreId: core.id }, data: { messageId: null } });
+  const voiceChannelId = await make(core.voiceChannelId, names.voice, ChannelType.GuildVoice, "private", "voiceChannelId");
   const rosterChannelId = exists(core.rosterChannelId) ? core.rosterChannelId as string : signupChannelId;
   const lootChannelId = exists(core.lootChannelId) ? core.lootChannelId as string : raidLogChannelId;
   const attendanceChannelId = exists(core.attendanceChannelId) ? core.attendanceChannelId as string : officerChannelId;
@@ -424,15 +457,17 @@ export async function createCoreChannels(guild: DiscordGuild, database: Db, core
   const movingRoster = core.rosterChannelId !== rosterChannelId;
   await database.raidCore.update({
     where: { id: core.id },
-    data: { categoryId, rosterChannelId, signupChannelId, lootChannelId, raidLogChannelId, chatChannelId, voiceChannelId, attendanceChannelId, officerChannelId, ...(movingRoster ? { rosterMessageId: null } : {}) }
+    data: { categoryId, rosterChannelId, signupChannelId, lootChannelId, raidLogChannelId, chatChannelId, voiceChannelId, attendanceChannelId, officerChannelId, ...(movingRoster ? { rosterMessageId: null } : {}),
+      ...(strategyChannelId !== oldStrategies ? { strategyChannelId, strategyMessageId: null } : {}) }
   });
   // Channels made before the officer role (older cores) let it in too.
-  await grantCoreOfficerChannels(guild, { officerRoleId, attendanceChannelId, applicationChannelId: core.applicationChannelId, officerChannelId, chatChannelId, voiceChannelId });
+  await grantCoreOfficerChannels(guild, { officerRoleId, attendanceChannelId, applicationChannelId: core.applicationChannelId, officerChannelId, chatChannelId, voiceChannelId, strategyChannelId });
   // Only the category and signups (+ roster) are the guild's; the journal is the core's (11 December 2026).
   if (core.membersOnly) await hideCoreChannels(guild, database, { id: core.id, guildId: core.guildId, roleId, officerRoleId, categoryId, rosterChannelId, signupChannelId });
   else await openCoreChannels(guild, database, core.guildId, [categoryId, rosterChannelId, signupChannelId], [roleId]);
   await restrictCorePrivateChannels(guild, { roleId, officerRoleId, chatChannelId, voiceChannelId, officerChannelId, attendanceChannelId, applicationChannelId: core.applicationChannelId,
-    raidLogChannelId, lootChannelId, signupChannelId, rosterChannelId, categoryId });
+    raidLogChannelId, lootChannelId, signupChannelId, rosterChannelId, categoryId, strategyChannelId });
+  if (refused) throw refused;
   return created;
 }
 
@@ -582,7 +617,7 @@ export async function setCoreMembersOnly(guild: DiscordGuild, database: Db, core
 // Every core's category, roster and signups channels, readable by the guild and the core's own
 // role (a members-only core's are hidden instead); the journal (raid log and loot) is the core's own (owner, 11 December 2026).
 export async function openAllCoreChannels(guild: DiscordGuild, database: Db, guildId: string): Promise<number> {
-  const cores = await database.raidCore.findMany({ where: { guildId }, select: { id: true, guildId: true, membersOnly: true, roleId: true, officerRoleId: true, categoryId: true, rosterChannelId: true, signupChannelId: true, lootChannelId: true, raidLogChannelId: true } });
+  const cores = await database.raidCore.findMany({ where: { guildId }, select: { id: true, guildId: true, membersOnly: true, roleId: true, officerRoleId: true, categoryId: true, rosterChannelId: true, signupChannelId: true, lootChannelId: true, raidLogChannelId: true, strategyChannelId: true } });
   let changed = await openCoreChannels(guild, database, guildId, cores.filter((core) => !core.membersOnly).flatMap((core) => [core.categoryId, core.rosterChannelId, core.signupChannelId]), cores.map((core) => core.roleId));
   for (const core of cores) {
     if (core.membersOnly) changed += (await hideCoreChannels(guild, database, core)).changed;
@@ -622,6 +657,7 @@ export async function renameCoreDiscord(guild: DiscordGuild, core: CoreLike, lan
   claim(core.rosterChannelId, shared(core.rosterChannelId) ? names.signups : names.roster);
   claim(core.attendanceChannelId, shared(core.attendanceChannelId) ? names.officers : names.attendance);
   claim(core.chatChannelId, names.chat);
+  claim(core.strategyChannelId, names.strategies);
   claim(core.voiceChannelId, names.voice);
   // the opt-in applications channel too (it kept the old name, 10 Dec 2026)
   claim(core.applicationChannelId, shared(core.applicationChannelId) ? names.officers : coreApplicationChannelName(core.name, language));
@@ -724,11 +760,11 @@ export async function compactCoreChannels(
 // throws: returns what was created, or the reason it could not (a missing permission).
 export async function setupCoreDiscord(
   guild: DiscordGuild, database: Db, coreId: string,
-  removeOldRoster: (messageId: string | null, channelId: string | null) => Promise<void>
+  removeOldRoster: (messageId: string | null, channelId: string | null) => Promise<void>, options: { strategies?: boolean } = {}
 ): Promise<{ created: string[]; error?: string }> {
   try {
     const before = await database.raidCore.findUniqueOrThrow({ where: { id: coreId } });
-    const created = await createCoreChannels(guild, database, coreId);
+    const created = await createCoreChannels(guild, database, coreId, options);
     const after = await database.raidCore.findUnique({ where: { id: coreId } });
     // The roster message moved: the one left in the shared roster channel is removed.
     if (after && before.rosterChannelId !== after.rosterChannelId) await removeOldRoster(before.rosterMessageId, before.rosterChannelId);
@@ -746,7 +782,7 @@ export const ARCHIVE_CATEGORY = "🗄️ Archived cores";
 export async function deleteCoreDiscord(guild: DiscordGuild, core: CoreLike): Promise<{ removed: number; failed: string[] }> {
   const result = { removed: 0, failed: [] as string[] };
   const channelIds = new Set([core.rosterChannelId, core.signupChannelId, core.lootChannelId,
-    core.raidLogChannelId, core.chatChannelId, core.voiceChannelId, core.attendanceChannelId, core.applicationChannelId, core.officerChannelId].filter((id): id is string => !!id));
+    core.raidLogChannelId, core.chatChannelId, core.voiceChannelId, core.attendanceChannelId, core.applicationChannelId, core.officerChannelId, core.strategyChannelId].filter((id): id is string => !!id));
   if (core.categoryId) {
     try {
       const channels = await guild.channels.fetch();

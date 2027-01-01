@@ -29,7 +29,7 @@ describe("the dungeon form's title", () => {
 
 describe("raid bosses for /raid create", () => {
   it("come from the preset, else the raid named in the title", () => {
-    expect(raidBosses("barrow", null)).toHaveLength(8);
+    expect(raidBosses("barrow", null)).toHaveLength(9);
     expect(raidBosses(null, "Ony mardi")).toEqual(["Onyxia"]);
     expect(raidBosses(null, "Repaire d'Onyxia")).toEqual(["Onyxia"]);
     expect(raidBosses(null, "Hyjal full clear")).toHaveLength(13);
@@ -39,8 +39,8 @@ describe("raid bosses for /raid create", () => {
   it("are suggested one at a time after the ones already typed, with the whole raid first", () => {
     const bosses = raidBosses("barrow", null);
     const first = bossListChoices(bosses, "", "fr");
-    expect(first[0]).toEqual({ name: "Tous les boss (8)", value: ALL_BOSSES });
-    expect(first).toHaveLength(9);
+    expect(first[0]).toEqual({ name: "Tous les boss (9)", value: ALL_BOSSES });
+    expect(first).toHaveLength(10);
     const next = bossListChoices(bosses, "Chillhowl, ame", "en");
     expect(next).toEqual([{ name: "Chillhowl, Amethrax", value: "Chillhowl, Amethrax" }]);
     expect(bossListChoices(bosses, "Chillhowl,", "en").map(row => row.value)).not.toContain("Chillhowl, Chillhowl");

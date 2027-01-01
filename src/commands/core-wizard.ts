@@ -10,7 +10,8 @@ import { prisma } from "../database.js";
 import { asLootMode, describeRules, effectiveRules, LOOT_MODE_HELP, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
 import { createItemValueService, parseItemValues, priceDraft } from "../services/item-values.js";
 import { coreRosterEmbed, createRaidCoreService, ensureCoreDiscord, syncCoreRoster } from "../services/raid-core.js";
-import { CORE_LOOT_LABEL, modeKey, parseMode, type EditMode } from "./core-editor.js";
+import { modeKey, parseMode, type EditMode } from "./core-editor.js";
+import { saveCoreLoot } from "./core-loot.js";
 import { guildService } from "./context.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 
@@ -80,7 +81,7 @@ async function rulesStep(coreId: string, guildId: string, note: string) {
     ].filter(Boolean).join("\n"));
   const menu = new StringSelectMenuBuilder().setCustomId("corewiz:lootmode").setPlaceholder("How is loot decided in this core?").addOptions(
     ...(settings?.coreLootOnly ? [] : [{ label: `Follow the guild (${LOOT_MODE_LABEL[guildMode]})`.slice(0, 100), value: "DEFAULT", default: !core.lootMode }]),
-    ...LOOT_MODES.map((mode) => ({ label: CORE_LOOT_LABEL[mode], value: mode, default: core.lootMode === mode })));
+    ...LOOT_MODES.map((mode) => ({ label: LOOT_MODE_LABEL[mode], value: mode, default: core.lootMode === mode })));
   const buttons = [
     btn("ep", "Change EP values"),
     ...(settings?.coreLootOnly ? [] : [btn("pool", core.separatePool ? "Own point pool: ON" : "Own point pool: off", core.separatePool ? ButtonStyle.Success : ButtonStyle.Secondary)])
@@ -167,7 +168,7 @@ export async function runCoreWizard(interaction: ChatInputCommandInteraction): P
           );
           coreId = core.id;
           // Its own category, channels and role (5.0: made with the core).
-          const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id);
+          const discord = await ensureCoreDiscord(interaction.guild, prisma, guildId, core.id, { strategies: "make" });
           const { runDiscordJobs } = await import("../services/discord-jobs.js");
           await runDiscordJobs(interaction.client);
           const note = discord.error ? `Created **${core.name}**. Its channels could not be made: ${discord.error}` : `Created **${core.name}** and its channels. Set its size, roles and launch schedule below.`;
@@ -229,7 +230,7 @@ export async function runCoreWizard(interaction: ChatInputCommandInteraction): P
         const chosen = i.values[0] ?? "DEFAULT";
         const settings = await guildService.getSettings(guildId);
         if (settings?.coreLootOnly && chosen === "DEFAULT") throw new Error("Choisis la méthode de butin de ce core.");
-        await prisma.raidCore.update({ where: { id: coreId }, data: { lootMode: chosen === "DEFAULT" ? null : asLootMode(chosen), ...(settings?.coreLootOnly ? { separatePool: true } : {}) } });
+        await saveCoreLoot(interaction.guild, guildId, coreId, chosen === "DEFAULT" ? null : asLootMode(chosen), i.user.id);
         await interaction.editReply(await rulesStep(coreId, guildId, chosen === "DEFAULT" ? "Loot follows the guild again." : `Loot in this core: ${LOOT_MODE_LABEL[asLootMode(chosen)]}.`));
         return;
       }
@@ -276,12 +277,13 @@ export async function runCoreWizard(interaction: ChatInputCommandInteraction): P
       }
       if (action === "finish") {
         await syncCoreRoster(interaction.guild, prisma, guildId, coreId);
-        const saved = await prisma.raidCore.findUnique({ where: { id: coreId }, select: { rosterChannelId: true } });
+        const saved = await prisma.raidCore.findUnique({ where: { id: coreId }, select: { rosterChannelId: true, strategyChannelId: true } });
         await i.update({
           content: `✅ **${core.name}** is ready.\n`
             + `• Create its raids with \`/lead create core:${core.name}\` (its members get signup priority).\n`
             + `• Change the roster any time (roles, bench, add, remove): \`/core edit core:${core.name}\`; rules: \`/core rules\`.\n`
-            + (saved?.rosterChannelId ? `• Its roster is posted in <#${saved.rosterChannelId}>.` : `• Its roster gets its own channel with the core's channels: \`/core edit core:${core.name}\` → Create channels.`),
+            + (saved?.rosterChannelId ? `• Its roster is posted in <#${saved.rosterChannelId}>.` : `• Its roster gets its own channel with the core's channels: \`/core edit core:${core.name}\` → Create channels.`)
+            + (saved?.strategyChannelId ? `\n• Its officers write the boss plans in <#${saved.strategyChannelId}>. Only this core reads it.` : ""),
           embeds: [], components: []
         });
         collector.stop("closed");

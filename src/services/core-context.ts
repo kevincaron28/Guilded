@@ -5,5 +5,5 @@ export async function coreContext(database: Pick<PrismaClient, "raidCore">, guil
     if (!core) throw new Error("That raid core does not belong to this guild.");
     return core;
   }
-  return database.raidCore.findFirst({ where: { guildId, OR: [{ signupChannelId: channelId }, { lootChannelId: channelId }, { raidLogChannelId: channelId }, { chatChannelId: channelId }, { rosterChannelId: channelId }] } });
+  return database.raidCore.findFirst({ where: { guildId, OR: [{ signupChannelId: channelId }, { lootChannelId: channelId }, { raidLogChannelId: channelId }, { chatChannelId: channelId }, { rosterChannelId: channelId }, { strategyChannelId: channelId }] } });
 }

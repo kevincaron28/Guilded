@@ -31,12 +31,16 @@ export function validDungeonKey(key: string): boolean {
 // Match successful boss evidence, never a player's freely entered dungeon label.
 // Unsupported locales/ambiguous mixed-wing runs remain unranked.
 export function ratingDungeonKey(run: RatingRun): string {
-  const wings = ROUTE_WINGS[run.instanceId];
-  if (!wings) return String(run.instanceId);
-  const encounters = (run.competitionData as { encounters?: { id?: number; kind?: string; name?: string; success?: boolean }[] } | null)?.encounters;
-  const names = new Set((Array.isArray(encounters) ? encounters : []).filter(e => e?.success === true).map(e => wingBossName(run.instanceId, e)?.trim().normalize("NFC").toLowerCase()));
+  return wingRouteKey(run.instanceId, (run.competitionData as { encounters?: unknown } | null)?.encounters) ?? String(run.instanceId);
+}
+/** The wing a run's kills tell on a map that holds several ("229:lower"); null on any other map, and when no wing or more than one was finished. */
+export function wingRouteKey(instanceId: number, encounters: unknown): string | null {
+  const wings = ROUTE_WINGS[instanceId];
+  if (!wings) return null;
+  const kills = (Array.isArray(encounters) ? encounters : []) as { id?: number; kind?: string; name?: string; success?: boolean }[];
+  const names = new Set(kills.filter(e => e?.success === true).map(e => wingBossName(instanceId, e)?.trim().normalize("NFC").toLowerCase()));
   const matches = wings.filter(([, bosses]) => bosses.some(name => names.has(name)));
-  return matches.length === 1 ? `${run.instanceId}:${matches[0]![0]}` : String(run.instanceId);
+  return matches.length === 1 ? `${instanceId}:${matches[0]![0]}` : null;
 }
 // Scarlet Monastery shares map 189; each wing is told apart by its last boss (English, French).
 export const SCARLET_WINGS = [
@@ -609,6 +613,12 @@ export function roleBadges(row: Pick<RatingRow, "roles">): string {
   const order = ["TANK", "HEALER", "DAMAGER"];
   const sorted = [...scored].sort((a, b) => b.runs - a.runs || b.points - a.points || order.indexOf(a.role) - order.indexOf(b.role));
   return sorted.map(role => `${ROLE_BADGE[role.role]} ${role.points}`).join(" · ");
+}
+/** The role a rating row played most (same rule as `roleBadges`), as the cards name it. Undefined when no role scored. */
+export function mainRole(row: Pick<RatingRow, "roles">): "TANK" | "HEALER" | "DPS" | undefined {
+  const order = ["TANK", "HEALER", "DAMAGER"], runs = (role: { details: DungeonRatingDetail[] }) => role.details.filter(d => d.points > 0).length;
+  const first = (row.roles ?? []).filter(role => role.points > 0 && order.includes(role.role)).sort((a, b) => runs(b) - runs(a) || b.points - a.points || order.indexOf(a.role) - order.indexOf(b.role))[0];
+  return first ? (first.role === "DAMAGER" ? "DPS" : first.role as "TANK" | "HEALER") : undefined;
 }
 const rankLine = (rows: RatingRow[], row: RatingRow, fr: boolean) => {
   const rank = rows.findIndex(other => other.points === row.points) + 1;

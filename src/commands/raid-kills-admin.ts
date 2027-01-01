@@ -141,7 +141,7 @@ export async function executeOwnerRaidKills(interaction: ChatInputCommandInterac
     const instanceId = interaction.options.getInteger("instance", true);
     const encounterId = interaction.options.getInteger("boss", true);
     const remove = interaction.options.getBoolean("remove") === true;
-    // A raid whose ids are partly known (RAID_NAME_HINTS: Hyjal Summit) gives the names when none is typed.
+    // A raid whose ids are partly known (RAID_NAME_HINTS) gives the names when none is typed.
     const hint = RAID_NAME_HINTS[instanceId];
     const instanceName = interaction.options.getString("raid-name") ?? hint?.name ?? "";
     const bossName = interaction.options.getString("boss-name") ?? hint?.bosses[encounterId] ?? "";

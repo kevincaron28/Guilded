@@ -1,5 +1,6 @@
 import { createLinkedSignIns, linkedSignInConfig, prismaLinkedSignInStore } from "./services/linked-signins.js";
-import { clearPendingRunPosts, notePendingRunPosts } from "./services/pending-run-posts.js";
+import { autoApplyMark, resumeWaitingImports, type WaitingImport } from "./services/import-resume.js";
+import { clearPendingRunPosts, notePendingRunPosts, settlePendingRunPosts } from "./services/pending-run-posts.js";
 import { createPugWeb } from "./services/pug-web.js";
 import { createWebGroupFinder, prismaWebGroupFinder, withGroupFinderLink } from "./services/web-group-finder.js";
 import { createWebMemberGuild, prismaWebMemberGuild } from "./services/web-member-guild.js";
@@ -22,7 +23,7 @@ import { attendanceView, createRaidFromTemplate, manageRaid, raidTemplatesFor } 
 import { cancelCraftRequestFor, craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
 import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, retireMobileDevice } from "./services/mobile-alerts.js";
 import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-officer.js";
-import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
+import { currentGuildScope, guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { findMobileRoute } from "./mobile-v1/index.js";
 import { assertForeverEdition, EDITION_LABELS, GameEditionError, gameEditionOf } from "./services/game-edition.js";
@@ -80,10 +81,12 @@ import { dungeonBoardCache, invalidateDungeonBoard } from "./services/dungeon-bo
 import { nextRaidRoster } from "./services/raid-roster.js";
 import { maySeeRaid, raidViewers } from "./services/core-privacy.js";
 import { itemInsights } from "./services/item-insights.js";
+import { refreshCoreLoot } from "./services/core-loot.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
 import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
 import { raidCheckForAddon } from "./services/raid-check-addon.js";
+import { fairBenchForAddon } from "./services/fair-bench-addon.js";
 import { raidSupplies, suppliesForAddon } from "./services/raid-supplies.js";
 import { goldCandleData } from "./services/goldcandle-prices.js";
 import { publicRaids } from "./services/public-raids.js";
@@ -92,7 +95,7 @@ import { createAchievementsWeb } from "./services/achievements-web.js";
 import { createGuildDirectory, prismaGuildDirectoryStore } from "./services/guild-directory.js";
 import { calendarEventsWithin, discordCalendarEvents, mergeCalendarEvents } from "./services/discord-calendar.js";
 import { createAuditService } from "./services/audit.js";
-import { followUpImport } from "./services/import-followup.js";
+import { announceDungeonRuns, followUpImport } from "./services/import-followup.js";
 import { applyAttempts, applyFailureLogLine, applyFailureText, applyWithRetry, classifyApplyFailure, type ApplyFailure } from "./services/import-apply-failure.js";
 import { exchangeCharacterPairingCode, findPairingServer, hashCompanionSecret, issueMemberCredential } from "./services/character-pairing.js";
 import { linkVerifiedCharacters, tellVerified } from "./services/character-verify.js";
@@ -258,12 +261,17 @@ const guildRecaps = createGuildRecapLookup({
   records: (guildId, start, end) => weeklyRecapExtras({ dungeonHighlight: prisma.dungeonHighlight }, guildId, start, end, end).then((extras) => extras.records ?? []),
   hidden: () => recapHidden.get()
 });
-const guildPages = createGuildPageServer(async (slug) => {
+// What officers turned on, plus the week's recap: the guild's leaderboard page shows it too (one page per guild, 31 Dec 2026).
+const loadGuildSections = async (slug: string) => {
   const view = await loadGuildPageView(prisma, slug, (id) => hostedPilot.allows(id));
   if (view?.guildId) view.recap = await guildRecaps.get(view.guildId, Boolean(view.dungeonPage)).catch((error: unknown) => { console.warn("Guild page weekly recap failed:", error); return null; });
   if (view?.dungeonPage && view.guildId && view.edition === "retail") {
     view.keystones = await publicKeystones(prisma, view.guildId, () => recapHidden.get()).catch((error: unknown) => { console.warn("Guild page Mythic+ section failed:", error); return null; });
   }
+  return view;
+};
+const guildPages = createGuildPageServer(async (slug) => {
+  const view = await loadGuildSections(slug);
   if (view?.dungeonPage && view.guildId) {
     const guildId = view.guildId;
     view.dungeons = await withEdition(gameEditionOf({ gameEdition: view.edition ?? "forever" }), async () => guildDungeonSummary(guildPageRuns, guildId, await loadOfficialWindows(prisma)))
@@ -362,7 +370,7 @@ export function createSiteApp(client?: Client) {
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
   // One set of last good board copies (WP7): the leaderboard pages' and the Raids board's, all dropped by the leaderboard cache's clear.
   const boardSnapshots = createLandingSnapshots({ dir: defaultLandingSnapshotDir() });
-  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: boardSnapshots });
+  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) }, snapshots: boardSnapshots, guildSections: loadGuildSections });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
   // in the background: every minute while somebody asked for a leaderboard page in the last 10 minutes, else every 10 minutes (a cold load
   // takes longer than the website waits, so the first visitor after a quiet night got an error).
@@ -450,21 +458,23 @@ export async function autoApplyImportWith(input: AutoApplyInput): Promise<AutoAp
   // Only an import that carried dungeon runs makes the (slow to build) dungeon board stale; it is rebuilt in the background.
   if (result.dungeons?.results?.length) invalidateDungeonBoard(input.guildId);
   markGuildChanged(input.guildId);
-  await auditService.record({
-    guildId: input.guildId, actorId: input.createdBy, action: "IMPORT_APPLIED", entityId: input.importId,
-    metadata: { auto: true, ...(input.retried ? { retried: true } : {}), epgpTransactionCount: result.epgpTransactions.length, readinessSnapshotCount: result.readinessSnapshots.length, discovered: result.discovery.discovered }
-  });
   // The follow-up is all Discord (cards, notices, directory, boards): the response carries only the counts below.
   // (14 Dec 2026) The run posts it owes are written down first, so a restart before the follow-up ends does not lose them
   // (pending-run-posts.ts: the next start posts them).
   const pendingPosts = input.client ? await notePendingRunPosts(prisma, input.guildId, input.discordId, result.dungeons) : null;
+  // The import is committed: a journal row that cannot be written must not cost its cards and notices.
+  await auditService.record({
+    guildId: input.guildId, actorId: input.createdBy, action: "IMPORT_APPLIED", entityId: input.importId,
+    metadata: { auto: true, ...(input.retried ? { retried: true } : {}), epgpTransactionCount: result.epgpTransactions.length, readinessSnapshotCount: result.readinessSnapshots.length, discovered: result.discovery.discovered }
+  }).catch((error: unknown) => console.warn(`Audit row of an applied import failed (import ${input.importId.slice(-8)})`, error));
   inGuildBackground(input.guildId, "Follow-up of an addon import", async (overCap) => {
-    try {
-      const discordGuild = input.client ? await input.client.guilds.fetch(input.discordId).catch(() => null) : null;
-      await followUpImport(discordGuild, input.guildId, result, { since: input.since, refresh: !overCap });
-    } finally {
-      await clearPendingRunPosts(prisma, pendingPosts);
-    }
+    const discordGuild = input.client ? await input.client.guilds.fetch(input.discordId).catch(() => null) : null;
+    // Settled as soon as the cards are handed over, whatever happens to the rest of the follow-up. A follow-up that fails before that
+    // keeps the row, so the next start posts the cards.
+    let settled = false;
+    await followUpImport(discordGuild, input.guildId, result, { since: input.since, refresh: !overCap,
+      onRunPosts: async (owed) => { settled = true; await settlePendingRunPosts(prisma, pendingPosts, result.dungeons, owed); } });
+    if (!settled) await clearPendingRunPosts(prisma, pendingPosts);
   });
   return { epgp: result.epgpTransactions.length, discovered: result.discovery.discovered, held: result.held.rows.length, voided: result.voided, rejected: result.rejected.length };
 }
@@ -496,6 +506,52 @@ function retryApplyLaterWith(input: Omit<AutoApplyInput, "retried" | "onApplied"
     }
   };
   void run();
+}
+
+/** Applies the uploads a stopped bot left waiting (import-resume.ts): called once, shortly after the start. */
+export function resumeImportsLeftWaiting(client: Client, startedAt: Date): void {
+  const base = (row: WaitingImport) => ({ guildId: row.guildId, discordId: row.discordId, importId: row.id, createdBy: row.createdBy, since: row.createdAt, client });
+  inBackground("Uploads left waiting by a restart", () => resumeWaitingImports(prisma, {
+    startedAt,
+    // The checks of a new upload (companionAccess), as things are now: a sender who left, or is no officer any more, gets nothing applied.
+    mayApply: async (row) => {
+      if (!hostedPilot.allows(row.discordId)) return false;
+      const discordGuild = client.guilds.cache.get(row.discordId);
+      const member = await discordGuild?.members.fetch({ user: row.createdBy, force: true }).catch(() => null);
+      if (!member) return false;
+      return withGuildScope(prisma, row.guildId, async () => {
+        const memberRoleId = currentGuildScope()?.memberRoleId;
+        if (memberRoleId && !member.permissions.has("Administrator") && !member.roles.cache.has(memberRoleId)) return false;
+        if (!row.mark.startsWith("officer")) return true;
+        const settings = await prisma.guildSettings.findUnique({ where: { guildId: row.guildId }, select: { autoApplyImports: true } });
+        return !!settings?.autoApplyImports && hasPermission(member, "officer");
+      });
+    },
+    apply: (row) => withGuildScope(prisma, row.guildId, async () => {
+      const began = Date.now();
+      const officer = row.mark.startsWith("officer");
+      let committed = false;
+      try { await runGuildApply(row.guildId, () => autoApplyImportWith({ ...base(row), retried: true, onApplied: () => { committed = true; } })); }
+      catch (error) {
+        if (committed) { console.error("Follow-up of an import left waiting failed", error); return; }
+        const failure = classifyApplyFailure(error);
+        if (failure.reason === "already-applied") return; // the companion's resend got there first
+        console.info(applyFailureLogLine({ guildId: row.guildId, importId: row.id, failure, attempts: 1, ms: Date.now() - began, officer, retriedDuplicate: true }));
+        // Only the journal hears it: the import stays listed for the officers (/setup import), and each start would post the same notice again.
+        if (failure.transient) retryApplyLaterWith({ ...base(row), officer, tellOfficers: async () => undefined });
+      }
+    }),
+    postRuns: async (row, results) => {
+      const dungeons = { results, duplicates: 0, malformed: 0 };
+      const pendingPosts = await notePendingRunPosts(prisma, row.guildId, row.discordId, dungeons);
+      inGuildBackground(row.guildId, "Run cards of a replaced import", async () => {
+        const discordGuild = await client.guilds.fetch(row.discordId).catch(() => null);
+        const owed: string[] = [];
+        await withGuildScope(prisma, row.guildId, () => announceDungeonRuns(discordGuild, dungeons, row.guildId, (runRef) => owed.push(runRef)));
+        await settlePendingRunPosts(prisma, pendingPosts, dungeons, owed);
+      });
+    }
+  }));
 }
 
 // The references the addon needs back: its own ledger entries the bot has stored (so they stop
@@ -675,7 +731,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     ]);
     return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck, fairBench] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -690,20 +746,25 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
     groupPostResults(prisma, guild.id, access.memberId),
     // (24 Dec 2026) Officers only: the raid night check for the addon's Raid page (raid-check-addon.ts), read once per guild and shared.
-    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null)
+    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null),
+    // (31 Dec 2026) Officers only: who of the next core raids' sign-ups sat out lately (fair-bench-addon.ts), read once per guild and shared.
+    access.officer ? standingsFeed.shared(guild.id, "fairBench", () => fairBenchForAddon(prisma, guild.id)).catch(() => null) : Promise.resolve(null)
   ]);
   // Every addon turns each raid of `raids` into an in-game event that the whole guild sees, and passes the list on to guildmates without
   // a companion. So a private core raid is never in it, whatever the addon's version: it goes apart (`coreRaids`), and only to
   // its core, those who answered it, officers and raid leaders. The phone makes no events, so it gets one list.
   const viewer = { memberId: access.memberId, leads: !!(access.officer || access.raidLeader) };
   const privateIds = new Set(viewers.flatMap((raid) => raid.viewers ? [raid.id] : []));
+  // Both lists are read at the same time: a core raid made in between is in `botRaids` and not in `viewers`. Nobody knows yet who may see it,
+  // so it waits for the next answer instead of counting as public.
+  const known = new Set(viewers.map((raid) => raid.id));
   const mayRead = new Set(viewers.flatMap((raid) => maySeeRaid(raid, viewer) ? [raid.id] : []));
   // Only its maker's addon makes a core raid's in-game event (one event, not one per officer), and only it gets the names to invite.
   const coreRaids = botRaids.filter((raid) => privateIds.has(raid.id) && mayRead.has(raid.id)).map((raid) => {
     const made = viewers.find((row) => row.id === raid.id);
     return access.phone || made?.createdBy !== access.actorId ? raid : { ...raid, make: true, invite: made?.invite ?? [] };
   });
-  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id)), ...(access.phone ? coreRaids : [])], scheduledEvents);
+  const raids = mergeCalendarEvents([...botRaids.filter((raid) => !privateIds.has(raid.id) && (!raid.core || known.has(raid.id))), ...(access.phone ? coreRaids : [])], scheduledEvents);
   // The next raid's group and supplies: this member's own next raid, which may be a private one the rest of the guild must not get.
   const soonest = (withinMs: number) => viewers.find((raid) => mayRead.has(raid.id) && raid.at.getTime() <= Date.now() + withinMs);
   const ownNext = soonest(36 * 3_600_000), ownSupplies = soonest(7 * 86_400_000);
@@ -728,6 +789,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       ...(access.officer && raidCheck ? { raidCheck } : {}),
+      ...(access.officer && fairBench ? { fairBench } : {}),
       ...(supplies ? { raidSupplies: supplies } : {}),
       bank,
       ...(Object.keys(groupPosts).length ? { groupPosts } : {}),
@@ -887,7 +949,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           return;
         }
       }
-      const page = await guildPages.respond(request.method ?? "GET", url.pathname);
+      const page = await guildPages.respond(request.method ?? "GET", url.pathname, url.searchParams);
       if (page) {
         response.writeHead(page.status, page.headers);
         response.end(request.method === "HEAD" ? undefined : page.body);
@@ -1787,7 +1849,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (result.rosterCoreId) {
           // The roster message and the core's role follow the change, as after /core add (never throws).
           const discordGuild = client ? await client.guilds.fetch(guild.discordId).catch(() => null) : null;
-          await syncCoreRoster(discordGuild, prisma, guild.id, result.rosterCoreId);
+          // A new loot method also shows on the core's upcoming raids and its recruiting post.
+          if (result.lootChanged) await refreshCoreLoot(discordGuild, prisma, guild.id, result.rosterCoreId);
+          else await syncCoreRoster(discordGuild, prisma, guild.id, result.rosterCoreId);
         }
         json(response, 200, { ok: true, message: result.message, ...(result.rosterCoreId ? { rosterCoreId: result.rosterCoreId } : {}), botVersion: BOT_VERSION });
         return;
@@ -2246,7 +2310,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (!overCap) await updateProfessionDirectory(discordGuild);
         });
       }
-      const record = await timed("record", () => importService.record(guild.id, preview.snapshot, preview.checksum, createdBy, pairedMemberId));
+      const record = await timed("record", () => importService.record(guild.id, preview.snapshot, preview.checksum, createdBy, pairedMemberId,
+        !access.officer || settings?.autoApplyImports ? autoApplyMark(!!access.officer, laterSplitPart(headerOf(request, "x-companion-part"))) : undefined));
       // Auto-apply (a guild opt-in: /config auto-import): apply now and follow up, no /setup import apply.
       let autoApplied: AutoApplied | null = null;
       let applyError: string | null = null;

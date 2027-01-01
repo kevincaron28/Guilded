@@ -200,14 +200,18 @@ async function liveMember(database: PrismaClient, client: Client, guildId: strin
   if (scope.memberRoleId && !member.permissions.has("Administrator") && !member.roles.cache.has(scope.memberRoleId)) return null;
   return member;
 }
-/** A core raid nobody is recruiting for reaches the phones of its core and of those who answered it only, wherever it is posted. */
-const maySeeCoreRaid = (raid: { coreId?: string | null; recruitingAt?: Date | null; signups?: { memberId?: string }[]; core?: { members: { memberId: string }[] } | null }, memberId: string): boolean =>
-  !isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null }) || [...(raid.core?.members ?? []), ...(raid.signups ?? [])].some(row => row.memberId === memberId);
+/** A core raid nobody is recruiting for reaches the phones of its core and of those down for it (not a "can't come") only, wherever it is posted. */
+const maySeeCoreRaid = (raid: { coreId?: string | null; recruitingAt?: Date | null; signups?: { memberId?: string; status?: string }[]; core?: { members: { memberId: string }[] } | null }, memberId: string): boolean =>
+  !isPrivateRaid({ coreId: raid.coreId ?? null, recruitingAt: raid.recruitingAt ?? null }) || [...(raid.core?.members ?? []), ...(raid.signups ?? []).filter(row => row.status !== "CANCELLED")].some(row => row.memberId === memberId);
 async function canSeeRaid(member: GuildMember, channelId: string | null): Promise<boolean> {
   if (!channelId) return true;
   const channel = await member.guild.channels.fetch(channelId);
   return !!channel?.permissionsFor(member)?.has("ViewChannel");
 }
+
+// Phones whose raid check fails now: the last check that worked. `checkedAt` moves on after a failed check too (so one failing phone
+// never holds back the others), but a raid made during the failure is still new. In memory: a restart falls back to `checkedAt`.
+const failingSince = new Map<string, { generation: number; since: Date }>();
 
 // Durable per-device outbox. Run from the bot scheduler, independently of Discord
 // reminder settings. Enrollment is the only switch that enables phone delivery.
@@ -239,7 +243,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
     try {
       const { member: owner } = device.credential;
       const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
-      if (!member) continue;
+      if (!member) { failingSince.delete(device.id); continue; }
       if (!raidCache.has(owner.guildId)) raidCache.set(owner.guildId, database.raid.findMany({ where: { guildId: owner.guildId, status: "PLANNED", isTest: false, scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } }, orderBy: { scheduledAt: "asc" }, take: 50,
         include: { signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } }, core: { select: { members: { select: { memberId: true } } } } } }));
       const raids = await raidCache.get(owner.guildId)!;
@@ -257,7 +261,9 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       for (const event of events) { const at = snowflakeTime(event.id); if (at !== null) created[`discord:${event.id}`] = at; }
       // Losing channel access is not a cancellation and must not expose its title.
       const previous = device.snapshot as Snapshot;
-      const changes = mobileRaidChanges(previous, snapshot, now, created, device.checkedAt instanceof Date ? device.checkedAt : undefined);
+      const failing = failingSince.get(device.id);
+      const lastGood = failing?.generation === device.generation ? failing.since : device.checkedAt; // a new enrollment starts over
+      const changes = mobileRaidChanges(previous, snapshot, now, created, lastGood instanceof Date ? lastGood : undefined);
       // A Discord event has no Guilded sign-up: "Interested" in Discord counts. Looked up only for the alerts that need it.
       for (const alert of changes) {
         if (!alert.raidId.startsWith("discord:") || alert.kind === "new") continue;
@@ -276,8 +282,10 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
         }
         await tx.mobileDevice.updateMany({ where: { id: device.id, generation: device.generation, enabled: true }, data: { snapshot } });
       });
+      failingSince.delete(device.id);
     } catch (error) {
       // Keep the previous snapshot and retry membership/API failures next tick.
+      if (device.checkedAt instanceof Date && failingSince.get(device.id)?.generation !== device.generation) failingSince.set(device.id, { generation: device.generation, since: device.checkedAt });
       noteDeviceFailure(error);
     }
     finally { await database.mobileDevice.updateMany({ where: { id: device.id }, data: { checkedAt: now } }); }

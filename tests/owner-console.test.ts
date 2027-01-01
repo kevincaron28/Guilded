@@ -136,11 +136,11 @@ function fixture(options: { stored?: Record<string, unknown> | null; channelFetc
     errorReport: { count: vi.fn(async () => 0) }
   };
   const tools = { updateMessages: vi.fn(async () => "Updated: bot guide."), createChannels: vi.fn(async () => "made"), setupCheck: vi.fn(async () => "checks") };
-  const setTier = vi.fn(async () => "Approved.");
+  const setTier = vi.fn(async () => "Approved."), remove = vi.fn(async () => undefined);
   const client = { guilds: { cache: guilds }, user: { id: "bot" }, channels: { fetch: vi.fn(options.channelFetch ?? (async () => channel)) } };
   const warn = vi.fn();
-  const deps = { db, client, homeGuildId: HOME, ownerId: async () => OWNER, tier: () => "lite", setTier, version: "8.4.0", tools, warn, now: () => 5_000_000 } as unknown as ConsoleDeps;
-  return { console_: createOwnerConsole(deps), db, tools, setTier, sent, edited, channel, adminSend, guilds, warn, get stored() { return stored; } };
+  const deps = { db, client, homeGuildId: HOME, ownerId: async () => OWNER, tier: () => "lite", setTier, remove, version: "8.4.0", tools, warn, now: () => 5_000_000 } as unknown as ConsoleDeps;
+  return { console_: createOwnerConsole(deps), db, tools, setTier, remove, sent, edited, channel, adminSend, guilds, warn, get stored() { return stored; } };
 }
 
 const button = (customId: string, userId = OWNER, extra: Record<string, unknown> = {}) => ({
@@ -207,6 +207,7 @@ describe("owner console interactions", () => {
     expect(other.leave).not.toHaveBeenCalled();
     await f.console_.handle(modalSubmit(`oc:leavem:${OTHER}`, "LEAVE") as never);
     expect(other.leave).toHaveBeenCalledOnce();
+    expect(f.remove).toHaveBeenCalledWith(OTHER, "Other");
     await f.console_.handle(modalSubmit(`oc:leavem:${HOME}`, "LEAVE") as never);
     expect((f.guilds.get(HOME) as { leave: ReturnType<typeof vi.fn> }).leave).not.toHaveBeenCalled();
   });

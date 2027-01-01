@@ -205,6 +205,24 @@ describe("advancing the honors", () => {
     expect(honors).toMatchObject({ monthSeasonId: "sept", monthHolderIds: [["a"], ["b", "c"], []], rolesPending: true });
     expect(jobs[0]).toMatchObject({ where: { guildId_key: { key: "community-month:sept" } } });
   });
+
+  it("posts both in the channel chosen for them, and in the hall of fame without one", async () => {
+    const ended = { id: "sept", name: "Septembre 2026", number: 2, finalStandings: [row("a", 90)] };
+    for (const [awardsChannelId, expected] of [["board", "board"], [null, "fame"]] as const) {
+      const { database, jobs } = fakeDatabase({ guildId: "guild", channelId: "fame", awardsChannelId, week: "2026-09-21", weeklyEnabled: true, monthSeasonId: "aug" }, { points, ended });
+      await advanceCommunityHonors(database, "guild", now);
+      expect(jobs).toHaveLength(2);
+      for (const job of jobs) expect(job).toMatchObject({ create: { payload: { channelId: expected } } });
+    }
+  });
+
+  it("saves the chosen channel, and goes back when the hall of fame itself is picked", async () => {
+    const { database, tx } = fakeDatabase({ guildId: "guild", channelId: "fame", week: "2026-09-28" });
+    await configureCommunityHonors(database, "guild", { awardsChannelId: "board" }, now);
+    expect(tx.communityHonors.update).toHaveBeenLastCalledWith({ where: { guildId: "guild" }, data: { awardsChannelId: "board" } });
+    await configureCommunityHonors(database, "guild", { awardsChannelId: "fame" }, now);
+    expect(tx.communityHonors.update).toHaveBeenLastCalledWith({ where: { guildId: "guild" }, data: { awardsChannelId: null } });
+  });
 });
 
 describe("syncing the roles", () => {

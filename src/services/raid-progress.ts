@@ -8,10 +8,11 @@ import { breadcrumbs } from "./site-header.js";
 import { localizedHref } from "../../site/nav.mjs";
 import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
-import { HUB_CSS, boardMatch, boardQueryField, boardQueryNote, hubTabs, readBoardQuery, sectionArt } from "./leaderboard-hub.js";
+import { HUB_CSS, boardMatch, boardQueryField, boardQueryNote, hubTabs, readBoardQuery } from "./leaderboard-hub.js";
+import { BOARD_CSS, boardBar, boardHead, filterFold, pickMenu, rankList, type RankRow } from "./leaderboard-board.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
-import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidJson, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";
+import { buildPerRaidBoards, classesText, cleanComposition, fightLength, isBonusBoss, perRaidJson, RAID_BONUS_BOSSES, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";
 import { guildEdition } from "./game-edition.js";
 
 // Raid progress (9 December 2026, WoW Forever's first raids). Members' addons record boss kills inside raid instances
@@ -40,21 +41,31 @@ const same = (name: string) => ({ en: name, fr: name });
 /**
  * Raid and boss names the bot knows by id (the Forever client's achievement data, build 1.60.1.71139:
  * docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md). A raid listed here refuses every encounter id it does not list, so a raid is listed
- * only once every one of its encounter ids is known. Kills in a raid not listed yet (Hyjal Summit, 2981: 10 of 13 ids known on 10 Dec 2026; Bandalar, Ancient of Decay and Tracker Stillwind are among 3337/3343/3344) are stored
- * but kept off the public board until the owner approves the boss (/guilded-raidkills approve), which needs no deploy.
+ * only once every one of its encounter ids is known. Kills in a raid not listed yet are stored but kept off the public board until the owner approves the boss (/guilded-raidkills approve), which needs no deploy.
+ * 31 Dec 2026: Barrow Deeps' secret ninth boss is 3488 (Umbrinoth: raise Sonya Darkhallow after her fight); until then the bot refused its kills. He is a
+ * bonus (RAID_BONUS_BOSSES in raid-boards.ts): his kill counts, a full clear does not need him. Hyjal Summit's last three ids are known too (3337, 3343,
+ * 3344), so it is listed. Names are the achievement's; the client calls four encounters otherwise (3485 Torment of the Sayaad, 3340 Sylvestris and
+ * Stormwraith, 3341 Priestess of the Eclipse, 3342 The Restoration of Ala'ro), and guides and logs keep the names below.
  * If a hotfix renumbers a listed raid, its kills show as "unknown-boss" refusals: remove the raid here and approve by hand.
  */
 export const RAID_CATALOG: Record<number, { name: { en: string; fr: string }; bosses: Record<number, { en: string; fr: string }> }> = {
   3052: { name: same("Barrow Deeps"), bosses: {
     3491: same("Chillhowl"), 3486: same("Elder Tangleclaw"), 3489: same("Khalith the Dreadspinner"), 3483: same("Well of Sorrow"),
-    3484: same("Amethrax"), 3487: same("Del'lynar Songwood"), 3485: same("Ravus and Darlissa"), 3490: same("Sonya Darkhallow")
+    3484: same("Amethrax"), 3487: same("Del'lynar Songwood"), 3485: same("Ravus and Darlissa"), 3490: same("Sonya Darkhallow"),
+    3488: same("Umbrinoth")
+  } },
+  2981: { name: same("Hyjal Summit"), bosses: {
+    3337: same("Bandalar"), 3338: same("Old Gloomlurker"), 3339: same("Time-Lost Battalion"), 3340: same("Sylvestris Dusksong"), 3341: same("Anara Chillwind"),
+    3342: same("Elder Minderel"), 3343: same("Tracker Stillwind"), 3344: same("Ancient of Decay"), 3345: same("Gharalis the Abyssal"), 3346: same("Kathris the Haunted"),
+    3347: same("Council of Thorns"), 3348: same("Nythus the Dreambound"), 3349: same("The Wild King")
   } },
   249: { name: same("Onyxia's Lair"), bosses: { 1084: same("Onyxia") } }
 };
 
 /**
  * Names known for raids that cannot be listed in RAID_CATALOG yet (some encounter ids are still unknown). They never let a kill
- * through by themselves: /guilded-raidkills shows them beside an unknown boss, and approve uses them when no name is typed.
+ * through by themselves: /guilded-raidkills shows them beside an unknown boss, and approve uses them when no name is typed. None since 31 Dec 2026
+ * (Hyjal Summit moved to the catalog); the next raids start here.
  */
 export const RAID_NAME_HINTS: Record<number, { name: string; bossCount: number; bosses: Record<number, string> }> = {
   // 13 bosses (the client's achievement 64019). The 3 without a known id (Bandalar, Ancient of Decay, Tracker Stillwind) keep the game's own name.
@@ -333,10 +344,10 @@ export function buildRaidBoard(kills: BoardKill[], guilds: ReadonlyMap<string, B
   return { rows, firsts, totalKills, raids: buildPerRaidBoards(kills, guilds, knownBosses) };
 }
 
-/** How many bosses Guilded knows in each raid (RAID_CATALOG and the owner's approvals): a guild that killed them all cleared it. */
+/** How many bosses a full clear of each raid takes (RAID_CATALOG and the owner's approvals, without the bonus bosses). */
 export function knownBossCounts(approved: readonly Pick<ApprovedBoss, "instanceId" | "encounterId">[], catalog = RAID_CATALOG): Map<number, number> {
   const ids = new Map<number, Set<number>>();
-  const add = (instanceId: number, encounterId: number) => { const set = ids.get(instanceId) ?? new Set<number>(); set.add(encounterId); ids.set(instanceId, set); };
+  const add = (instanceId: number, encounterId: number) => { const set = ids.get(instanceId) ?? new Set<number>(); if (!isBonusBoss(instanceId, encounterId)) set.add(encounterId); ids.set(instanceId, set); };
   for (const [instanceId, raid] of Object.entries(catalog)) for (const encounterId of Object.keys(raid.bosses)) add(Number(instanceId), Number(encounterId));
   for (const boss of approved) add(boss.instanceId, boss.encounterId);
   return new Map([...ids].map(([instanceId, set]) => [instanceId, set.size]));
@@ -727,22 +738,22 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
   const wanted = (guild: BoardGuild) => boardMatch(q, guild.name);
   const guildRows = board.rows.map((row, index) => ({ row, rank: index + 1 })).filter(({ row }) => wanted(row.guild));
   const date = (d: Date) => utcDateTime(d, lang);
-  let body = HUB_CSS + hubTabs(t, lang, "raids") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Raids", "Raids"), null]], escapeHtml)
-    + `${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
-    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`
-    + joinStrip(ctx);
-  if (!board.rows.length) return body + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
-  body += `<form class="filters" method="get" action="${escapeHtml(link("/leaderboards/raids/", lang).split("?")[0]!)}">${lang === "en" ? "" : `<input type="hidden" name="lang" value="${lang}">`}${boardQueryField(t, q, "raid-q", t("Guild", "Guilde"))}<div><button class="button" type="submit">${t("Search", "Chercher")}</button></div></form>`
-    + boardQueryNote(t, q, guildRows.length, link("/leaderboards/raids/", lang));
+  const search = `<form class="filters" method="get" action="${escapeHtml(link("/leaderboards/raids/", lang).split("?")[0]!)}">${lang === "en" ? "" : `<input type="hidden" name="lang" value="${lang}">`}${boardQueryField(t, q, "raid-q", t("Guild", "Guilde"))}<div><button class="button" type="submit">${t("Search", "Chercher")}</button></div></form>`;
+  let body = HUB_CSS + BOARD_CSS + hubTabs(t, lang, "raids") + boardHead("raids", "Guilded", t("Raid progress", "Progression en raid"));
+  const about = `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`;
+  if (!board.rows.length) return body + about + joinStrip(ctx) + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
+  // The ranking first: every guild by bosses killed. Its guild cell links to the guild's page, the raids' own boards are linked below.
+  body += RAID_CSS + boardBar(pickMenu(t("Raid", "Raid"), [{ label: t("All raids", "Tous les raids"), href: link("/leaderboards/raids/", lang), on: true }, ...board.raids.map((raid) => ({ label: raidTitle(raid, lang), href: link(raidBoardPath(raid.instanceId), lang), on: false }))]), filterFold(t, search, q ? 1 : 0))
+    + boardQueryNote(t, q, guildRows.length, link("/leaderboards/raids/", lang))
+    + `<div id="guilds">${rankList({ name: t("Guild", "Guilde"), value: t("Bosses", "Boss"), extra: [{ label: t("First kills", "Premières victoires") }, { label: t("Last kill", "Dernière victoire"), num: false }] },
+      guildRows.slice(0, 100).map(({ row, rank }): RankRow => ({ rank: String(rank), main: `<a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}`,
+        ...(row.worldFirsts ? { phone: `${row.worldFirsts} ${row.worldFirsts === 1 ? t("first kill", "première victoire") : t("first kills", "premières victoires")}` } : {}), value: String(row.bosses), valueClass: "score", extra: [String(row.worldFirsts), date(row.lastKillAt)] })))}</div>` + about;
   if (!q) {
-    body += RAID_CSS + statStrip([[t("Guilds", "Guildes"), board.rows.length], [t("Boss kills", "Boss tués"), board.totalKills], [t("Bosses down", "Boss tombés"), board.raids.reduce((sum, raid) => sum + raid.bossCounts.length, 0)], [t("Full clears", "Raids nettoyés"), board.raids.reduce((sum, raid) => sum + fullClears(raid), 0)]])
-      + pageParts(t, [["newest", t("Newest kills", "Dernières victoires")], ...board.raids.map((raid) => [`raid-${raid.instanceId}`, escapeHtml(raidTitle(raid, lang))] as const), ["guilds", t("Guilds", "Guildes")], ["first-kills", t("First kills", "Premières victoires")]]);
+    body += statStrip([[t("Guilds", "Guildes"), board.rows.length], [t("Boss kills", "Boss tués"), board.totalKills], [t("Bosses down", "Boss tombés"), board.raids.reduce((sum, raid) => sum + raid.bossCounts.length, 0)], [t("Full clears", "Raids nettoyés"), board.raids.reduce((sum, raid) => sum + fullClears(raid), 0)]])
+      + pageParts(t, [["newest", t("Newest kills", "Dernières victoires")], ...board.raids.map((raid) => [`raid-${raid.instanceId}`, escapeHtml(raidTitle(raid, lang))] as const), ["first-kills", t("First kills", "Premières victoires")]]);
     body += newestKillsPart(board, ctx);
   }
   body += perRaidSummaries(board, ctx, wanted);
-  body += `<h2 id="guilds">${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("First kills", "Premières victoires")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
-    + guildRows.slice(0, 100).map(({ row, rank }) => `<tr><td>${rank}</td><td><a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}</td><td>${row.bosses}</td><td>${row.worldFirsts}</td><td>${date(row.lastKillAt)}</td></tr>`).join("")
-    + `</tbody></table></div>`;
   body += `<h2 id="first-kills">${t("First kills on Guilded", "Premières victoires sur Guilded")}</h2><p class="muted">${t("The first guild on this board to kill each boss. Guilds that do not use Guilded may have killed it earlier.", "La première guilde de ce classement à tuer chaque boss. Des guildes sans Guilded ont pu le tuer avant.")}</p>` + firstsByRaid(board.firsts.slice(0, 200)).map((group) => {
     const raidName = names(group.instanceId, 0, lang, { instance: group.instanceName, boss: "" }).instance;
     return `<h3>${escapeHtml(raidName)} <span class="muted">· ${t(`${group.firsts.length} first${group.firsts.length === 1 ? "" : "s"}`, `${group.firsts.length} première${group.firsts.length === 1 ? "" : "s"}`)}</span></h3>`
@@ -755,7 +766,7 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
       + `</tbody></table></div>`;
   }).join("");
   return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). A new boss shows once Guilded has confirmed it. First kills compare the guilds on this board, not every guild in the game.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). Un nouveau boss apparaît une fois confirmé par Guilded. Les premières victoires comparent les guildes de ce classement, pas toutes celles du jeu.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
-    + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
+    + joinStrip(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
 }
 
 const clearCell = (row: { fullClearAt: Date | null }, lang: "en" | "fr") => row.fullClearAt ? utcDateTime(row.fullClearAt, lang) : "—";
@@ -775,10 +786,11 @@ const fullClears = (raid: PerRaidBoard<BoardGuild>) => raid.rows.filter((row) =>
 /** Every boss of a raid: how many guilds killed it and how often, the first guild and the fastest kill. A boss nobody killed yet closes the list. */
 function bossList(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick<WebContext, "t" | "lang">): string {
   const day = new Intl.DateTimeFormat(lang === "fr" ? "fr-CA" : "en-CA", { dateStyle: "medium", timeZone: "UTC" });
+  const secret = (encounterId: number) => isBonusBoss(raid.instanceId, encounterId) ? ` <span class="muted">(${t("secret boss", "boss secret")})</span>` : "";
   const waiting = Object.entries(RAID_CATALOG[raid.instanceId]?.bosses ?? {}).filter(([id]) => !raid.bossCounts.some((boss) => boss.encounterId === Number(id)));
   return `<h2 id="bosses">${t("Bosses", "Boss")}</h2><div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("Guilds", "Guildes")}</th><th>${t("Kills", "Victoires")}</th><th>${t("Fastest", "Plus rapide")}</th><th>${t("First kill", "Première victoire")}</th></tr></thead><tbody>`
-    + raid.bossCounts.map((boss) => `<tr><td>${escapeHtml(bossTitle(raid.instanceId, boss.encounterId, boss.bossName, lang))}</td><td>${boss.guilds}</td><td>${boss.kills}</td><td>${fightLength(boss.bestSec) ?? "—"}</td><td>${guildCell(boss.first.guild, lang)}<br><span class="muted">${day.format(boss.first.killedAt)}</span></td></tr>`).join("")
-    + waiting.map(([, boss]) => `<tr><td>${escapeHtml(boss[lang])}</td><td>0</td><td>0</td><td>—</td><td class="muted">${t("Not killed yet", "Pas encore tué")}</td></tr>`).join("")
+    + raid.bossCounts.map((boss) => `<tr><td>${escapeHtml(bossTitle(raid.instanceId, boss.encounterId, boss.bossName, lang))}${secret(boss.encounterId)}</td><td>${boss.guilds}</td><td>${boss.kills}</td><td>${fightLength(boss.bestSec) ?? "—"}</td><td>${guildCell(boss.first.guild, lang)}<br><span class="muted">${day.format(boss.first.killedAt)}</span></td></tr>`).join("")
+    + waiting.map(([id, boss]) => `<tr><td>${escapeHtml(boss[lang])}${secret(Number(id))}</td><td>0</td><td>0</td><td>—</td><td class="muted">${t("Not killed yet", "Pas encore tué")}</td></tr>`).join("")
     + `</tbody></table></div>`;
 }
 
@@ -787,7 +799,8 @@ export function bossProgress(bosses: number, known: number, t: WebContext["t"]):
   if (known <= 0) return String(bosses);
   const done = Math.min(bosses, known);
   const width = Math.round((done / known) * 100);
-  return `${bosses}/${known}<div role="progressbar" aria-label="${escapeHtml(t(`${done} of ${known} bosses`, `${done} boss sur ${known}`))}" aria-valuemin="0" aria-valuemax="${known}" aria-valuenow="${done}" style="height:6px;max-width:120px;margin-top:4px;border-radius:3px;background:var(--line)"><div style="height:100%;width:${width}%;border-radius:3px;background:#d4af37"></div></div>`;
+  // A guild that also killed a bonus boss shows 9/9, not 9/8.
+  return `${bosses}/${Math.max(bosses, known)}<div role="progressbar" aria-label="${escapeHtml(t(`${done} of ${known} bosses`, `${done} boss sur ${known}`))}" aria-valuemin="0" aria-valuemax="${known}" aria-valuenow="${done}" style="height:6px;max-width:120px;margin-top:4px;border-radius:3px;background:var(--line)"><div style="height:100%;width:${width}%;border-radius:3px;background:#d4af37"></div></div>`;
 }
 
 /** One kill line for "Newest kills": which guild killed which boss of which raid, and when. */
@@ -833,15 +846,15 @@ function perRaidSummaries(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | 
 /** One raid's board: every guild ranked, then each guild's bosses with the kill time, the fight length and the raid group. */
 export function singleRaidBody(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick<WebContext, "t" | "lang" | "now">): string {
   const name = escapeHtml(raidTitle(raid, lang));
-  let body = HUB_CSS + hubTabs(t, lang, "raids") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Raids", "Raids"), link("/leaderboards/raids/", lang)], [raidTitle(raid, lang), null]], escapeHtml)
-    + `${sectionArt("raids")}<p class="eyebrow">${t("Raid progress", "Progression en raid")}</p><h1>${name}</h1>`
-    + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}</p>` + joinStrip({ t, lang })
-    + RAID_CSS + statStrip([[t("Guilds", "Guildes"), raid.rows.length], [t("Bosses down", "Boss tombés"), `${raid.bossCounts.length}/${raid.knownBosses}`], [t("Boss kills", "Boss tués"), raid.bossCounts.reduce((sum, boss) => sum + boss.kills, 0)], [t("Full clears", "Raids nettoyés"), fullClears(raid)]])
-    + pageParts(t, [["bosses", t("Bosses", "Boss")], ["ranking", t("Guild ranking", "Classement des guildes")], ["guild-kills", t("Each guild's kills", "Les victoires de chaque guilde")]])
-    + bossList(raid, { t, lang })
-    + `<h2 id="ranking">${t("Guild ranking", "Classement des guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th><th>${t("Latest boss", "Dernier boss")}</th><th>${t("Speed", "Vitesse")}</th></tr></thead><tbody>`
-    + raid.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${bossProgress(row.bosses, raid.knownBosses, t)}</td><td>${clearCell(row, lang)}</td><td>${utcDateTime(row.progressAt, lang)}</td><td>${row.speed ?? "—"}</td></tr>`).join("")
-    + `</tbody></table></div>`;
+  let body = HUB_CSS + BOARD_CSS + hubTabs(t, lang, "raids") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Raids", "Raids"), link("/leaderboards/raids/", lang)], [raidTitle(raid, lang), null]], escapeHtml)
+    + boardHead("raids", t("Raid progress", "Progression en raid"), name) + RAID_CSS
+    + `<div id="ranking">${rankList({ name: t("Guild", "Guilde"), value: t("Bosses", "Boss"), extra: [{ label: t("Full clear", "Raid nettoyé"), num: false }, { label: t("Latest boss", "Dernier boss"), num: false }, { label: t("Speed", "Vitesse") }] },
+      raid.rows.slice(0, 100).map((row, index): RankRow => ({ rank: String(index + 1), main: guildCell(row.guild, lang), phone: row.fullClearAt ? `${t("Full clear", "Raid nettoyé")} · ${clearCell(row, lang)}` : `${t("Latest boss", "Dernier boss")} · ${utcDateTime(row.progressAt, lang)}`,
+        value: String(bossProgress(row.bosses, raid.knownBosses, t)), valueClass: "score", extra: [clearCell(row, lang), utcDateTime(row.progressAt, lang), String(row.speed ?? "—")] })))}</div>`
+    + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}${RAID_BONUS_BOSSES[raid.instanceId] ? ` ${t("The secret boss is a bonus: its kill counts, a full clear does not need it.", "Le boss secret est un bonus : sa victoire compte, mais il n'est pas nécessaire pour nettoyer le raid.")}` : ""}</p>`
+    + statStrip([[t("Guilds", "Guildes"), raid.rows.length], [t("Bosses down", "Boss tombés"), `${raid.bossCounts.length}/${Math.max(raid.bossCounts.length, raid.knownBosses)}`], [t("Boss kills", "Boss tués"), raid.bossCounts.reduce((sum, boss) => sum + boss.kills, 0)], [t("Full clears", "Raids nettoyés"), fullClears(raid)]])
+    + pageParts(t, [["ranking", t("Guild ranking", "Classement des guildes")], ["bosses", t("Bosses", "Boss")], ["guild-kills", t("Each guild's kills", "Les victoires de chaque guilde")]])
+    + bossList(raid, { t, lang }) + joinStrip({ t, lang });
   body += `<h2 id="guild-kills">${t("Each guild's kills", "Les victoires de chaque guilde")}</h2>`;
   for (const row of raid.rows.slice(0, 25)) {
     body += `<h3>${guildCell(row.guild, lang)}</h3><div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("First kill", "Première victoire")}</th><th>${t("Fight", "Combat")}</th><th>${t("Raid group", "Groupe de raid")}</th></tr></thead><tbody>`

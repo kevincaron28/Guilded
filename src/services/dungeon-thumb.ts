@@ -18,12 +18,12 @@ export const dungeonThumb = (...names: (string | null | undefined)[]): string =>
     : `<span class="dthumb ph" aria-hidden="true"></span>`;
 };
 
-/** The wide header of one dungeon's page: its painting under a dark overlay with the name and a line of facts on top. */
-export const dungeonHeader = (title: string, facts: string[], ...names: (string | null | undefined)[]): string => {
+/** The slim header of one dungeon's page (BOARD_CSS): its painting quiet behind the way back, its name and a line of facts. */
+export const dungeonHeader = (eyebrow: string, title: string, facts: string[], ...names: (string | null | undefined)[]): string => {
   const key = dungeonArtKey(...names);
-  const text = `<h2>${title}</h2>${facts.length ? `<p>${facts.join(" · ")}</p>` : ""}`;
-  if (!key) return `<header class="dungeon-head plain">${text}</header>`;
-  return `<header class="dungeon-head"><img src="/images/dungeons/${key}-480.webp" srcset="/images/dungeons/${key}-480.webp 480w, /images/dungeons/${key}-1200.webp 1200w" sizes="(max-width:900px) 100vw, 900px" alt="" width="1200" height="315" loading="eager" fetchpriority="high"><div class="shade"></div><div class="text">${text}</div></header>`;
+  const text = `<p class="eyebrow">${eyebrow}</p><h1>${title}</h1>${facts.length ? `<p class="facts">${facts.join(" · ")}</p>` : ""}`;
+  if (!key) return `<header class="board-head">${text}</header>`;
+  return `<header class="board-head"><img class="bh-art" src="/images/dungeons/${key}-480.webp" srcset="/images/dungeons/${key}-480.webp 480w, /images/dungeons/${key}-1200.webp 1200w" sizes="(max-width:1100px) 100vw, 1100px" alt="" width="1200" height="630" loading="eager" fetchpriority="high"><span class="bh-shade"></span>${text}</header>`;
 };
 
 /** Left-border class colour for rank rows: `.rk-c-<class>` (class names are the site's `c-<class>` slugs). */

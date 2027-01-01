@@ -33,9 +33,28 @@ export function pastRaidPostWhere(now: Date): Prisma.RaidWhereInput {
 // Discord's "Unknown Message" / "Unknown Channel": the post is already gone.
 const alreadyGone = (error: unknown) => [10003, 10008].includes((error as { code?: number }).code ?? 0);
 
+// Raids read at a time, and the most pages of them in one pass.
+const PAGE = 50, MAX_PAGES = 10;
+
+// Oldest first, until about one page of posts is removed. Posts that stay (pinned, or a missing permission) are read past, and
+// raids of servers the bot is not in are left out, so neither ever holds back the other servers.
 export async function cleanupPastRaidPosts(client: Client, database: PrismaClient, now = new Date()): Promise<number> {
   if (!client.user) return 0;
-  const raids = await database.raid.findMany({ where: { ...pastRaidPostWhere(now), ...pilotGuildScope }, take: 50, orderBy: { scheduledAt: "asc" }, include: { guild: { select: { discordId: true } } } });
+  let removed = 0, kept = 0;
+  for (let page = 0; page < MAX_PAGES && removed < PAGE; page++) {
+    const raids = await database.raid.findMany({ where: { AND: [pastRaidPostWhere(now), pilotGuildScope, { guild: { discordId: { in: [...client.guilds.cache.keys()] } } }] },
+      take: PAGE, skip: kept, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], include: { guild: { select: { discordId: true } } } });
+    const done = await removePosts(client, database, raids);
+    removed += done;
+    kept += raids.length - done;
+    if (raids.length < PAGE) break;
+  }
+  return removed;
+}
+
+type PastRaid = Prisma.RaidGetPayload<{ include: { guild: { select: { discordId: true } } } }>;
+async function removePosts(client: Client, database: PrismaClient, raids: PastRaid[]): Promise<number> {
+  if (!client.user) return 0;
   let removed = 0;
   for (const raid of raids) {
     const guild = client.guilds.cache.get(raid.guild.discordId);

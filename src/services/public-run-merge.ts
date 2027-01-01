@@ -1,5 +1,6 @@
 import { characterId } from "./public-score.js";
 import { cleanCharacterName, displayCharacterName, fullNameBook } from "./character-display.js";
+import { oneRowPerPlayer } from "./one-row.js";
 import { PUBLIC_LIMITS } from "./public-runs.js";
 import { integrityPresence, integrityStartReason, readPlayerIntegrity } from "./dungeon-integrity.js";
 import type { LeaderPlayer, LeaderRun } from "./public-leaderboard.js";
@@ -172,7 +173,12 @@ function mergeBy(runs: LeaderRun[], same: typeof sameRun, order: typeof better, 
   return merged.sort((a, b) => a.index - b.index).map((entry) => entry.run);
 }
 
-/** The read-time view of the public runs: canonical names, no repeated player, one row per clear. */
-export function normalizeLeaderRuns(runs: LeaderRun[]): LeaderRun[] {
-  return mergeCopies(canonicalPlayers(runs));
+/**
+ * The read-time view of the public runs: canonical names, no repeated player, one row per clear. From `oneRowFrom` on (one-row.ts: the
+ * start of Season 3), a player stored under several realm spellings is also one player.
+ */
+export function normalizeLeaderRuns(runs: LeaderRun[], oneRowFrom: Date | null = null): LeaderRun[] {
+  const named = canonicalPlayers(runs);
+  const joined = oneRowPerPlayer(named, oneRowFrom);
+  return mergeCopies(joined === named ? named : joined.map((run) => ({ ...run, players: dedupePlayers(run.players) })));
 }

@@ -40,7 +40,7 @@ export const FOOTER_NAV = [
   { key: "leaderboards", column: "community", href: "/leaderboards/", en: "Leaderboards", fr: "Classements", bot: true },
   { key: "guilds", column: "community", href: "/recruitment/guilds/", en: "Find a guild", fr: "Trouver une guilde", bot: true },
   { key: "recruitment", column: "community", href: "/recruitment/", en: "Recruitment", fr: "Recrutement", bot: true },
-  { key: "players", column: "community", href: "/players/", en: "Players", fr: "Joueurs", bot: true },
+  { key: "players", column: "community", href: "/players/", en: "Player profiles", fr: "Profils de joueurs", bot: true },
   { key: "my-guilded", column: "community", href: "/me/", en: "My Guilded", fr: "Mon Guilded", bot: true },
   { key: "articles", column: "community", href: "/articles/", en: "Player articles", fr: "Articles pour joueurs" },
   { key: "discord", column: "community", href: "https://discord.gg/YjzFwtP64V", en: "Ask on Discord ↗", fr: "Demander sur Discord ↗" },
@@ -150,12 +150,12 @@ export function localizedHref(href, lang) {
   if (/(?:^|\/)docs\/(?:QUICK_START|MEMBER_INSTALL|DUNGEONS_GUIDE|EPGP_GUIDE|HOSTED_PILOT|SUPPORT_GUILDED)(?:\.html)?$/.test(path)) {
     return base + (hash && hash !== "fr" ? `#${hash}` : lang === "fr" ? "#fr" : "");
   }
-  if (!/^(?:\/?|(?:.*\/)?index\.html|(?:.*\/)?(?:features|officers|start|download|reference|guide|community)\/|(?:(?:\/fr)?\/|(?:\.\.\/)+)(?:guides?\/[a-z-]+|mobile|status|delete-my-data|supporter|quebec-gold)\/|(?:.*\/)?editions\/(?:[a-z-]+\/)?|\/companion\/|\/(?:(?:forever|classic-era|tbc|mists|retail)\/)?(?:leaderboards|recruitment|players)(?:\/.*)?|\/me(?:\/.*)?|(?:.*\/)?(?:forever|classic-era|tbc|mists|retail)\/)$/.test(path)) return href;
+  if (!/^(?:\/?|(?:.*\/)?index\.html|(?:.*\/)?(?:features|officers|start|download|reference|guide|community)\/|(?:(?:\/fr)?\/|(?:\.\.\/)+)(?:guides?\/[a-z-]+|articles(?:\/[a-z-]+)?|about|contact|terms|streamers|mobile|status|delete-my-data|supporter|quebec-gold)\/|(?:.*\/)?editions\/(?:[a-z-]+\/)?|\/companion\/|\/(?:(?:forever|classic-era|tbc|mists|retail)\/)?(?:leaderboards|recruitment|players)(?:\/.*)?|\/me(?:\/.*)?|(?:.*\/)?(?:forever|classic-era|tbc|mists|retail)\/)$/.test(path)) return href;
   const query = new URLSearchParams(search);
   // Absolute marketing pages use /fr/<same path>. Relative links, data pages and the companion
   // stay on ?lang= so a link still works from any directory and the Worker can route it.
   const bare = path.startsWith("/") ? (path.replace(/^\/fr(?=\/|$)/, "") || "/") : "";
-  const folder = bare === "/" || /^\/(?:features|officers|start|download|reference|community|mobile|status|delete-my-data|supporter|quebec-gold)\//.test(bare) || /^\/guides?(?:\/|$)/.test(bare) || /^\/editions(?:\/|$)/.test(bare) ? bare : null;
+  const folder = bare === "/" || /^\/(?:features|officers|start|download|reference|community|articles|about|contact|terms|streamers|mobile|status|delete-my-data|supporter|quebec-gold)\//.test(bare) || /^\/guides?(?:\/|$)/.test(bare) || /^\/editions(?:\/|$)/.test(bare) ? bare : null;
   if (folder) {
     query.delete("lang");
     const rest = query.toString();

@@ -18,13 +18,16 @@ import { parsePolls } from "../v1/polls/pollData";
 // into each tool's header), no tile for what is already in the top bar, one Raid pages tile, officer shortcuts that open the form,
 // and the tool in the top bar is the member's choice.
 
-export type ToolId = "groups" | "crafting" | "map" | "roster" | "bank" | "polls" | "news" | "activity" | "raidPrep" | "away" | "raidRecord" | "applications";
+// 28 Dec 2026 (Kevin: "the group tool ... hidden in back of a couple clicks, we should make it more obvious"): Groups left the grid for
+// its own tab in the bar, always there, next to Raids.
+
+export type ToolId = "crafting" | "map" | "roster" | "bank" | "polls" | "news" | "activity" | "raidPrep" | "away" | "raidRecord" | "applications";
 /** Tiles that are not a part of their own: Raid pages opens its three pages under it; the two officer shortcuts open a form. */
 type Tile = ToolId | "raidPages" | "writeNews" | "newPoll";
-type DescKey = "toolDescGroups" | "toolDescCrafting" | "toolDescMap" | "toolDescRoster" | "toolDescBank" | "toolDescPolls" | "toolDescNews" | "toolDescActivity"
+type DescKey = "toolDescCrafting" | "toolDescMap" | "toolDescRoster" | "toolDescBank" | "toolDescPolls" | "toolDescNews" | "toolDescActivity"
   | "toolDescRaidPrep" | "toolDescAway" | "toolDescRaidRecord" | "toolDescApplications" | "toolDescRaidPages" | "toolDescWriteNews" | "toolDescNewPoll";
 const TOOLS: Record<Tile, { icon: string; desc: DescKey }> = {
-  groups: { icon: "🧭", desc: "toolDescGroups" }, crafting: { icon: "🔨", desc: "toolDescCrafting" }, map: { icon: "🗺️", desc: "toolDescMap" },
+  crafting: { icon: "🔨", desc: "toolDescCrafting" }, map: { icon: "🗺️", desc: "toolDescMap" },
   roster: { icon: "💰", desc: "toolDescRoster" }, bank: { icon: "🏦", desc: "toolDescBank" }, polls: { icon: "🗳️", desc: "toolDescPolls" },
   news: { icon: "📣", desc: "toolDescNews" }, activity: { icon: "📜", desc: "toolDescActivity" }, raidPrep: { icon: "🧪", desc: "toolDescRaidPrep" },
   away: { icon: "🏖️", desc: "toolDescAway" }, raidRecord: { icon: "📊", desc: "toolDescRaidRecord" }, applications: { icon: "📝", desc: "toolDescApplications" },
@@ -33,11 +36,11 @@ const TOOLS: Record<Tile, { icon: string; desc: DescKey }> = {
 const RAID_PAGES: ToolId[] = ["raidPrep", "away", "raidRecord"];
 export const TOOL_GROUPS: { label: "toolsRaidNight" | "toolsGuild" | "toolsOfficer"; tools: Tile[] }[] = [
   { label: "toolsRaidNight", tools: ["roster", "raidPages"] },
-  { label: "toolsGuild", tools: ["groups", "crafting", "map", "bank", "news", "polls", "activity"] },
+  { label: "toolsGuild", tools: ["crafting", "map", "bank", "news", "polls", "activity"] },
   { label: "toolsOfficer", tools: ["applications", "writeNews", "newPoll"] }
 ];
 /** Every tool a member can open (the Recent row keeps only these). */
-export const TOOL_IDS: ToolId[] = ["groups", "crafting", "map", "roster", "bank", "polls", "news", "activity", "raidPrep", "away", "raidRecord", "applications"];
+export const TOOL_IDS: ToolId[] = ["crafting", "map", "roster", "bank", "polls", "news", "activity", "raidPrep", "away", "raidRecord", "applications"];
 const tileLabel = (lang: Lang, tile: Tile): string => tile === "raidPages" ? t(lang, "raidPages") : tile === "writeNews" ? t(lang, "writeNews") : tile === "newPoll" ? t(lang, "newPollTool") : t(lang, tile);
 
 /** What waits behind a tile: open polls I have not answered, News posts since my last visit, applications to review (officers). */

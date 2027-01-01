@@ -18,7 +18,7 @@ guild wants signups, standings and polls in its server.
 
 ## Lite now, full Guilded after approval
 
-Adding the bot puts your server on **Guilded Lite** right away and sends a request for full access.
+Adding the bot gives your server at least **Guilded Lite** right away and asks for full access by itself.
 You do not need to fill in a form.
 
 | Works right away (Lite) | Unlocks after approval |
@@ -28,10 +28,10 @@ You do not need to fill in a form.
 | `/dungeon group` and basic `/raid` signups | Dungeon leaderboards and your public guild page |
 | | Weekly reports, reminders, polls and activities |
 
-**How long does approval take?** Servers are approved by hand. When automatic approval is on, a
-server is also approved by itself after a few days of normal use: `/setup start` done, a few
-members, and someone used Guilded that week. Hosting space is limited (50 Lite servers at a time),
-so approval is not guaranteed. Guilded is free: optional support never buys approval or priority.
+**How long does approval take?** When automatic approval is on and there is room, your server has full
+Guilded the moment you add the bot, or after a few days of normal use. Otherwise it stays on Lite until
+KCaron approves it by hand. The bot's welcome message says when you are on Lite, and the server's owner
+gets a private message once it is approved. Hosting space is limited, so approval is not guaranteed. Guilded is free: optional support never buys approval or priority.
 Details: [hosted bot guide](/docs/HOSTED_PILOT.html).
 
 ## Set up your guild in five steps

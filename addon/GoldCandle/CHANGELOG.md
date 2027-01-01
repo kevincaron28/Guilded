@@ -2,6 +2,8 @@
 
 - **Open all and Fill mail stand clear of the controller hint.** With a controller, the game draws its RB hint right after the mail window's last tab. It hid the first letter of Fill mail in French.
 - **New group** has more room for its French label.
+- **Your other WoW account on WoW Forever.** Its characters stayed hidden in Ledger > Alts when the two accounts filed them under different labels ("PvP" and "Forever"). They now join when the game keeps both in the same realm folder.
+- **GoldCandle Data switched off.** GoldCandle now says so, once at login and on `/gc market`, instead of asking you to keep the companion open.
 
 # GoldCandle 0.9.0 beta (31 December 2026)
 

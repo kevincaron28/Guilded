@@ -65,7 +65,7 @@ A program that plays by itself can't be fully stopped, which is why prizes are l
 
 **Order:** the bot first (database table and checks), then the game version. The update comes out on Tuesday 2 February, so the first race can start on Monday 8 February, the day before the Season of Frost.
 
-**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. If the race is late, the pack goes out without it.
+**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. Its look is the War Banner since 31 December 2026 (Kevin: "Keep the crown"): the banner drop, the crown and the title are a draft (#2102) on the shop branch. If the race is late, the pack goes out without it.
 
 **Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
 

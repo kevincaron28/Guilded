@@ -5011,6 +5011,17 @@ local DE = {
   ["While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer."] = "W\195\164hrend du streamst oder aufnimmst: verbirgt Goldbetr\195\164ge, deinen Discord-Namen, die Feindesliste der Gilde, Charakter-IDs und Problemberichte in Guildeds Fenstern, Tooltips und Chatzeilen und zeigt oben am Bildschirm eine kleine Zeile. Gespeichertes oder Synchronisiertes bleibt unver\195\164ndert. Wie /guilded streamer.",
   ["Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing)."] = "Verborgen, solange der Streamer-Modus an ist. Wie /guilded streamer hide <Teil> on | off (gold, discord, enemies, ids, diag, standing).",
   ["A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off."] = "Eine kleine Zeile oben am Bildschirm, solange der Streamer-Modus an ist, damit du siehst, dass er wirkt. Wie /guilded streamer badge on | off.",
+  -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
+  ["Fair bench"] = "Faire Bank",
+  ["Next raid"] = "N\195\164chster Raid",
+  ["Shows the next core raid's sign-ups."] = "Zeigt die Anmeldungen des n\195\164chsten Core-Raids.",
+  ["None of the sign-ups sat out in this core's last %d raids."] = "Keiner der Angemeldeten sa\195\159 in den letzten %d Raids dieses Cores auf der Bank.",
+  ["Who sat out in this core's last %d raids. Advice only: you choose who goes."] = "Wer in den letzten %d Raids dieses Cores auf der Bank sa\195\159. Nur ein Rat: Du entscheidest, wer mitkommt.",
+  ["%s %d for %d"] = "%s %d f\195\188r %d",
+  ["More sign-ups than places: %s."] = "Mehr Anmeldungen als Pl\195\164tze: %s.",
+  ["Give the names at the top a place first."] = "Gib den obersten Namen zuerst einen Platz.",
+  ["sat out %d of %d"] = "%d von %d auf der Bank",
+  ["on the waitlist now"] = "jetzt auf der Warteliste",
   -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
   ["on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord"] = "bei einem Hardcore-Charakter gehen sein Tod und seine Lebenszeit an deine Gilde: der Friedhof und die Rangliste der \195\156berlebenden in diesem Fenster und eine Todeskarte im Discord der Gilde",
   ["Hardcore"] = "Hardcore",
@@ -8304,6 +8315,17 @@ local ES = {
   ["While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer."] = "Mientras transmites o grabas: oculta las cantidades de oro, tu nombre de Discord, la lista de enemigos de la hermandad, los ID de personaje y los informes de problemas en las ventanas, descripciones y l\195\173neas de chat de Guilded, y muestra una peque\195\177a l\195\173nea en la parte superior de la pantalla. Nada de lo guardado o sincronizado cambia. Igual que /guilded streamer.",
   ["Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing)."] = "Oculto mientras el modo streamer est\195\161 activado. Igual que /guilded streamer hide <parte> on | off (gold, discord, enemies, ids, diag, standing).",
   ["A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off."] = "Una peque\195\177a l\195\173nea en la parte superior de la pantalla mientras el modo streamer est\195\161 activado, para saber que funciona. Igual que /guilded streamer badge on | off.",
+  -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
+  ["Fair bench"] = "Banquillo justo",
+  ["Next raid"] = "Banda siguiente",
+  ["Shows the next core raid's sign-ups."] = "Muestra las inscripciones de la siguiente banda de un core.",
+  ["None of the sign-ups sat out in this core's last %d raids."] = "Ning\195\186n inscrito se qued\195\179 fuera en las \195\186ltimas %d bandas de este core.",
+  ["Who sat out in this core's last %d raids. Advice only: you choose who goes."] = "Qui\195\169n se qued\195\179 fuera en las \195\186ltimas %d bandas de este core. Es solo un consejo: t\195\186 eliges qui\195\169n va.",
+  ["%s %d for %d"] = "%s %d para %d",
+  ["More sign-ups than places: %s."] = "M\195\161s inscritos que plazas: %s.",
+  ["Give the names at the top a place first."] = "Da plaza primero a los nombres de arriba.",
+  ["sat out %d of %d"] = "fuera %d de %d",
+  ["on the waitlist now"] = "ahora en lista de espera",
   -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
   ["on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord"] = "con un personaje Hardcore, su muerte y su tiempo con vida llegan a tu hermandad: el cementerio y la clasificaci\195\179n de supervivientes en esta ventana, y una tarjeta de muerte en el Discord de la hermandad",
   ["Hardcore"] = "Hardcore",
@@ -10053,6 +10075,17 @@ FR["... and %d more"] = "... et %d de plus"
 FR["/guilded enemies alert on|off - a chat line when a listed enemy is nearby; /guilded enemies sound on|off - with a sound"] = "/guilded enemies alert on|off - une ligne dans le chat quand un ennemi de la liste est proche ; /guilded enemies sound on|off - avec un son"
 FR["/guilded enemies - the guild's enemy list, kept by officers in Discord; alert on|off, sound on|off"] = "/guilded enemies - la liste des ennemis de la guilde, tenue par les officiers dans Discord ; alert on|off, sound on|off"
 FR["On the enemy list: %s"] = "Sur la liste des ennemis : %s"
+-- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
+FR["Fair bench"] = "Banc \195\169quitable"
+FR["Next raid"] = "Raid suivant"
+FR["Shows the next core raid's sign-ups."] = "Montre les inscriptions du raid suivant d'un core."
+FR["None of the sign-ups sat out in this core's last %d raids."] = "Aucun inscrit n'est rest\195\169 sur le banc dans les %d derniers raids de ce core."
+FR["Who sat out in this core's last %d raids. Advice only: you choose who goes."] = "Qui est rest\195\169 sur le banc dans les %d derniers raids de ce core. Un simple conseil : c'est toi qui choisis."
+FR["%s %d for %d"] = "%s %d pour %d"
+FR["More sign-ups than places: %s."] = "Plus d'inscrits que de places : %s."
+FR["Give the names at the top a place first."] = "Donne d'abord une place aux noms du haut."
+FR["sat out %d of %d"] = "sur le banc %d fois sur %d"
+FR["on the waitlist now"] = "en liste d'attente"
 -- 26 Dec 2026: the Hardcore page (Modules/Graveyard.lua).
 FR["on a Hardcore character, its death and time alive go to your guild: the graveyard and longest-alive board in this window, and a death card in the guild's Discord"] = "avec un personnage Hardcore, sa mort et son temps en vie sont partag\195\169s avec ta guilde : le cimeti\195\168re et le classement des survivants dans cette fen\195\170tre, et une carte de mort dans le Discord de la guilde"
 FR["Hardcore"] = "Hardcore"

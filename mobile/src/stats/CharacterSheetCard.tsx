@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, Text, View, useWindowDimensions } from "react-native";
 import { cacheKey } from "../cache";
 import type { Lang } from "../i18n";
 import { fetchCharacterSheet, siteUrl, type CharacterSheet, type SheetItem, type SheetSlot, type SheetStatKey } from "../publicApi";
-import { Card, colors } from "../ui";
+import { colors } from "../ui";
 import { common } from "../ui/common";
 import { useCachedResource } from "../useCachedResource";
+import { Fold } from "./ScoreParts";
 
 // The WoW Forever armory "character sheet" (gear, talents, stats, professions, PvP) from the public sheet.json, under the numbers of CharacterPage.
 
@@ -16,7 +17,7 @@ const WEAPONS: SheetSlot[] = ["MAIN_HAND", "OFF_HAND", "RANGED"];
 const PERCENT = new Set<SheetStatKey>(["melee_crit", "ranged_crit", "spell_crit", "dodge", "parry", "block"]);
 
 const words = {
-  title: { en: "ARMORY", fr: "ARMURERIE" },
+  title: { en: "Gear, talents and stats", fr: "Équipement, talents et statistiques" },
   itemLevel: { en: "Item level {n}", fr: "Niveau d'objet {n}" },
   talents: { en: "TALENTS", fr: "TALENTS" },
   showTalents: { en: "Show talents", fr: "Voir les talents" },
@@ -79,7 +80,7 @@ function SheetBody({ sheet, origin, lang }: { sheet: CharacterSheet; origin: str
     </> : null}
     {sheet.stats.length ? <>
       <Text style={common.label}>{w("stats", lang)}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>{sheet.stats.map((s) => <View key={s.key} style={{ width: "48%", flexDirection: "row", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>{sheet.stats.map((s) => <View key={s.key} style={{ width: "46%", flexDirection: "row", justifyContent: "space-between" }}>
         <Text style={common.muted}>{STAT_NAMES[s.key][lang]}</Text><Text style={[common.body, { fontWeight: "700" }]}>{statValue(s.key, s.value)}</Text>
       </View>)}</View>
     </> : null}
@@ -97,15 +98,11 @@ function SheetBody({ sheet, origin, lang }: { sheet: CharacterSheet; origin: str
   </>;
 }
 
-/** Hidden when the character has no sheet or it cannot be fetched; a small spinner while loading. */
+/** Folded under the score (leaderboard upgrade 3, 31 December 2026). Hidden while loading, and when the character has no sheet or it cannot be fetched. */
 export function CharacterSheetCard({ lang, origin, name }: { lang: Lang; origin: string; name: string }) {
   const feed = useCachedResource<{ sheet: CharacterSheet | null }>(cacheKey("character-sheet", origin, name.toLowerCase()), async () => ({ sheet: await fetchCharacterSheet(origin, name) }),
     (d): d is { sheet: CharacterSheet | null } => typeof d === "object" && d !== null && "sheet" in d);
   const sheet = feed.data?.sheet ?? null;
-  if (!feed.data) return feed.failed ? null : <ActivityIndicator color={colors.gold} size="small" style={{ marginVertical: 8 }} />;
   if (!sheet) return null;
-  return <>
-    <Text style={common.label}>{w("title", lang)}</Text>
-    <Card><SheetBody sheet={sheet} origin={origin} lang={lang} /></Card>
-  </>;
+  return <Fold title={w("title", lang)}>{() => <SheetBody sheet={sheet} origin={origin} lang={lang} />}</Fold>;
 }

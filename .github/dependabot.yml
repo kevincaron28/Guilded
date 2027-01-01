@@ -14,6 +14,12 @@ updates:
       # The bot runs on Node 24: its types follow the runtime, not the newest Node.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Prisma's tool, client and database driver must share one version. The robot offers a new major for the tool
+      # alone (#2137: 8.0.1, the checks fail), so that move is made by hand, all three together.
+      - dependency-name: prisma
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: npm
     directory: /companion-app
     schedule:

@@ -816,6 +816,7 @@ local function pressRoll(tier)
     C_Timer.After(3, function() if council.incoming == incoming and incoming.hidden then reportRoll(incoming) end end)
   end
 end
+council.press = pressRoll
 -- This player's own roll, from the button or typed.
 function council.ownRoll(value, low, high)
   local incoming = council.incoming

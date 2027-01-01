@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { standingsToLua } from "../../companion/standings-format.mjs";
 import { isPrivateRaid, maySeeRaid } from "../../src/services/core-privacy.js";
 import { newLuaSession, type LuaSession } from "./harness.js";
+import { readDatabase } from "../../companion/lua-export-content.mjs";
+import { report } from "../../scripts/selfcheck-report.mjs";
 
 // A small guild, each player with the whole addon loaded in .toc order, around one core raid (owner, 27 and 31 December 2026): private,
 // recruiting, recruiting switched off. The bot's own rule decides who gets the raid, the companion's own code writes it, addon messages
@@ -72,6 +74,7 @@ const GAME = String.raw`
     local f = { scripts = {}, shown = false, text = "" }
     setmetatable(f, { __index = function(_, k)
       if numbers[k] then return function() return numbers[k] end end
+      if k == "TitleText" then return nil end
       if k == "GetText" then return function(self) return self.text end end
       if k == "SetText" then return function(self, v) self.text = v or ""; SHOWN_TEXT[#SHOWN_TEXT + 1] = tostring(v) end end
       if k == "AddLine" or k == "AddDoubleLine" then return function(_, a, b) SHOWN_TEXT[#SHOWN_TEXT + 1] = tostring(a) .. " " .. tostring(b) end end
@@ -388,6 +391,38 @@ describe("a core raid and the players outside the core, with the whole addon", (
     reload(boss); play(6);
     expect(raidsOn(twin)).toContain("Hidden Chillhowl");
     expect(calendarOf(TWIN)).toContain("Hidden Chillhowl");
+  }, 240_000);
+
+  // /guilded check on both accounts (Modules/SelfCheck.lua, test build only) and the report the two saved files give.
+  const watching = (one: Online): Online => { one.session.run(`NS.selfCheck.word = "hidden chillhowl"`); return one; };
+  const results = () => { for (const one of [...online]) logout(one); return report(readDatabase(`GuildedDB = ${saved.get(BOSS.name)}\n`, "GuildedDB"), readDatabase(`GuildedDB = ${saved.get(TWIN.name)}\n`, "GuildedDB")).filter((one: { text: string }) => !/ractice check|Open groups/.test(one.text)); };
+  it("both accounts write down what they see, and the report of the two files passes", () => {
+    let boss = watching(login(BOSS)), twin = login(TWIN);
+    play(2);
+    twin.session.run(`NS.runCommand("guest on")`);
+    twin = watching(reload(twin));
+    boss.session.run(`NS.runCommand("check")`);
+    play(5);
+    expect(boss.session.run("return NS.selfCheck.text()")).toContain("private, only the core sees it");
+    expect(twin.session.run("return NS.selfCheck.text()")).toContain("On Raid sign-up: not visible");
+    answer(twin, "openraid1", "ACCEPTED"); play(1);
+    discord(() => { raid.recruiting = true; });
+    boss = watching(reload(boss)); play(9);
+    expect(twin.session.run("return NS.selfCheck.text()")).toContain("open, the guild sees it");
+    discord(() => { raid.recruiting = false; });
+    watching(reload(boss)); play(11);
+    const all = results();
+    expect(all.filter((one: { state: string }) => one.state !== "PASS")).toEqual([]);
+    expect(all.length).toBeGreaterThan(9);
+  }, 240_000);
+  it("the report fails when the second account sees the private raid", () => {
+    // Without /guilded guest the second account reads the officer's own list: the fault the watch has to find.
+    const boss = watching(login(BOSS)), twin = watching(login(TWIN));
+    for (const one of [boss, twin]) one.session.run(`NS.runCommand("check")`);
+    play(5);
+    const bad = results().filter((one: { state: string }) => one.state === "FAIL").map((one: { text: string }) => one.text).join("\n");
+    expect(bad).toContain("plays a guildmate");
+    expect(bad).toContain("nothing of Test night on Raid sign-up");
   }, 240_000);
 
   it("an officer with an old list neither closes a new event nor brings a closed one back", () => {

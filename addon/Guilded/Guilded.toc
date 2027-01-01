@@ -116,6 +116,7 @@ Modules\SettingsPage.lua
 Modules\NativeUI.lua
 Modules\StandingsTable.lua
 Modules\Practice.lua
+Modules\SelfCheck.lua
 Modules\AddonCheck.lua
 Modules\LootAnswers.lua
 Modules\Minimap.lua

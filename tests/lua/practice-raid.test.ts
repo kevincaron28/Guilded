@@ -63,6 +63,7 @@ function login(person: Person, options: { old?: boolean; saved?: string } = {}):
     function CheckInteractDistance() return true end
     function InitiateTrade(unit) TRADING = who(unit); GIVE = {}; fire_event("TRADE_SHOW") end
     ERR_TRADE_COMPLETE = "Trade complete."
+    function RandomRoll(low, high) SENT[#SENT + 1] = { "roll", tostring(math.random(low, high)), tostring(high), "" } end
     function finish() fire_event("TRADE_CLOSED"); TRADING = nil; fire_event("UI_INFO_MESSAGE", 1, ERR_TRADE_COMPLETE) end
     RANDOM_ROLL_RESULT = "%s rolls %d (%d-%d)"
     GuildedDB = ${options.saved ?? "nil"}; NS = {}
@@ -86,6 +87,7 @@ function settle(): void {
         const [kind, text, channel, to] = [1, 2, 3, 4].map((part) => from.s.run(`return tostring(SENT[1][${part}])`)) as [string, string, string, string];
         from.s.run("table.remove(SENT, 1)");
         wire.push({ from: from.name, kind, channel, to, text });
+        if (kind === "roll") { roll(from, Number(text), Number(channel), ...players.filter((one) => one === from || one.s.run(`local a = "no"; for _, n in ipairs(GROUP) do if n == ${q(from.name)} then a = "yes" end end return a`) === "yes")); continue; }
         if (!kind.startsWith("addon:")) continue;
         const group = channel === "RAID" || channel === "PARTY";
         for (const other of players) {
@@ -258,4 +260,81 @@ describe("when a practice raid does not start, or ends by itself", () => {
     expect(outside()).toEqual([]);
     expect(found(save(boss))).toEqual([]);
   }, 120_000);
+});
+
+// The check that plays a practice raid by itself (Modules/SelfCheck.lua, test build only).
+const lines = (one: Player) => JSON.parse(one.s.run(`local r = GuildedDB.selfCheck and GuildedDB.selfCheck.runs or {}; r = r[#r]; local out = {}; for _, l in ipairs(r and r.lines or {}) do out[#out + 1] = string.format("%q", l) end return "[" .. table.concat(out, ",") .. "]"`).replace(/\\\n/g, " ")) as string[];
+const rows = (one: Player) => one.s.run(`local r = GuildedDB.selfCheck.runs; return table.concat(r[#r].rows or {}, ", ")`);
+const running = (one: Player) => one.s.run("return tostring(NS.selfCheck.running())") === "true";
+
+describe("the check that plays the practice raid by itself", () => {
+  it.each([0, 1, 2, 3, 4])("alone, with other rolls each time (%d): everything passes, and nothing but its own list is saved", (turn) => {
+    now = Math.floor(Date.UTC(2027, 0, 1, 18) / 1000) + turn;
+    const boss = login(BOSS, { saved: REAL }), olaf = login(OLAF);
+    boss.s.run(`for _ = 1, ${turn * 13} do math.random() end`);
+    pass(40);
+    const was = upload(boss.s.run("return DUMP(GuildedDB)"));
+    wire = [];
+    boss.s.run(`NS.runCommand("practice check")`);
+    for (let i = 0; i < 240 && running(boss); i++) pass(1);
+    expect(running(boss)).toBe(false);
+    expect(lines(boss).filter((line) => !line.startsWith("PASS"))).toEqual([]);
+    expect(lines(boss).length).toBeGreaterThan(30);
+    expect(rows(boss).match(/pretend/g)).toHaveLength(2);
+    expect(rows(boss)).toContain(`> ${BOSS.name} > +1`);
+    expect(outside()).toEqual([]);
+    const after = save(boss);
+    expect(after).toContain("Real Helm");
+    expect(after).not.toMatch(/Test[a-z]+ Practice/);
+    // The companion sends the same as before the check, and not one word of its list.
+    const sent = upload(boss.s.run("return DUMP(GuildedDB)"));
+    for (const key of ["raids", "loot", "bosses", "attendance", "epgp", "ledger"]) expect(sent[key], key).toEqual(was[key]);
+    expect(JSON.stringify(sent)).not.toMatch(/selfCheck|PASS|loot list|Practice/);
+    expect(found(olaf.s.chat().join("\n"))).toEqual([]);
+  }, 240_000);
+
+  it("with a second account of its own: it rolls by itself, both write the same list, and only the trade is a click", () => {
+    now = Math.floor(Date.UTC(2027, 0, 1, 18) / 1000);
+    const boss = login(BOSS, { saved: REAL }), cora = login(CORA);
+    cora.s.run(`NS.runCommand("check")`);
+    pass(40);
+    group("PARTY", boss, cora); pass(10);
+    wire = [];
+    boss.s.run("NS.selfCheck.start()");
+    let traded = false;
+    for (let i = 0; i < 400 && running(boss); i++) {
+      pass(1);
+      if (!traded && boss.s.run("return tostring(NS.selfCheck.todo ~= nil)") === "true") {
+        expect(boss.s.run("return NS.selfCheck.todo")).toContain("press Trade");
+        traded = true; boss.s.run("NS.trades.start(NS.trades.list()[1].trade)"); pass(1); boss.s.run("finish()"); settle();
+      }
+    }
+    pass(12);
+    expect(traded).toBe(true);
+    expect(lines(boss).filter((line) => !line.startsWith("PASS"))).toEqual([]);
+    expect(lines(cora).filter((line) => !line.startsWith("PASS"))).toEqual([]);
+    expect(lines(cora).length).toBeGreaterThan(4);
+    expect(rows(cora)).toBe(rows(boss));
+    expect(rows(boss)).toContain(`Plain Broadsword > ${CORA.name} > +1`);
+    expect(outside()).toEqual([]);
+    for (const one of [boss, cora]) expect(save(one)).not.toMatch(/Test[a-z]+ Practice/);
+  }, 240_000);
+
+  it("finds a fault: a roll that is not read, an award without its +1 and a refused action all fail", () => {
+    now = Math.floor(Date.UTC(2027, 0, 1, 18) / 1000);
+    const boss = login(BOSS);
+    pass(40);
+    boss.s.run(`RandomRoll = function() end; NS.runCommand("practice check")`); pass(10);
+    boss.s.run(`fire_event("ADDON_ACTION_BLOCKED", "Guilded", "SomethingProtected()")`);
+    for (let i = 0; i < 240 && running(boss); i++) pass(1);
+    const bad = lines(boss).filter((line) => line.startsWith("FAIL")).join("\n");
+    expect(bad).toContain("your own roll is read");
+    expect(bad).toContain("SomethingProtected");
+    // A player who did not ask for it never rolls by itself, and a /reload in the middle keeps the lines.
+    const cora = login(CORA);
+    group("PARTY", boss, cora); pass(10);
+    boss.s.run("NS.selfCheck.start()"); pass(14);
+    expect(cora.s.run("return tostring(NS.council.incoming and NS.council.incoming.rolledAs)")).toBe("nil");
+    expect(save(boss)).toContain("The practice raid starts");
+  }, 240_000);
 });

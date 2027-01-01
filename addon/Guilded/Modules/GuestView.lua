@@ -59,7 +59,7 @@ for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT" }) do p
 frame:SetScript("OnEvent", function(_, event, name)
   if event == "PLAYER_LOGOUT" then
     -- What this account saved came from the shared lists: it starts from nothing.
-    if switching then GuildedDB, GuildedPresenceDB, GuildedRosterToolsDB = switching == "on" and { guestView = true } or {}, nil, nil end
+    if switching then GuildedDB, GuildedPresenceDB, GuildedRosterToolsDB = switching == "on" and { guestView = true, selfCheck = { watch = { on = true, log = {} } } } or {}, nil, nil end
   elseif M.on() and (event == "PLAYER_LOGIN" or name == "Guilded" or name == "GuildedData") then
     forget()
     if event == "PLAYER_LOGIN" and C_Timer and C_Timer.After then

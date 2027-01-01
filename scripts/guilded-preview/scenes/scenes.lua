@@ -425,3 +425,13 @@ local function practice()
 end
 scene("window-practice", popup(function() practice(); NS.practice.open() end))
 scene("page-signups-practice", page("Signups", function() practice(); for _, e in ipairs(NS.raidSignup.events()) do if e.practice then NS.raidSignup.open(e) end end end))
+-- The check that plays it by itself (Modules/SelfCheck.lua): the watch, and a finished run with one fault.
+scene("window-check", popup(function()
+  NS.getDb().selfCheck = { runs = { { done = true, kind = "alone", lines = { "PASS|The practice raid starts", "PASS|Raid sign-up shows the pretend raid with its 26 names", "PASS|The boss kill is counted",
+    "PASS|Item 3: the roll window opens", "PASS|Item 3: your own roll is read from the game and counted", "PASS|Item 3: it closes by itself when the time is over",
+    "FAIL|Item 3: the list is in order: main spec, fewest +1, highest roll", "PASS|Item 3: the award is on the loot list with its +1", "PASS|You now have +1", "PASS|Your own raids and loot are as before",
+    "PASS|No pretend name is left in the saved data", "PASS|Messages to the guild flow again", "PASS|No error and no refused action" } } } }
+  NS.selfCheck.watchOn()
+  NS.selfCheck.todo = "Stand next to Cora Ironvale, press Trade, and accept it in both windows."
+  NS.selfCheck.draw()
+end))

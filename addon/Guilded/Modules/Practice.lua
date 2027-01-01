@@ -227,7 +227,7 @@ local function bagItem()
   end
   return nil
 end
-function M.drop()
+function M.drop(seconds)
   if not M.leads() then return false end
   run.drops = run.drops + 1
   local link = bagItem()
@@ -235,7 +235,7 @@ function M.drop()
   ns.loot.recordDrop(item, link and ns.playerName() or nil, "practice" .. run.drops, 4)
   say(string.format(link and L("%s drops. It is really in your bags, so you can trade it to the winner.") or L("%s drops (a pretend item: nothing in your bags can be traded)."), item))
   if ns.openToolsPage then ns.openToolsPage("Council") end
-  ns.council.startRolls(item, 30)
+  ns.council.startRolls(item, type(seconds) == "number" and seconds or 30)
   return true
 end
 
@@ -352,6 +352,7 @@ ns.commandHandlers["practice"] = function(args)
   if what == "end" or what == "stop" then if not M.stop(true) then say(L("No practice raid is running.")) end
   elseif what == "boss" then M.boss()
   elseif what == "drop" then M.drop()
+  elseif what == "check" then ns.selfCheck.start()
   else M.ask() end
 end
 ns.commandHelp = ns.commandHelp or {}

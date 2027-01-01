@@ -1,17 +1,50 @@
 name: Website visual regression
-# Preview branch only (claude/role-grades-preview, never merged).
+# Preview branch only (claude/role-grades-preview, never merged): pictures of the role grade pages, before and after, with made-up players.
 on:
   push:
     branches: [claude/role-grades-preview]
+    paths: ['scripts/**', 'src/**', 'mobile/src/**', '.github/workflows/visual.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
-  mix:
+  preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
+    env:
+      # Placeholders so the settings file loads: nothing connects anywhere with them.
+      DATABASE_URL: postgresql://none:none@127.0.0.1:1/none
+      DISCORD_TOKEN: placeholder
+      DISCORD_CLIENT_ID: '1'
+      DISCORD_GUILD_ID: '1'
+      HOSTED_PILOT: 'false'
+      HOSTED_GUILD_IDS: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: node scripts/role-mix.mjs
+          cache: npm
+      - run: npm ci && npm run prisma:generate && npm ci --prefix mobile
+      - run: npx playwright install --with-deps chromium
+      - run: npm run site:build
+      - name: Draw both versions
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p preview-out
+          npx tsx scripts/preview-sample.ts /tmp/sample.json
+          git worktree add -q /tmp/old origin/main
+          ln -s "$PWD/node_modules" /tmp/old/node_modules; mkdir -p /tmp/old/src/generated /tmp/old/dist; cp -r src/generated/. /tmp/old/src/generated/; ln -s "$PWD/dist/site" /tmp/old/dist/site
+          cp scripts/preview-roles.ts /tmp/old/scripts/
+          npx tsx scripts/preview-roles.ts new /tmp/sample.json "$PWD/preview-out" app 2>&1 | tee preview-out/log-new.txt
+          (cd /tmp/old && npx tsx scripts/preview-roles.ts old /tmp/sample.json "$OLDPWD/preview-out") 2>&1 | tee preview-out/log-old.txt
+      - name: Keep the pictures on this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f preview-out
+          git commit -m "Preview pictures" || exit 0
+          git push origin HEAD:claude/role-grades-preview

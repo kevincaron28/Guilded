@@ -60,7 +60,7 @@ compared with their class, all at once from 20 runs of it; tanks and healers nev
 - With fewer than 20 players in the group whose class can interrupt (or dispel), that part weighs less for them too: 5 of them, a quarter.
 - **Stored:** `DungeonRunPlayer.roleGradeClassOf`, the runs of the own class among those compared, counted up to 20 (migration
   20270519120000_role_grade_class). `roleGradeOf` is now always the runs of the role. Both are written by the next regrade after the update.
-- **Shown:** "Compared with: Own class / Partly own class / All tanks" on the role boards (and `compared` in roles.json), character pages,
+- **Shown:** "Compared with: Own class / Class and role / All tanks" on the role boards (and `compared` in roles.json), character pages,
   run pages and the phone app's role boards. A board row averages several dungeons, so it can read "Own class in 2 of 3".
 - The specialization is not used: a run knows it only for players whose own addon sent it.
 - **Runs to test on, 31 December 2026:** the live site counts 37 tank and 36 healer runs with the meter in Stratholme: Service Gate, 18 and 21 in

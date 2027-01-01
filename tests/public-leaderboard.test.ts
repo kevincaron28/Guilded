@@ -196,13 +196,13 @@ describe("leaderboard and personal pages", () => {
       const character = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
       expect(character).toContain("Role grades");
       expect(character).toContain("color:#a335ee\">87.5<");
-      expect(character).toContain("Own class in 2 of 3");
+      expect(character).toContain("Tank: Own class in 2 of 3");
       expect(character).toContain("/leaderboards/roles/");
       expect((await request("GET", "/leaderboards/character/Kev-Doomhowl?lang=fr")).body).toContain("Notes par rôle");
       const graded = (await request("GET", "/leaderboards/run/b")).body;
       expect(graded).toContain("color:#a335ee\">91<");
-      expect(graded).toContain("Own class</span>");
-      expect((await request("GET", "/leaderboards/run/b?lang=fr")).body).toContain("Sa classe</span>");
+      expect(graded).toContain("Own class: Kev");
+      expect((await request("GET", "/leaderboards/run/b?lang=fr")).body).toContain("Sa classe : Kev");
       expect((await request("GET", "/leaderboards/run/a")).body).not.toContain(">Grade<");
     });
   });

@@ -302,7 +302,7 @@ Every public page was pictured in English and French, on a phone (390 px) and a 
 Do these from a Claude Code session on Kevin's PC once his limit resets (Thursday 17 December, 5 AM Toronto). Both are store pages that change only when the new text is pasted there; the text is already merged.
 
 - [ ] **S1. GoldCandle on CurseForge (project 1856816): new beta description.** Copy [docs/curseforge/GOLDCANDLE_DESCRIPTION.md](docs/curseforge/GOLDCANDLE_DESCRIPTION.md) (everything below its header comment) into the project's description on authors.curseforge.com, in Kevin's signed-in Chrome. It is a public page: show Kevin the final text and save only on his go. Check the page afterwards.
-- [ ] **S2. GoldCandle on Google Play: "In beta" section in the store listing.** Paste the English and French descriptions from Trading-Wow [docs/PLAY_STORE.md](https://github.com/kevincaron28/Trading-Wow/blob/main/docs/PLAY_STORE.md) (each with its new "■ In beta" / "■ En bêta" section, under Play's 4,000 characters) into Play Console > GoldCandle > Main store listing. Show Kevin the change before saving or sending it for review, and check first that no other listing change or release is already in review.
+- [x] **S2. GoldCandle on Google Play: "In beta" section in the store listing.** Dropped: Kevin, 20 December 2026: "the addon is beta not the application". The section is out of Trading-Wow `docs/PLAY_STORE.md` since that day; what is left to paste is S16.
 
 Added 16 December 2026 (Kevin: "everything that needs me that I don't do, add to roadmap for tomorrow"). Check each one live first and skip it if Kevin already did it on the night of 16 December. "Needs Kevin" says what only he can do.
 
@@ -1948,42 +1948,15 @@ Québec Gold server and checks each one live. Opt-in switches stay off for every
 
 ---
 
-## Carried over (still open from 8.4)
+## Carried over from 8.4 (closed 1 January 2027, draft: Kevin decides)
 
-- **8.4.7 distribution** — obsolete (9.0.x was released everywhere; see the 8 November completeness audit). Old notes, kept for history:
-  - CurseForge: upload the `Guilded-v8.4.7-forever.zip` (project 1712677, display name
-    "Guilded 8.4.7 (WoW Forever)") and `GuildedDungeons-v8.4.7-forever.zip` (1754138). Both are in
-    `C:\Users\Kev\Desktop\guilded-release-8.4.7\`. Game version 1.60.1 only, release type Release.
-  - Microsoft Store: after Submission 11 (8.4.6.0) certifies, submit
-    `Guilded.Companion.8.4.7.x64.STORE-SUBMISSION.msix` (8.4.7.0); upload trick in the
-    `release-8-4-6` memory note.
-  - Site pointer PR #388 (releases.json → 8.4.7): its Cloudflare preview build failed; rerun, then merge.
-  - Existing direct-download companions need one manual update to reach the self-updating 8.4.7.
-- **Dungeons:** the unknown final bosses are done (#491). Old note: unknown Forever final bosses log `DUNGEON_FINAL_UNMATCHED`. Add their ids as they
-  appear. For 8.5 the owner leans toward **dungeon Season 2 on current-v2 rules** (Season 1 stays
-  current-v1; the level-60 Best 8 is implemented but inactive). DONE 16 Nov: Season 2 starts 9 December 2026 15:00 Pacific (#1019, #1021).
+Everything here was read against the code and the newer lists on 1 January 2027. Nothing in it is open work of its own any more:
 
-- **WoW-linked Discord item previews** in the Blizzard-linked guild chat channel: built off by
-  default (`docs/ITEM_PREVIEWS.md`, `src/services/item-preview.ts`); webhook posting and non-echo
-  into WoW still unproven live. Do not change the native Blizzard relay.
-- **Crafter offers** (`docs/CRAFT_OFFERS.md`): built, off by default, awaiting real-server acceptance.
-  Track D builds on it.
-- **Real-client acceptance** still owed: member ledger sync, duels and announcements with several
-  clients; the addon UI batch of 5 November needs an in-game re-check
-  ([backlog](docs/archive/UI_FIX_BACKLOG_2026-11-05.md)); Forever live acceptance; dungeon G6-G8 and
-  French client G10 ([6.2 game acceptance](docs/V6_2_GAME_ACCEPTANCE.md)).
-- **Microsoft Store:** confirm which version has certified before claiming status.
-- **Commands:** DONE 7 November: `/raid signup` and `/craft claim` removed (the raid post's role buttons and the craft post's
-  **I'll craft it** button do the same work); `/community lottery join` was already gone (lottery tickets use the post's buttons).
-  A craft request made while no craft board is set up has no post and so no claim button: set the board up first.
-- **Public page per guild** ([design](docs/GUILD_PAGES_DESIGN.md)): DONE (#485, #522); officers choose what is public.
-- **Android app** (`mobile/`): the Expo/EAS project is linked (`ddda073f-f6bb-4e04-8a78-7ac343e03864`,
-  account kevincaron28) and preview APK 0.2.0 is published (GitHub pre-release `mobile-v0.2.0-preview`,
-  linked on /companion/), with OTA updates on channel `preview`. (16 Nov: PR #345 was closed, branch kept.) Still open: merge PR #345 (server
-  parts for mobile alerts and token renewal); add an `EXPO_TOKEN` repo secret so merges publish OTA
-  updates; add `--environment preview` to the `update:preview` script; push notifications need a
-  Firebase project (`google-services.json`); then Google Play (12 testers for 14 days). On this PC
-  run EAS as `npx.cmd eas-cli …` (PowerShell blocks plain `npx`).
+- 8.4.7 distribution, its Microsoft Store file and its website pointer: obsolete since 9.0.x; 10.4.0 is the public version.
+- Unknown final bosses, Season 2 on current-v2 rules, `/raid signup`, `/craft claim` and the public page per guild: done (#491, #1019, #1021, #485, #522).
+- Android app: published on Google Play (1.3.1, with updates sent from GitHub); what is left of it has its own lines.
+- Item previews ([docs/ITEM_PREVIEWS.md](docs/ITEM_PREVIEWS.md)) and crafter offers ([docs/CRAFT_OFFERS.md](docs/CRAFT_OFFERS.md)): built and off by default, until a server wants to try them.
+- Real-client acceptance (ledger sync, duels and announcements with several clients): part of the two-player check of the next version.
 
 ## Discord text audit (owner, 8 November 2026)
 

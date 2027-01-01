@@ -69,6 +69,27 @@ describe("leaving the guild", () => {
     expect(s.chat().join("\n")).not.toContain("no longer in");
   });
 
+  it("the guild's raids stay away after a /reload, and come back with the guild", () => {
+    const s = inGuild();
+    s.run(`C_Calendar = C_Calendar or {}; GuildedRaids = { { id = "r1", title = "Hyjal Summit", at = "2030-01-06T00:00:00.000Z" } }`);
+    s.load("Modules/Calendar.lua");
+    const raids = () => s.run(`return tostring(#NS.calendar.allRaids())`);
+    expect(raids()).toBe("1");
+    s.run(`IN_GUILD = false; fire_event("PLAYER_GUILD_UPDATE", "player"); RUN_TIMERS(); RUN_TIMERS()`);
+    expect(state(s)).toBe("false|false|0");
+    // The companion's file is read again at every /reload: the raids are in it, not shown.
+    expect(raids()).toBe("0");
+    s.run(`IN_GUILD = true`);
+    expect(raids()).toBe("1");
+  });
+
+  it("a character that never was in a guild still sees its Discord server's raids", () => {
+    const s = inGuild();
+    s.run(`C_Calendar = C_Calendar or {}; GuildedRaids = { { id = "r1", title = "Hyjal Summit", at = "2030-01-06T00:00:00.000Z" } }; GuildedDB.roster = {}; IN_GUILD = false`);
+    s.load("Modules/Calendar.lua");
+    expect(s.run(`return tostring(#NS.calendar.allRaids())`)).toBe("1");
+  });
+
   it("/gquit on WoW Forever: the game's line is \"<name> has left the guild.\", and the quit still reaches the guild log", () => {
     const s = inGuild();
     s.run(`ERR_GUILD_QUIT_S = "You are no longer a member of %s."; ERR_GUILD_LEAVE_S = "%s has left the guild."; TIMERS = {}

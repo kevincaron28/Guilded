@@ -186,7 +186,7 @@ async function loadEngineModules() {
   const dir = app.isPackaged ? path.join(process.resourcesPath, "engine") : path.join(__dirname, "..", "companion");
   const url = (file) => pathToFileURL(path.join(dir, file)).href;
   const [engineModule, standingsModule, requestModule, sheetModule, liveFolderModule, addonInstallModule, wowFolderModule, activeGamesModule] = await Promise.all([import(url("engine.mjs")), import(url("standings.mjs")), import(url("request.mjs")), import(url("sheet-export.mjs")), import(url("live-folder.mjs")), import(url("addon-install.mjs")), import(url("wow-folder.mjs")), import(url("active-games.mjs"))]);
-  return { ...engineModule, ...standingsModule, ...requestModule, ...await import(url("profile-engine.mjs")), ...await import(url("main-status.mjs")), ...await import(url("profiles.mjs")), ...await import(url("revoke.mjs")), ...await import(url("grm-migration.mjs")), sheetFiles: sheetModule.sheetFilesOffThread, checkSavedFile: liveFolderModule.checkSavedFile, checkInstalledAddon: addonInstallModule.checkInstalledAddon, isOtherEditionFolder: wowFolderModule.isOtherEditionFolder, poeTracking: activeGamesModule.POE_TRACKING_ENABLED, ...await import(url("saved-folder.mjs")), ...await import(url("problems.mjs")), ...await import(url("wow-accounts.mjs")), deviceSync: await import(url("device-sync.mjs")) };
+  return { ...engineModule, ...standingsModule, ...requestModule, ...await import(url("profile-engine.mjs")), ...await import(url("group-joins.mjs")), ...await import(url("main-status.mjs")), ...await import(url("profiles.mjs")), ...await import(url("revoke.mjs")), ...await import(url("grm-migration.mjs")), sheetFiles: sheetModule.sheetFilesOffThread, checkSavedFile: liveFolderModule.checkSavedFile, checkInstalledAddon: addonInstallModule.checkInstalledAddon, isOtherEditionFolder: wowFolderModule.isOtherEditionFolder, poeTracking: activeGamesModule.POE_TRACKING_ENABLED, ...await import(url("saved-folder.mjs")), ...await import(url("problems.mjs")), ...await import(url("wow-accounts.mjs")), deviceSync: await import(url("device-sync.mjs")) };
 }
 
 // Start-up diagnostics (9.0 release blocker): every line logged before the window is ready also
@@ -1017,6 +1017,7 @@ app.whenReady().then(async () => {
       profileConfig: (id, current) => ({ ...current, poeJournalFile: path.join(app.getPath("userData"), id === "default" ? "poe-journal.json" : `poe-journal-${id}.json`) }),
       onLog: (entry) => pushLog(entry),
       onState,
+      onGroupJoins: (joins) => inviteHelper()(joins),
       // A copy of the member's saved files before Standings.lua (or Accepted.lua) is replaced, at most once an hour.
       beforeStandingsWrite: (engineConfig) => backupSavedData("standings", { folders: backupFolders(engineConfig), minIntervalMs: savedBackups().STANDINGS_INTERVAL_MS })
     });
@@ -1610,6 +1611,27 @@ registerIpc("set-server-raid-status", async (_event, on) => {
   if (!discordStatus) return { ok: false, error: T("Not ready yet.") };
   try { const answer = await discordStatus.setServer(on); return answer.ok ? answer : { ...answer, error: T(answer.error) }; } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
 });
+// Party invite helper (companion/group-joins.mjs): somebody joined a group this player leads while WoW is open. On unless turned off here.
+let inviteHelperInstance = null;
+function inviteHelper() {
+  inviteHelperInstance ??= engineModules.createInviteHelper({
+    enabled: () => config.inviteHelper !== false,
+    gameOpen: () => wowRunning,
+    streaming: () => savedFile?.streamerMode?.on === true,
+    copy: (line) => clipboard.writeText(line),
+    text: T,
+    notify: ({ title, body, line }) => {
+      if (!Notification.isSupported()) return;
+      const notice = new Notification({ title, body, icon: asset("icon.png") });
+      // Something else was copied since: a click puts the line back.
+      if (line) notice.on("click", () => clipboard.writeText(line));
+      notice.show();
+    }
+  });
+  return inviteHelperInstance;
+}
+registerIpc("invite-helper-get", () => config.inviteHelper !== false);
+registerIpc("set-invite-helper", async (_event, on) => { config.inviteHelper = on === true; await saveConfig(); return config.inviteHelper; });
 registerIpc("remove-data", () => removeAllDataAndQuit());
 registerIpc("toggle-tracking", async () => {
   config.syncEnabled = config.syncEnabled === false;

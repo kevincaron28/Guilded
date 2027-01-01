@@ -2211,7 +2211,7 @@ local TAB_DEFS = {
   { name = "Guild groups", label = "Groups", hint = "the guild's open groups from Discord and the phone: join or leave", group = "Dungeons", module = "groupfinder", build = function(page) if ns.groupFinder and ns.groupFinder.buildPage then ns.groupFinder.buildPage(page, { newLabel = newLabel, newButton = newButton, newEdit = newEdit, newCheck = newCheck, at = at, width = PAGE_WIDTH }) end end },
   { name = "Group finder", hint = "the same dungeons page in the game's group finder", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil and ns.dungeonScorePanel.open ~= nil end,
     build = buildDungeonPane("season"),
-    link = function() if ns.dungeonScorePanel and ns.dungeonScorePanel.open then ns.dungeonScorePanel.open("season") end end },
+    link = function() if ns.dungeonScorePanel and ns.dungeonScorePanel.openInFinder then ns.dungeonScorePanel.openInFinder() end end },
   { name = "Duels", hint = "guild duel leaderboard", group = "Guild", module = "duels", build = function(page) if ns.duels and ns.duels.buildPage then ns.duels.buildPage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
   { name = "Hardcore", hint = "the guild's fallen, and who is longest alive", group = "Guild", module = "hardcore", available = function() return ns.graveyard ~= nil and ns.graveyard.visible() end, build = function(page) if ns.graveyard and ns.graveyard.buildPage then ns.graveyard.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, action = addPageAction }) end end },
   { name = "Tools", label = "Settings", hint = "switch parts on or off, announcements, diagnostics, advanced", group = "Settings", build = buildSettingsPage }
@@ -2566,7 +2566,9 @@ local function refreshHome(db, officer, me)
     local dirty = ns.syncNow and ns.syncNow.isDirty and ns.syncNow.isDirty()
     -- (5 Dec 2026) Plain words and the last save as a time of day (SyncNow.lua's footerText), not "Unsent changes - 11 h ago".
     if ns.syncNow and ns.syncNow.footerText then
-      ui.sidebarSync:SetText(ns.syncNow.footerText(dirty, sendsToDiscord(), ns.syncNow.savedAt and ns.syncNow.savedAt()))
+      -- A raid sign-up goes to Discord for every member, not for officers only.
+      local signup = ns.raidSignup and ns.raidSignup.hasUnsent and ns.raidSignup.hasUnsent()
+      ui.sidebarSync:SetText(ns.syncNow.footerText(dirty or signup, sendsToDiscord() or signup, ns.syncNow.savedAt and ns.syncNow.savedAt()))
     else
       ui.sidebarSync:SetText(dirty and L("Local changes") or L("All saved"))
     end
@@ -2621,7 +2623,7 @@ refresh = function()
       if raid then b:Enable() else b:Disable() end
     end
     ui.raidInfo:SetText(raid and string.format(L("Active raid: |cffffffff%s|r (started %s, %d seen in group)"), raid.title,
-      raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or L("No active raid."))
+      ns.util.whenText(raid.startedAt) or raid.startedAt, ns.getPresenceCount and ns.getPresenceCount() or 0) or L("No active raid."))
 
     local discord = name and ns.getStanding and ns.getStanding(name)
     if not name then
@@ -3168,9 +3170,22 @@ local function buildPanel()
 
   -- Latest addon message, so results show here instead of only in chat.
   ui.status = newLabel(panel, "", "GameFontHighlightSmall")
-  ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", CONTENT_X, 18)
+  -- Three lines: a long message was cut before the command it ends with. Hovering it shows the whole text.
+  ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", CONTENT_X, 12) -- clear of the frame: three lines touched it
   ui.status:SetWidth(PAGE_WIDTH - 230) -- room for the page's action buttons at the bottom right
-  ui.status:SetHeight(24)
+  ui.status:SetHeight(38)
+  if ui.status.SetJustifyV then ui.status:SetJustifyV("MIDDLE") end
+  local statusHover = CreateFrame("Frame", nil, panel)
+  statusHover:SetAllPoints(ui.status)
+  statusHover:EnableMouse(true)
+  statusHover:SetScript("OnEnter", function(self)
+    local text = ui.status:GetText()
+    if not GameTooltip or type(text) ~= "string" or text == "" or not (ui.status.IsTruncated and ui.status:IsTruncated()) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:AddLine(text, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  statusHover:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   ns.onMessage = function(text)
     if ui.capture then ui.capture[#ui.capture + 1] = text end
     if ui.status then ui.status:SetText(text) end

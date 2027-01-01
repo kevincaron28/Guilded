@@ -16,6 +16,9 @@ describe("officer raid tools (page review 4)", () => {
   it("offers days the bot can read, at the template's usual time", () => {
     expect(clockOf("friday 20:30")).toBe("20:30");
     expect(clockOf("thursday 8pm")).toBe("8pm");
+    // A template with an end keeps its start: the day chips posted the raid at 23:00 before.
+    expect(clockOf("friday 20:00 to 23:00")).toBe("20:00");
+    expect(clockOf("vendredi 20h à 23h")).toBe("20h");
     expect(clockOf(null)).toBe("20:00");
     const days = dayChoices(new Date(2026, 11, 22, 10), "20:30"); // a Tuesday
     expect(days.map((d) => d.time)).toEqual(["tonight 20:30", "tomorrow 20:30", "thursday 20:30", "friday 20:30", "saturday 20:30"]);

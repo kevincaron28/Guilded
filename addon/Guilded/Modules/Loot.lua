@@ -663,6 +663,9 @@ end
 local function describe()
   local mode, source = loot.mode()
   local name, manual = loot.coreName()
+  -- The raid that is running keeps its core even when none is picked: its GP goes there, so it is named.
+  local running = not name and loot.core()
+  if running then name, manual = running.name, true end
   local where = name and string.format("%s%s", name, manual and "" or " (next raid)") or L("no raid core")
   local text = source == "guild" and coresSummary() or string.format(L("Loot system: %s - %s."), loot.label(mode),
     source == "override" and L("chosen by you") or source == "core" and where or L("the guild's default"))

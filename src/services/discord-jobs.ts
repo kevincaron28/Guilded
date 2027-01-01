@@ -200,7 +200,17 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
         if (!channel?.isTextBased() || !("send" in channel)) throw noChannel("The group finder channel is gone.");
         const group = await prisma.dungeonGroup.findUnique({ where: { id: groupId } });
         if (group) await commands.postGroup(guild, channel, group, leaderDiscordId, lang === "fr" ? "fr" : "en");
-      }
+      },
+      // (1 Jan 2027) "Raid" in the same form: an open raid, with the rules of Post a group > Raid in Discord.
+      raid: async (discordUserId, body) => {
+        const { postOpenRaidFor } = await import("./open-raid-post.js");
+        const { createRaidService } = await import("./raid.js");
+        const { hasPermission } = await import("../permissions.js");
+        const person = await guild.members.fetch(discordUserId).catch(() => null);
+        return postOpenRaidFor(prisma, createRaidService(prisma), discordUserId, body, !!person && hasPermission(person, "raidLeader"));
+      },
+      // The raid's own job draws the post and its Discord event, and tries again by itself.
+      postRaid: async raidId => { await enqueueDiscordJob(prisma, job.guildId, `raid:${raidId}`, "RAID_POST", { raidId }); }
     });
   } else if (job.kind === "COMMUNITY_POST") {
     const { publishCommunityActivity } = await import("../commands/community.js");

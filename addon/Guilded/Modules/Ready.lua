@@ -719,7 +719,7 @@ end
 function module.buffCoverageText()
   local result = module.buffCoverage()
   if not result then return L("Buff coverage is unavailable or access is denied.") end
-  local lines = { L("Buff coverage") .. " / " .. result.edition,
+  local lines = { L("Buff coverage") .. (result.edition ~= "forever" and " / " .. tostring(result.edition) or ""),
     L("Has it / lacks it / cannot tell. A buff is only asked for when someone in the group can cast it."),
     L("Hidden or offline auras stay unknown, never missing.") }
   if result.provisional then lines[#lines + 1] = L("Forever: provisional Classic baseline; custom spells require in-game confirmation.") end

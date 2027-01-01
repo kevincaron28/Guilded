@@ -91,6 +91,7 @@ export function createProfileEngine(initialConfig, hooks = {}, factory = createE
       const engine = factory(current, {
         onLog: entry => hooks.onLog?.({ ...entry, profileName: p.name }),
         onState: snapshot => { snapshots.set(p.id, snapshot); emit(); },
+        ...(hooks.onGroupJoins ? { onGroupJoins: hooks.onGroupJoins } : {}),
         ...(hooks.beforeStandingsWrite ? { beforeStandingsWrite: hooks.beforeStandingsWrite } : {})
       });
       engines.set(p.id, engine);

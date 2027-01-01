@@ -177,6 +177,17 @@ describe("first-run setup window", () => {
     expect(s.run(`return NAMED.GuildedFirstRunSetup.counter:GetText()`)).toBe("Step 3 of 5");
   });
 
+  it("does not call the companion OK for a WoW account it does not sync yet", () => {
+    const s = addon();
+    s.run(`GuildedStandings = { updatedAt = "2026-11-19T10:00:00Z" }; GuildedLinkedMeta = { updatedAt = "${new Date().toISOString()}" }
+      GuildedLinked = { ["somebody else"] = { discord = "Kev", confirmed = true } }`);
+    expect(s.run(`return tostring((NS.firstRunSetup.companionStatus()))`)).toBe("false");
+    expect(s.run(`local _, detail = NS.firstRunSetup.companionStatus(); return detail`)).toContain("does not sync this WoW account yet");
+    // Another character of this account is in the companion's list: this account is synced.
+    s.run(`NS.getDb().myCharacters = { a = { name = "Somebody  Else" } }`);
+    expect(s.run(`return tostring((NS.firstRunSetup.companionStatus()))`)).toBe("true");
+  });
+
   it("detects the companion and the Guilded chat tab for the green checks", () => {
     const s = addon();
     s.run(`GuildedStandings = nil; GuildedCompanion = nil; GuildedLinked = nil; GuildedLinkedAs = nil`);

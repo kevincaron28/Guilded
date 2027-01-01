@@ -9,6 +9,7 @@ import { CARRY_FEATURE } from "./carry-content.mjs";
 import { carryReport, readCarryReceipts, writeCarryReceipts } from "./carry.mjs";
 import { readSavedExport, watchedSavedFiles, damagedFilesMessage, NO_GUILD_KEY_MESSAGE } from "./addon-files.mjs";
 import { dungeonRunReport, runReportMessage, relayedRunReport, deviceRunCounts, signedRunCounts } from "./run-report.mjs";
+import { createGroupJoinWatch } from "./group-joins.mjs";
 import { resolveStandingsPath, standingsFileHolds, writeStandings } from "./standings.mjs";
 import { credentialHeaders, checkUrl, requestJson, jsonBody, setAddonVersion, MAX_UPLOAD_BYTES } from "./request.mjs";
 import { acceptedWithKnown } from "./known-runs.mjs";
@@ -309,6 +310,7 @@ export function createEngine(initialConfig, hooks = {}) {
   let poe;
   let uploadTimer;
   let standingsTimer;
+  const groupJoins = createGroupJoinWatch();
   let fileCheckTimer;
   // (9.3.3) The generated files are written one job at a time (a heartbeat read-modify-write must never overwrite a fresher standings write).
   const fileLock = createFileLock();
@@ -1055,6 +1057,8 @@ export function createEngine(initialConfig, hooks = {}) {
     features = new Set(Array.isArray(result.body?.features) ? result.body.features : []);
     ack = acknowledgements(result.body);
     featuresKnown = true;
+    const joins = groupJoins.observe(result.body?.groups, result.namesKey);
+    if (joins.length) { try { hooks.onGroupJoins?.(joins); } catch { /* a notification never stops the sync */ } }
     // The first upload went out before the bot could say what it supports (a failed request at start): send once more, now made for it.
     if (sentBlind) { sentBlind = false; if (state.running) scheduleUpload(); }
     if (pendingRunCheck && pendingRunCheck.ids.length) {

@@ -122,16 +122,17 @@ export async function executeEpgp(interaction: ChatInputCommandInteraction): Pro
     const merit = settings?.meritEnabled === true;
     const rates = await meritService.getAttendanceRates(context.guildId);
     const scored = rows.map((row) => {
-      const rate = rates.get(row.member.id) ?? 0;
-      return { ...row, rate, score: merit ? meritScore(row.standing.pr, rate) : row.standing.pr, belowMin: row.standing.ep < pool.minEp };
+      const seen = rates.get(row.member.id);
+      const rate = seen?.rate ?? 0;
+      return { ...row, rate, raids: seen?.raids ?? 0, score: merit ? meritScore(row.standing.pr, rate) : row.standing.pr, belowMin: row.standing.ep < pool.minEp };
     });
     // The loot order (loot-priority.ts): players under the core's minimum EP come last.
     scored.sort((a, b) => Number(a.belowMin) - Number(b.belowMin) || b.score - a.score);
     await interaction.reply({ embeds: [new EmbedBuilder().setTitle(`${BRAND.emoji} ${BRAND.name} EPGP${pool.id ? ` — ${pool.name}` : ""}`).setDescription(
       scored.length
-        ? scored.map((row, i) => `${i + 1}. ${row.member.displayName} - EP ${row.standing.ep} | GP ${row.standing.gp} | PR ${row.standing.pr.toFixed(3)} | Att ${Math.round(row.rate * 100)}%${merit ? ` | Merit ${row.score.toFixed(3)}` : ""}${row.belowMin ? ` | ${tx(lang, "under min EP")}` : ""}`).join("\n")
+        ? scored.map((row, i) => `${i + 1}. ${row.member.displayName} - EP ${row.standing.ep} | GP ${row.standing.gp} | PR ${row.standing.pr.toFixed(3)} | Att ${Math.round(row.rate * 100)}% (${row.raids})${merit ? ` | Merit ${row.score.toFixed(3)}` : ""}${row.belowMin ? ` | ${tx(lang, "under min EP")}` : ""}`).join("\n")
         : tx(lang, "No EPGP recorded.")
-    ).setFooter({ text: tx(lang, merit ? "Ranked by merit = PR x attendance over the last 30 days. Ledger is unaffected." : "Att = attendance over the last 30 days (Present = 1, Late = 0.5).") + (baseGp > 0 ? ` ${tx(lang, "PR = EP / (GP + {base} base GP).", { base: baseGp })}` : "") + (pool.minEp > 0 ? ` ${tx(lang, "Under {min} EP: listed last.", { min: pool.minEp })}` : "") })] });
+    ).setFooter({ text: tx(lang, merit ? "Ranked by merit = PR x attendance over the last 30 days (raids they were recorded in). Ledger is unaffected." : "Att = attendance over the last 30 days (Present = 1, Late = 0.5) and the raids they were recorded in.") + (baseGp > 0 ? ` ${tx(lang, "PR = EP / (GP + {base} base GP).", { base: baseGp })}` : "") + (pool.minEp > 0 ? ` ${tx(lang, "Under {min} EP: listed last.", { min: pool.minEp })}` : "") })] });
     return;
   }
   // A core that keeps its own points: that core's officers change them too (the guild pool stays with EPGP officers).

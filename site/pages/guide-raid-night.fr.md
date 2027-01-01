@@ -3,7 +3,8 @@
 # La soirée de raid
 
 Une page pour l’officier qui mène le raid : avant, pendant et après. Les règles de butin sont dans le
-[guide EP/GP](/guide/epgp/?lang=fr).
+[guide EP/GP](/guide/epgp/?lang=fr), et les mots, comme [core de raid](/guide/words/?lang=fr#core-fr) et
+[réservation](/guide/words/?lang=fr#soft-reserve-fr), dans [Les mots de Guilded](/guide/words/?lang=fr).
 
 ## Avant
 
@@ -19,6 +20,8 @@ Une page pour l’officier qui mène le raid : avant, pendant et après. Les rè
    dans l’application ; la demande est ajoutée au prochain `/reload` de cet officier.
 5. **Mettez tout le monde à jour :** l’addon et le compagnon doivent être à la version courante.
 
+<figure><a href="/images/addon/07-ready-check.webp"><img src="/images/addon/07-ready-check.webp" alt="La page Prêt de la fenêtre Guilded" width="778" height="585" loading="lazy"></a><figcaption>Avant : la page Prêt montre à qui il manque de l’équipement, un flacon ou de la nourriture.</figcaption></figure>
+
 ## Pendant
 
 1. En jeu, `/guilded start` avec un titre enregistre les présences, le butin, les EP et les GP.
@@ -31,6 +34,8 @@ Une page pour l’officier qui mène le raid : avant, pendant et après. Les rè
 4. Enchères de butin sur Discord : `/lead loot auction`. Elle se ferme d’elle-même à la fin du temps
    prévu ; `/lead loot close` la termine plus tôt.
 
+<figure><a href="/images/addon/09-raid.webp"><img src="/images/addon/09-raid.webp" alt="La page Raid de la fenêtre Guilded" width="778" height="585" loading="lazy"></a><figcaption>Pendant : la page Raid lance le raid et note les boss et les présences.</figcaption></figure>
+
 ## Après
 
 1. En jeu, `/guilded end`, puis `/reload` (ou déconnectez-vous) pour enregistrer les données. Le
@@ -38,6 +43,8 @@ Une page pour l’officier qui mène le raid : avant, pendant et après. Les rè
 2. Si votre serveur révise d’abord les données de l’addon, regardez `/setup import held`.
 3. Sur Discord, `/lead end` ferme le raid et propose les EP à approuver.
 4. Reliez le journal de combat avec `/lead wcl-report`, et partagez `/raid report`.
+
+<figure><a href="/images/discord/raid-end-fr.webp"><img src="/images/discord/raid-end-fr.webp" alt="Le résumé de raid dans Discord (exemple, données fictives)" width="1200" height="630" loading="lazy"></a><figcaption>Après : le résumé que le bot publie (exemple, données fictives).</figcaption></figure>
 
 ## Liste pour la première soirée
 

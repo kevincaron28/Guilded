@@ -2,10 +2,14 @@
 
 # The Windows companion
 
-The companion is optional: the addon works alone, and your dungeon runs and duels can reach the
+The companion is a small Windows app that **syncs** for you: it takes what the addon saved on your PC and sends it to your
+guild’s Discord and this website. WoW saves that data only when you type `/reload` or log out, so that is when a sync
+happens.
+
+It is optional: the addon works alone, and your dungeon runs and duels can reach the
 leaderboards through another player’s companion. It is the fastest way to link your characters to
 Discord (without it, send the Guilded bot your character’s full name in a direct message), and it
-syncs by itself. It is free, for Windows 10 and 11.
+needs no button. It is free, for Windows 10 and 11.
 
 ## Install it
 
@@ -52,4 +56,5 @@ it too, **No** leaves it alone (for someone who shares your PC). Change the answ
 ## Next
 
 - [Link your character](/guide/link-character/)
+- [Words used in Guilded](/guide/words/)
 - [Troubleshooting](/guide/troubleshooting/) · [Install the addon by hand](/guide/install/)

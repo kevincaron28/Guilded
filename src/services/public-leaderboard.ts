@@ -28,6 +28,7 @@ import { raidBoardPath } from "./raid-boards.js";
 import { loadOfficialWindows, type OfficialWindow } from "./official-seasons.js";
 import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
+import { besideRecord, bossTimes } from "./run-boss-times.js";
 import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
 import { instanceEnglishName } from "./dungeon-name-table.js";
 import { localDungeonName } from "./dungeon-names.js";
@@ -2118,10 +2119,27 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const ungraded = people.filter((p) => !p.hidden && typeof gradeOf(p)?.grade !== "number");
     const metered = ungraded.length && !run.challenge && deps.store.runMetered ? await cached(`runmetered:${id}`, () => deps.store.runMetered!(run)).catch(() => undefined) : undefined;
     const gradeHint = gradeNote(ctx, metered, run.routeKey ?? String(run.instanceId), ungraded.map((p) => p.role));
+    // When each boss died, beside the fastest full clear of the same dungeon or wing that season (run-boss-times.ts). Display only.
+    const ownTimes = run.challenge ? [] : bossTimes(run);
+    const fastest = ownTimes.length && period ? (await periodRuns(period).catch(() => [] as LeaderRun[]))
+      .filter((r) => r.runId !== run.runId && !r.mergedIds?.includes(run.runId) && !r.challenge && wingKey(r) === wingKey(run) && recordRun(r, rules))
+      .sort((a, b) => a.durationSec - b.durationSec)[0] : undefined;
+    const isRecord = recordRun(run, rules) && (!fastest || run.durationSec <= fastest.durationSec);
+    const recordTimes = fastest && !isRecord ? bossTimes(fastest) : [];
+    const rows = besideRecord(ownTimes, recordTimes);
+    const showRecord = rows.some((row) => row.recordSec !== null);
+    const gap = (row: { sec: number; recordSec: number | null }) => row.recordSec === null ? "" : row.sec === row.recordSec ? "0:00" : `${row.sec > row.recordSec ? "+" : "−"}${time(Math.abs(row.sec - row.recordSec))}`;
+    const bossPart = ownTimes.length < 2 ? "" : `<h2>${t("Boss times", "Temps des boss")}</h2><p class="muted">${showRecord
+      ? t(`When each boss died, counted from the start of the run, beside <a href="${link(runPath(fastest!.runId), lang)}">the season's fastest full clear (${time(fastest!.durationSec)})</a>. Groups may take the bosses in another order.`,
+        `Quand chaque boss est mort, compté depuis le début de l'essai, à côté du <a href="${link(runPath(fastest!.runId), lang)}">donjon complet le plus rapide de la saison (${time(fastest!.durationSec)})</a>. Les groupes peuvent prendre les boss dans un autre ordre.`)
+      : t("When each boss died, counted from the start of the run.", "Quand chaque boss est mort, compté depuis le début de l'essai.") + (isRecord && period ? ` ${t("This is the season's fastest full clear.", "C'est le donjon complet le plus rapide de la saison.")}` : "")}</p>`
+      + table([t("Boss", "Boss"), t("This run", "Cet essai"), ...(showRecord ? [t("Record", "Record"), t("Gap", "Écart")] : [])],
+        rows.map((row) => `<tr><td>${escapeHtml(row.name)}</td><td class="num">${time(row.sec)}</td>${showRecord ? `<td class="num">${row.recordSec === null ? "–" : time(row.recordSec)}</td><td class="num">${gap(row)}</td>` : ""}</tr>`), showRecord ? [1, 2, 3] : [1]);
     return kit.page(200, title, PAGE_CSS + HUB_CSS + SCORE_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [title, null]], escapeHtml)
       + `<p class="eyebrow">${t("Dungeon run", "Essai de donjon")}</p><h1>${escapeHtml(title)}</h1><p class="muted">${escapeHtml(subtitle)}</p>` + scoreBox + tiles
       + (run.challenge ? `<p>${t("Official timer", "Chrono officiel")} · affixes ${run.challenge.affixIds.join(", ") || "—"}${run.challenge.practiceRun ? ` · ${t("Practice run", "Entraînement")}` : ""}</p>` : "")
       + `<h2>${t("Party", "Groupe")} <span class="tag">(${people.length})</span></h2>` + partyTable + (showGrades ? betaNote(t) + comparedParty(people.flatMap((p) => { const compared = gradeOf(p)?.compared, role = gradeRoleOf(p.role); return compared && role ? [{ name: p.displayName || p.character, role, compared }] : []; }), t) : "") + gradeHint
+      + bossPart
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
       + `<p class="muted">${t("Scores use this run's season rules. Targets are provisional. Not Blizzard verified.", "Les scores suivent les règles de la saison du donjon. Les cibles sont provisoires. Non vérifié par Blizzard.")}</p>`, { description, shareImage: imagePath, documentTitle, jsonLd, noindex: true });
@@ -2708,10 +2726,16 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         const plan = played[0] && (!period.to || now() < period.to) ? planImprovements({ runs: all, rules, me: played[0], level: levels.length ? Math.max(...levels) : null, now: now() }) : null;
         return plan ? planLead(ctx, plan, (text) => text) : null;
       };
-      const runs = all.flatMap((run) => { const p = (run.players as LeaderPlayer[]).find(isWanted); return p ? [{ run, p }] : []; })
-        .sort((a, b) => b.run.endedAt.getTime() - a.run.endedAt.getTime()).slice(0, 10)
-        .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
-      return { brackets, runs, ...(detail ? { next: next() } : {}) };
+      const mine = all.flatMap((run) => { const p = (run.players as LeaderPlayer[]).find(isWanted); return p ? [{ run, p }] : []; });
+      const runs = [...mine].sort((a, b) => b.run.endedAt.getTime() - a.run.endedAt.getTime()).slice(0, 10)
+        .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { runId: run.runId, dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
+      // Each dungeon and wing with the season's best run there, as on the website's player page: the phone used to work it out from the ten newest runs.
+      const bests = () => {
+        const as = new Map(mine.map(({ run, p }) => [run, p]));
+        const pointsOf = (run: LeaderRun) => rateRun(run, rules, as.get(run)!).score;
+        return bestRunPerDungeon(mine.map(({ run }) => run), pointsOf).map(({ run }) => ({ runId: run.runId, dungeon: localDungeonName(run, ctx.lang), points: pointsOf(run)?.points ?? null, durationSec: run.durationSec }));
+      };
+      return { brackets, runs, ...(detail ? { next: next(), bests: bests() } : {}) };
     })() : undefined;
     // Page review 18 (phone): ?limit=10-50 lists more of each board (10 when absent), and ?dungeons=1 adds each dungeon's
     // fastest record runs (five each, visible players only). Older phones send neither and get the same answer as before.

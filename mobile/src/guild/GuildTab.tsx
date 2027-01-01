@@ -22,10 +22,12 @@ import { MembersScreen } from "./MembersScreen";
 import { BankScreen } from "./BankScreen";
 import { LootTonight } from "./LootTonight";
 import { OfficerTools } from "./OfficerTools";
+import { OpenRaidPost } from "../v1/openRaid/OpenRaidPost";
 import { GroupsScreen } from "../v1/groups/GroupsScreen";
 import { PollsScreen } from "../v1/polls/PollsScreen";
 import { AnnouncementsScreen } from "../v1/announcements/AnnouncementsScreen";
 import { ApplicationsScreen } from "../v1/applications/ApplicationsScreen";
+import { GankLogScreen, GuildHealthScreen } from "../v1/reports/ReportScreens";
 import { RaidPrepScreen } from "../v1/prep/RaidPrepScreen";
 import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
@@ -59,15 +61,15 @@ const styles = StyleSheet.create({
   toolTitle: { color: colors.text, fontSize: 22, fontWeight: "800", marginTop: 2 }
 });
 
-type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" | "bank" | "groups" | "polls" | "news" | "applications" | "tools" | RaidPage;
+type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" | "bank" | "groups" | "polls" | "news" | "applications" | "gankLog" | "guildHealth" | "tools" | RaidPage;
 /** Pages opened from the Raids part (phone 1.0); Back returns to Raids, or to Tools when opened there. */
 type RaidPage = "raidPrep" | "away" | "raidRecord";
 const RAID_PAGES: Section[] = ["raidPrep", "away", "raidRecord"];
 /** The parts that live in the Tools grid (12 Dec 2026: replaces the second row of tabs behind More; Crafting moved to the bar). Page review 7:
  * one tab of the bar is the member's choice (Crafting by default), and that tool leaves the grid. 28 Dec 2026: Groups has its own tab. */
-const TOOL_PARTS: Section[] = ["crafting", "map", "roster", "bank", "polls", "news", "activity", "applications"];
+const TOOL_PARTS: Section[] = ["crafting", "map", "roster", "bank", "polls", "news", "activity", "applications", "gankLog", "guildHealth"];
 type BarTab = "raids" | "groups" | BarTool | "members" | "tools";
-const ALL_SECTIONS: Section[] = ["roster", "activity", "crafting", "map", "raids", "members", "bank", "groups", "polls", "news", "applications", "tools", "raidPrep", "away", "raidRecord"];
+const ALL_SECTIONS: Section[] = ["roster", "activity", "crafting", "map", "raids", "members", "bank", "groups", "polls", "news", "applications", "gankLog", "guildHealth", "tools", "raidPrep", "away", "raidRecord"];
 const BAR_ICON: Record<"raids" | "groups" | "members" | "tools", string> = { raids: "⚔️", groups: "🧭", members: "👥", tools: "🧰" };
 
 /**
@@ -242,6 +244,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "polls" ? <PollsScreen lang={lang} session={preview ? null : session} officer={preview || Boolean(hub?.officer)} startCreating={startForm === "polls"} /> : null}
     {section === "news" ? <AnnouncementsScreen lang={lang} session={preview ? null : session} startComposing={startForm === "news"} /> : null}
     {section === "applications" ? <ApplicationsScreen lang={lang} session={preview ? null : session} /> : null}
+    {section === "gankLog" ? <GankLogScreen lang={lang} session={preview ? null : session} /> : null}
+    {section === "guildHealth" ? <GuildHealthScreen lang={lang} session={preview ? null : session} /> : null}
     {RAID_PAGES.includes(section) && !inTools ? <>
       <Pressable onPress={() => pick("raids")} accessibilityRole="button" style={common.textButton}>
         <Text style={common.textButtonLabel}>‹ {t(lang, "backToRaids")}</Text>
@@ -260,6 +264,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
           <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
           {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()}
             tonight={standings?.nextRaid && raidWhen(standings.nextRaid.scheduledAt, Date.now()) === "tonight" ? { title: standings.nextRaid.title } : null} onPosted={setPostedRaid} /> : null}
+          {!preview && session && !session.personal ? <OpenRaidPost lang={lang} session={session} onPosted={(id) => { void guild.refresh(); setPostedRaid(id); }} /> : null}
         </>}
         shortcuts={(["raidPrep", "away", "raidRecord"] as const).map((page) => <Pressable key={page} onPress={() => pick(page)} accessibilityRole="button" style={common.textButton} hitSlop={4}>
           <Text style={common.textButtonLabel}>{toolIcon(page)} {t(lang, page === "raidRecord" ? "myRecord" : page)}</Text>

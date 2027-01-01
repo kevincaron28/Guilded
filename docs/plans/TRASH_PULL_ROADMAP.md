@@ -79,7 +79,7 @@ Read against main: the roadmap, the online plan, the polish review, "Can Trash P
 - [ ] **About twenty more class cards**: after real players have played the first ones. Each needs the balance run for nine classes and an icon.
 - [ ] **Race against a recorded run of a friend**: about a week of work with its bot side. Decide after two weekly races.
 - [ ] **A season ladder**: after two weekly races, if players come back.
-- [ ] **Deleting an account from a web page**: in the app it works; the page for players who removed the app is not checked.
+- [ ] **Deleting an account without the app**: in the app it works, and the privacy page offers it on request by contact, but guildedwow.com's "Delete my data" page does not name Trash Pull yet.
 - [ ] Small, not picked: a five-minute wait after leaving a co-op fight, and ready-made lines to tap in co-op.
 - Live fights between players are not planned. A guild raid boss fought over several days and an iPhone version are not decided.
 

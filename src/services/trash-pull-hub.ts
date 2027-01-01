@@ -10,6 +10,7 @@ import { CoopRelay, type RelayConn, type RoomInfo } from "./coop-relay.js";
 import type { Edge, HubStore, PlayerRow } from "./trash-pull-store.js";
 import type { RecallService } from "./play-games-recall.js";
 import { PACK_COINS, REFUND_EVERY_MS, cleanToken, refundsSince, tokenHash, type PackService } from "./trash-pull-packs.js";
+import type { RaceService } from "./trash-pull-race.js";
 
 const HERO_IDS = new Set<string>(HEROES.map((h) => h.id));
 const ROLE_OF = new Map<string, "tank" | "healer" | "damage">(HEROES.map((h) => [h.id, h.role]));
@@ -53,9 +54,9 @@ interface ConnState {
   /** Packs handed over lately (at most 10 a minute: each one asks Google). */
   claims?: number[];
 }
-interface HubMsg { t?: unknown; id?: unknown; key?: unknown; name?: unknown; code?: unknown; on?: unknown; hero?: unknown; save?: unknown; fights?: unknown; rules?: unknown; data?: unknown; recall?: unknown; product?: unknown; token?: unknown }
+interface HubMsg { t?: unknown; id?: unknown; key?: unknown; name?: unknown; code?: unknown; on?: unknown; hero?: unknown; save?: unknown; fights?: unknown; rules?: unknown; data?: unknown; recall?: unknown; product?: unknown; token?: unknown; v?: unknown; log?: unknown }
 
-export interface HubOptions { now?: () => number; random?: () => number; relay?: CoopRelay; log?: (msg: string, error?: unknown) => void; recall?: RecallService | null; /** The shop's packs; without it phones hear nothing of a shop. */ packs?: PackService | null }
+export interface HubOptions { now?: () => number; random?: () => number; relay?: CoopRelay; log?: (msg: string, error?: unknown) => void; recall?: RecallService | null; /** The shop's packs; without it phones hear nothing of a shop. */ packs?: PackService | null; /** The weekly crypt race; phones hear of it only while it is open. */ race?: RaceService | null }
 
 export class TrashPullHub {
   readonly relay: CoopRelay;
@@ -66,6 +67,7 @@ export class TrashPullHub {
   private readonly invited = new Map<string, number>();
   private readonly recall: RecallService | null;
   private readonly packs: PackService | null;
+  private readonly race: RaceService | null;
   private refundsAt = 0;
   private made: number[] = [];
   private lastPass = 0;
@@ -80,6 +82,7 @@ export class TrashPullHub {
     this.log = options.log ?? ((m, e) => console.error(m, e));
     this.recall = options.recall ?? null;
     this.packs = options.packs ?? null;
+    this.race = options.race ?? null;
   }
 
   connect(conn: RelayConn): { message: (text: string) => void; closed: () => void } {
@@ -91,7 +94,7 @@ export class TrashPullHub {
     };
   }
 
-  /** Every ~66 ms: the relay's steps; once a second presence; every PASS_MS a matchmaking pass. */
+  /** Every ~33 ms: the relay's steps; once a second presence; every PASS_MS a matchmaking pass. */
   tick(): void {
     this.relay.tick();
     const now = this.now();
@@ -180,9 +183,11 @@ export class TrashPullHub {
         return this.send(conn, { t: "cloud", data: s?.data ?? null, at: s ? s.at.getTime() : 0 });
       }
       case "pack": return this.pack(conn, state, me, msg);
+      case "race": case "race-go": case "race-run": return this.raced(conn, me, t, msg);
       case "forget": {
         const friends = this.friendIds(me);
         await this.store.forget(me.row.id);
+        await this.race?.forget(me.row.id);
         this.online.delete(me.row.id);
         for (const c of me.conns) { const st = this.conns.get(c); if (st) st.player = null; this.send(c, { t: "forgotten" }); }
         for (const f of friends) await this.refresh(f);
@@ -228,6 +233,23 @@ export class TrashPullHub {
         if (me) { await this.countCoins(me); this.sendMe(me); }
       }
     } catch (error) { this.log("Trash Pull refunds could not be read", error); }
+  }
+
+  // ---- the weekly crypt race ----
+
+  private async raced(conn: RelayConn, me: Online, t: string, msg: HubMsg): Promise<void> {
+    const race = this.race;
+    if (!race) return this.send(conn, { t: "race-no", e: "closed" });
+    if (t === "race-go") {
+      const go = await race.start(me.row.id, msg.v);
+      return this.send(conn, typeof go === "string" ? { t: "race-no", e: go } : { t: "race-go", id: go.id, ...go.race });
+    }
+    if (t === "race-run") {
+      const end = await race.finish(me.row.id, msg.id, msg.log);
+      this.send(conn, { t: "race-end", id: msg.id, ...(typeof end === "string" ? { e: end } : end) });
+    }
+    const view = await race.view(me.row.id, new Set(this.friendIds(me)));
+    this.send(conn, view ? { t: "race", ...view } : { t: "race-no", e: "closed" });
   }
 
   // ---- accounts ----
@@ -298,7 +320,7 @@ export class TrashPullHub {
   }
 
   private sendMe(me: Online, only?: RelayConn, key?: string | null, recalled = false): void {
-    const msg = { t: "me", id: me.row.id, name: me.row.name, tag: me.row.tag, code: me.row.friendCode, hidden: me.row.hidden, ...this.shop(me), ...(key ? { key } : {}), ...(recalled ? { recalled: true } : {}) };
+    const msg = { t: "me", id: me.row.id, name: me.row.name, tag: me.row.tag, code: me.row.friendCode, hidden: me.row.hidden, ...this.shop(me), ...(this.race?.open() ? { race: true } : {}), ...(key ? { key } : {}), ...(recalled ? { recalled: true } : {}) };
     if (only) this.send(only, msg); else for (const c of me.conns) this.send(c, msg);
   }
 
@@ -571,6 +593,6 @@ export class TrashPullHub {
   private send(conn: RelayConn, msg: Record<string, unknown>): void { try { conn.send(JSON.stringify(msg)); } catch { /* a closing socket */ } }
 }
 
-const HUB_TYPES = new Set(["hello", "rename", "hide", "friend", "accept", "decline", "unfriend", "block", "unblock", "invite", "lobbies", "queue", "unqueue", "save", "load", "pack", "forget"]);
+const HUB_TYPES = new Set(["hello", "rename", "hide", "friend", "accept", "decline", "unfriend", "block", "unblock", "invite", "lobbies", "queue", "unqueue", "save", "load", "pack", "race", "race-go", "race-run", "forget"]);
 const int = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : fallback;

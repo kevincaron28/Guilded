@@ -114,6 +114,7 @@ describe("Crypt rush on the bot", () => {
       member: { findFirst: async () => ({ id: "m1", guildId: "g1" }) },
       dailyDungeonRun: {
         findUnique: async () => rows[0] ?? null,
+        findFirst: async () => null,
         findMany: async ({ where }: { where: Record<string, unknown> }) => rows.filter((r) => where["engineVersion"] === undefined || r["engineVersion"] === where["engineVersion"]).map((r) => ({ ...r, member: { displayName: "Kev", characters: [] } })),
         upsert: async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => { if (rows[0]) Object.assign(rows[0], update); else rows.push({ id: "r1", ...create }); return rows[0]; }
       }

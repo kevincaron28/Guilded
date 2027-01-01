@@ -1126,6 +1126,16 @@ export function createDailyRun(seed: number, hero: HeroId, version: number = ENG
   return run;
 }
 
+/** How much tougher a weekly crypt is than a daily one: monsters' Health and damage, and the Crypt Lord's Health (percent points). */
+export const WEEKLY_HARDER = { foeHp: 30, foeDmg: 20, bossHp: 6 };
+/** A weekly crypt (Trash Pull's own, and the race the bot scores): the one-minute crypt of a seed, made tougher. */
+export function createWeeklyCrypt(seed: number, hero: HeroId): RunState {
+  const run = createDailyRun(seed, hero);
+  const mods = run.mods!;
+  run.mods = { ...mods, foeHp: mods.foeHp + WEEKLY_HARDER.foeHp, foeDmg: mods.foeDmg + WEEKLY_HARDER.foeDmg, bossHp: mods.bossHp + WEEKLY_HARDER.bossHp };
+  return run;
+}
+
 /**
  * The rush's swarms: a ring around the hero at once, then a crowd every second from just off screen (bigger as the minute goes,
  * tougher monsters from 0:15 and 0:28), a big swarm every 8 seconds, an elite at 0:22 (its chest), quieter while the Crypt Lord
@@ -2872,11 +2882,12 @@ export const stepsOf = (log: RunLog): number => { let n = 0; for (let i = 1; i <
 /**
  * Replay a log from the day's seed: the bot's only way to a score. Null when the log is not a run this engine can play
  * (a move after the end or during a level-up without a pick, a pick that does not exist, a reroll out of place, or picks left over).
+ * `start` makes the crypt the log was played in, the day's unless told otherwise.
  */
-export function replay(seed: number, log: RunLog): RunState | null {
+export function replay(seed: number, log: RunLog, start: (seed: number, hero: HeroId, version: number) => RunState = createDailyRun): RunState | null {
   const v = log.v ?? LEGACY_ENGINE;
   if (!heroDef(log.hero) || !ENGINE_VERSIONS.includes(v) || stepsOf(log) > endOfVersion(v) || log.rerolls.length > 1) return null;
-  const run = createDailyRun(seed, log.hero, v);
+  const run = start(seed, log.hero, v);
   let pick = 0;
   const choosePending = (): boolean => {
     while (run.phase === "levelup") {

@@ -5011,6 +5011,19 @@ local DE = {
   ["While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer."] = "W\195\164hrend du streamst oder aufnimmst: verbirgt Goldbetr\195\164ge, deinen Discord-Namen, die Feindesliste der Gilde, Charakter-IDs und Problemberichte in Guildeds Fenstern, Tooltips und Chatzeilen und zeigt oben am Bildschirm eine kleine Zeile. Gespeichertes oder Synchronisiertes bleibt unver\195\164ndert. Wie /guilded streamer.",
   ["Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing)."] = "Verborgen, solange der Streamer-Modus an ist. Wie /guilded streamer hide <Teil> on | off (gold, discord, enemies, ids, diag, standing).",
   ["A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off."] = "Eine kleine Zeile oben am Bildschirm, solange der Streamer-Modus an ist, damit du siehst, dass er wirkt. Wie /guilded streamer badge on | off.",
+  -- 31 Dec 2026: the version check (Modules/AddonCheck.lua).
+  ["Which Guilded version each guildmate runs, the old ones first, and when it was last heard."] = "Welche Guilded-Version jedes Gildenmitglied hat, die alten zuerst, und wann sie zuletzt geh\195\182rt wurde.",
+  ["Version"] = "Version",
+  ["Last heard"] = "Zuletzt geh\195\182rt",
+  ["Ask now"] = "Jetzt fragen",
+  ["not heard"] = "nichts geh\195\182rt",
+  ["Copy names on an old version"] = "Veraltete Namen kopieren",
+  ["Names on an old version"] = "Namen mit alter Version",
+  ["Asks every Guilded in the guild for its version. The answers come back unseen: nobody gets a chat message."] = "Fragt jedes Guilded in der Gilde nach seiner Version. Die Antworten kommen unsichtbar: Niemand bekommt eine Chatnachricht.",
+  ["Opens the names and versions as text to copy (Ctrl+C). Nothing is sent."] = "\195\150ffnet die Namen und Versionen als Text zum Kopieren (Strg+C). Es wird nichts gesendet.",
+  ["Newest: %s. On it: %d. On an older one: %d. Online, not heard: %d."] = "Neueste: %s. Aktuell: %d. Veraltet: %d. Online, nichts geh\195\182rt: %d.",
+  ["Asked %s. An older Guilded cannot answer: it shows when its player next logs in."] = "Gefragt %s. Ein \195\164lteres Guilded kann nicht antworten: Es erscheint, wenn sein Spieler sich wieder einloggt.",
+  ["Guilded says its version when a guildmate logs in. Not heard is no proof that the addon is missing."] = "Guilded nennt seine Version, wenn ein Gildenmitglied sich einloggt. Nichts geh\195\182rt beweist nicht, dass das Addon fehlt.",
   -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
   ["Fair bench"] = "Faire Bank",
   ["Next raid"] = "N\195\164chster Raid",
@@ -8315,6 +8328,19 @@ local ES = {
   ["While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer."] = "Mientras transmites o grabas: oculta las cantidades de oro, tu nombre de Discord, la lista de enemigos de la hermandad, los ID de personaje y los informes de problemas en las ventanas, descripciones y l\195\173neas de chat de Guilded, y muestra una peque\195\177a l\195\173nea en la parte superior de la pantalla. Nada de lo guardado o sincronizado cambia. Igual que /guilded streamer.",
   ["Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing)."] = "Oculto mientras el modo streamer est\195\161 activado. Igual que /guilded streamer hide <parte> on | off (gold, discord, enemies, ids, diag, standing).",
   ["A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off."] = "Una peque\195\177a l\195\173nea en la parte superior de la pantalla mientras el modo streamer est\195\161 activado, para saber que funciona. Igual que /guilded streamer badge on | off.",
+  -- 31 Dec 2026: the version check (Modules/AddonCheck.lua).
+  ["Which Guilded version each guildmate runs, the old ones first, and when it was last heard."] = "Qu\195\169 versi\195\179n de Guilded usa cada miembro, las antiguas primero, y cu\195\161ndo se supo.",
+  ["Version"] = "Versi\195\179n",
+  ["Last heard"] = "\195\154ltima noticia",
+  ["Ask now"] = "Preguntar",
+  ["not heard"] = "sin noticias",
+  ["Copy names on an old version"] = "Copiar los atrasados",
+  ["Names on an old version"] = "Nombres con versi\195\179n antigua",
+  ["Asks every Guilded in the guild for its version. The answers come back unseen: nobody gets a chat message."] = "Pregunta su versi\195\179n a cada Guilded de la hermandad. Las respuestas llegan sin verse: nadie recibe un mensaje en el chat.",
+  ["Opens the names and versions as text to copy (Ctrl+C). Nothing is sent."] = "Abre los nombres y las versiones como texto para copiar (Ctrl+C). No se env\195\173a nada.",
+  ["Newest: %s. On it: %d. On an older one: %d. Online, not heard: %d."] = "M\195\161s reciente: %s. Al d\195\173a: %d. Atrasados: %d. En l\195\173nea, sin noticias: %d.",
+  ["Asked %s. An older Guilded cannot answer: it shows when its player next logs in."] = "Preguntado %s. Un Guilded m\195\161s antiguo no puede responder: aparece cuando su jugador vuelve a conectarse.",
+  ["Guilded says its version when a guildmate logs in. Not heard is no proof that the addon is missing."] = "Guilded dice su versi\195\179n cuando un miembro se conecta. Sin noticias no prueba que falte el addon.",
   -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
   ["Fair bench"] = "Banquillo justo",
   ["Next raid"] = "Banda siguiente",
@@ -10075,6 +10101,19 @@ FR["... and %d more"] = "... et %d de plus"
 FR["/guilded enemies alert on|off - a chat line when a listed enemy is nearby; /guilded enemies sound on|off - with a sound"] = "/guilded enemies alert on|off - une ligne dans le chat quand un ennemi de la liste est proche ; /guilded enemies sound on|off - avec un son"
 FR["/guilded enemies - the guild's enemy list, kept by officers in Discord; alert on|off, sound on|off"] = "/guilded enemies - la liste des ennemis de la guilde, tenue par les officiers dans Discord ; alert on|off, sound on|off"
 FR["On the enemy list: %s"] = "Sur la liste des ennemis : %s"
+-- 31 Dec 2026: the version check (Modules/AddonCheck.lua).
+FR["Which Guilded version each guildmate runs, the old ones first, and when it was last heard."] = "La version de Guilded de chaque membre, les anciennes d'abord, et quand on l'a su."
+FR["Version"] = "Version"
+FR["Last heard"] = "Derni\195\168re nouvelle"
+FR["Ask now"] = "Demander"
+FR["not heard"] = "pas de nouvelles"
+FR["Copy names on an old version"] = "Copier les noms en retard"
+FR["Names on an old version"] = "Noms avec une ancienne version"
+FR["Asks every Guilded in the guild for its version. The answers come back unseen: nobody gets a chat message."] = "Demande sa version \195\160 chaque Guilded de la guilde. Les r\195\169ponses reviennent sans se voir : personne ne re\195\167oit de message dans le chat."
+FR["Opens the names and versions as text to copy (Ctrl+C). Nothing is sent."] = "Ouvre les noms et les versions en texte \195\160 copier (Ctrl+C). Rien n'est envoy\195\169."
+FR["Newest: %s. On it: %d. On an older one: %d. Online, not heard: %d."] = "Plus r\195\169cente : %s. \195\128 jour : %d. En retard : %d. En ligne, sans nouvelles : %d."
+FR["Asked %s. An older Guilded cannot answer: it shows when its player next logs in."] = "Demand\195\169 %s. Un Guilded plus ancien ne peut pas r\195\169pondre : il s'affiche \195\160 la prochaine connexion de son joueur."
+FR["Guilded says its version when a guildmate logs in. Not heard is no proof that the addon is missing."] = "Guilded donne sa version quand un membre se connecte. Sans nouvelles ne prouve pas que l'addon manque."
 -- 31 Dec 2026: the fair bench (Modules/FairBench.lua).
 FR["Fair bench"] = "Banc \195\169quitable"
 FR["Next raid"] = "Raid suivant"

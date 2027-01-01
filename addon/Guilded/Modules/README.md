@@ -91,6 +91,7 @@ privacy boundaries and the two-client acceptance test.
 | Minimap.lua | always on | (none) | Minimap button and tools window |
 | LootAnswers.lua | with the Loot and Council pages | (none) | 26 Dec 2026: the live bids or council answers as rows (rank, player, answer, PR, notes) with an Award or Vote button each, 6 a page; the first press asks "Confirm?" for that player, the second runs the module's own `award` command |
 | StandingsTable.lua | with the Standings page | (none) | 26 Dec 2026: the standings as a table on the Guild page (rank, player in class color, PR, EP, GP, last raid when one is recorded), 15 a page; Minimap.lua gives it the list |
+| AddonCheck.lua | Officer, Tools, Who runs which version | (none) | 31 Dec 2026: who runs which Guilded version, old ones first, with the day it was last heard (db.addonVersions). Sync.lua hands it each VERSION and VERSIONASK; an officer can ask the guild now and copy the names on an old version. Nobody is whispered in chat |
 
 ## Local guild and loot rolls
 

@@ -1,0 +1,176 @@
+name: Guilded app update without the store
+# Sends new app code to Guilded phones that already have the store version, as an over-the-air update
+# (docs/MOBILE_ANDROID_RELEASE.md, "Sending an update from GitHub"). Google Play is not involved: its approved version stays as it is.
+# It runs on Linux on purpose: Windows mixes up two files whose names differ only in capitals.
+# What goes out is the store version's own code plus one chosen change, never simply the newest main.
+# Manual only. "live" and "back" reach every Android phone with that version, so each one needs Kevin's yes.
+#   check      puts the code together, tests it and measures it. Nothing leaves GitHub and no key is used.
+#   rehearsal  sends it to the channel app-rehearsal, which no store build reads, and checks that Expo serves it.
+#   live       sends it to the channel production, and checks that Expo serves it. Stops if that version already had an update.
+#   back       sends the store version's own code to the channel production again.
+# It can only change code in mobile/src. Packages, permissions, icons and native code need a store build.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options:
+          - check
+          - rehearsal
+          - live
+          - back
+        default: check
+      store_version:
+        description: The version the phones have, for example 1.3.1 (the update reaches no other)
+        type: string
+        required: true
+      store_commit:
+        description: The full commit that store build was made from
+        type: string
+        required: true
+      change_from:
+        description: The full commit just before the change
+        type: string
+        required: true
+      change_to:
+        description: The full commit with the change, already merged to main
+        type: string
+        required: true
+      files:
+        description: How many files of mobile/src the change touches (it stops when the count differs)
+        type: string
+        required: true
+      replace:
+        description: This version already had an update, and this one takes its place
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: app-update
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # Guilded's own Expo project, as in mobile/app.json. Never Trash Pull's.
+      PROJECT_ID: ddda073f-f6bb-4e04-8a78-7ac343e03864
+      EAS_CLI: eas-cli@27.11.0
+      MODE: ${{ inputs.mode }}
+      STORE_VERSION: ${{ inputs.store_version }}
+      STORE_COMMIT: ${{ inputs.store_commit }}
+      CHANGE_FROM: ${{ inputs.change_from }}
+      CHANGE_TO: ${{ inputs.change_to }}
+      FILES: ${{ inputs.files }}
+      REPLACE: ${{ inputs.replace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Put the store version's code and the change together
+        run: |
+          set -euo pipefail
+          for commit in "$STORE_COMMIT" "$CHANGE_FROM" "$CHANGE_TO"; do
+            [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Give the three commits in full."; exit 1; }
+            git merge-base --is-ancestor "$commit" HEAD || { echo "::error::$commit is not on main."; exit 1; }
+          done
+          git merge-base --is-ancestor "$STORE_COMMIT" "$CHANGE_FROM" && git merge-base --is-ancestor "$CHANGE_FROM" "$CHANGE_TO" \
+            || { echo "::error::The order must be: store build, before the change, the change."; exit 1; }
+          outside=$(git diff --name-only "$CHANGE_FROM" "$CHANGE_TO" -- mobile | grep -vE '^mobile/(src/|README\.md$)' || true)
+          if [ -n "$outside" ]; then echo "::error::The change also touches these, which an update can't carry:"; echo "$outside"; exit 1; fi
+          git diff --name-only --no-renames "$CHANGE_FROM" "$CHANGE_TO" -- mobile/src > "$RUNNER_TEMP/files.txt"
+          count=$(wc -l < "$RUNNER_TEMP/files.txt")
+          if [ "$count" != "$FILES" ]; then echo "::error::The change has $count files, not $FILES."; cat "$RUNNER_TEMP/files.txt"; exit 1; fi
+          # A file that also changed between the store build and the change would bring that other work along.
+          other=$(git diff --name-only --no-renames "$STORE_COMMIT" "$CHANGE_FROM" -- mobile/src | grep -Fxf "$RUNNER_TEMP/files.txt" || true)
+          if [ -n "$other" ]; then echo "::error::These files carry other work since the store build:"; echo "$other"; exit 1; fi
+          git checkout --quiet --detach "$STORE_COMMIT"
+          if [ "$MODE" != "back" ]; then
+            while IFS= read -r file; do
+              if git cat-file -e "$CHANGE_TO:$file" 2>/dev/null; then git checkout --quiet "$CHANGE_TO" -- "$file"; else git rm --quiet -- "$file"; fi
+            done < "$RUNNER_TEMP/files.txt"
+            [ "$(git diff --cached --name-only --no-renames | wc -l)" = "$FILES" ] || { echo "::error::The code put together differs from the store build by another number of files."; exit 1; }
+          fi
+          git diff --cached --stat
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - name: Run the app's tests on exactly this code
+        run: |
+          npm ci
+          npx --no-install vitest run mobile/src
+      - name: Check that this is Guilded, at the version the phones have
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npx --no-install expo config --type public --json > "$RUNNER_TEMP/config.json"
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
+            if (c.extra?.variant || c.android?.package !== "top.kcaron.guilded") fail("not the Guilded app");
+            if (c.extra?.eas?.projectId !== process.env.PROJECT_ID || !String(c.updates?.url).endsWith(process.env.PROJECT_ID)) fail("wrong Expo project");
+            if (c.runtimeVersion?.policy !== "appVersion") fail("the update would not follow the app version");
+            if (c.version !== process.env.STORE_VERSION) fail(`mobile/app.json says ${c.version}: phones on ${process.env.STORE_VERSION} would never get this`);
+          ' "$RUNNER_TEMP/config.json"
+      - name: Measure the update
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npx --no-install expo export --platform android --output-dir "$RUNNER_TEMP/export"
+          bundle=$(find "$RUNNER_TEMP/export" -name '*.hbc' -printf '%s\n' | sort -n | tail -1)
+          [ -n "$bundle" ] || { echo "::error::The export holds no app code."; exit 1; }
+          {
+            echo "## Guilded app update for $STORE_VERSION ($MODE)"
+            echo ""
+            echo "- Store build $STORE_COMMIT"
+            if [ "$MODE" = "back" ]; then echo "- The store version's own code, nothing added"; else echo "- Plus $FILES files of ${CHANGE_FROM:0:8}..${CHANGE_TO:0:8}"; fi
+            echo "- Code: $(( bundle / 1024 )) KB before compression"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Send it
+        if: inputs.mode != 'check'
+        working-directory: mobile
+        env:
+          RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXPO_TOKEN=$(printf '%s' "$RAW_EXPO_TOKEN" | tr -d '\r\n\t ')
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::The EXPO_TOKEN repository secret is not set."; exit 1; fi
+          echo "::add-mask::$EXPO_TOKEN"
+          export EXPO_TOKEN
+          channel=production
+          if [ "$MODE" = "rehearsal" ]; then channel=app-rehearsal; fi
+          if [ "$MODE" != "back" ]; then
+            npx --yes "$EAS_CLI" update:list --branch production --limit 50 --json --non-interactive > "$RUNNER_TEMP/updates.json"
+            node -e '
+              const page = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).currentPage;
+              const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
+              if (!Array.isArray(page)) fail("Expo did not answer with the list of updates.");
+              const same = page.filter((u) => u.runtimeVersion === process.env.STORE_VERSION);
+              console.log(`${page.length} updates listed, ${same.length} for ${process.env.STORE_VERSION}`);
+              if (same.length && process.env.REPLACE !== "true") fail(`${process.env.STORE_VERSION} already has an update: ${same[0].message}`);
+            ' "$RUNNER_TEMP/updates.json"
+          fi
+          npx --yes "$EAS_CLI" update --channel "$channel" --environment production --platform android --non-interactive \
+            --message "Guilded $STORE_VERSION $MODE ${CHANGE_TO:0:8}" 2>&1 | tee "$RUNNER_TEMP/send.log"
+          id=$(sed -nE 's/^Android update ID +([0-9a-f-]{36}).*$/\1/p' "$RUNNER_TEMP/send.log" | head -1)
+          [ -n "$id" ] || { echo "::error::Expo gave no update id. Look at the project on expo.dev before sending again."; exit 1; }
+          echo "- Sent to the channel \`$channel\`: update \`$id\`" >> "$GITHUB_STEP_SUMMARY"
+          # Ask as a phone with this version does.
+          for attempt in 1 2 3 4 5 6; do
+            curl -sS --max-time 30 "https://u.expo.dev/$PROJECT_ID" -H 'expo-protocol-version: 1' -H 'expo-platform: android' \
+              -H "expo-runtime-version: $STORE_VERSION" -H "expo-channel-name: $channel" -H 'accept: multipart/mixed' > "$RUNNER_TEMP/served.txt" || true
+            if grep -qF "\"$id\"" "$RUNNER_TEMP/served.txt"; then
+              echo "- Expo serves it to phones on $STORE_VERSION" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Sent, but Expo does not serve it to phones on $STORE_VERSION yet. Look at it on expo.dev; don't send it twice."; exit 1

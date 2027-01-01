@@ -356,6 +356,18 @@ local function actionLabel(row)
   return string.format(L("Buy %d for %s"), row.qty or 1, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
+-- The first price and how far it moved, short enough for the last column: no copper from 1g, no silver from 100g (the hover
+-- text has the exact price), and no percentage over 999.
+local function firstPrice(copper)
+  if copper >= 1000000 then copper = math.floor(copper / 10000 + 0.5) * 10000
+  elseif copper >= 10000 then copper = math.floor(copper / 100 + 0.5) * 100 end
+  return "|cffb0b0b0" .. string.format(L("first %s"), ns.money(copper)) .. "|r"
+end
+local function priceMove(now, first)
+  local change = (now - first) / first
+  if change > 9.99 then return "|cff40c040>999%|r" end
+  return ns.trendText(change) or ""
+end
 -- New items the game hasn't loaded yet show as "item 123" until their name arrives.
 local namesWanted = {}
 ns.on("GET_ITEM_INFO_RECEIVED", function(id)
@@ -389,7 +401,8 @@ local function drawScan(kindOverride)
         hint = L("The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."),
         onClick = function() ns.toggleSniper() end }
       -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
-      local deals, fresh = ns.greatDeals(), ns.newItems()
+      local deals = ns.greatDeals()
+      local fresh, total, made = ns.newItems()
       -- Profit for the deals, the first price for the new items: with both, each part's own line carries its title.
       local both = #deals > 0 and #fresh > 0
       if #fresh > 0 then headers(both and "" or L("First price")) end
@@ -405,8 +418,9 @@ local function drawScan(kindOverride)
       end
       -- New on the auction house, from the companion's data: click one, or the first row for all.
       if #fresh > 0 then
-        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %d. Click here to search them all."), ns.NEW_DAYS, #fresh) .. "|r", c = partTitle(L("First price")),
-          hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click."),
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("New on the auction house, last %d days: %s. Click here to search them all."), ns.NEW_DAYS, total > #fresh and (#fresh .. " / " .. total) or tostring(total)) .. "|r", c = partTitle(L("First price")),
+          hint = L("Items never seen for sale on your auction house before, from the GoldCandle app. The search looks for one of each; every buy still needs your click.")
+            .. (total > #fresh and ("\n" .. string.format(L("What sells for the most gold comes first: %d of %d shown."), #fresh, total)) or "") .. "\n" .. string.format(L("Prices updated %s."), ns.ago(made)),
           onClick = function() ns.startShop(ns.newShopList(fresh)); ns.selectView("shop") end }
         for _, e in ipairs(fresh) do
           if not ns.itemInfo(e.id) then namesWanted[e.id] = true end
@@ -414,7 +428,7 @@ local function drawScan(kindOverride)
           if e.sold > 0 then lines[#lines + 1] = string.format(L("%d sold in the last 24 hours."), e.sold) end
           lines[#lines + 1] = L("Click to search it now.")
           data[#data + 1] = { id = e.id, name = qualityName(e.id), a = "x" .. e.qty, b = ns.money(e.min),
-            c = "|cffb0b0b0" .. string.format(L("first %s"), ns.money(e.first)) .. "|r  " .. (ns.trendText((e.min - e.first) / e.first) or ""), hint = table.concat(lines, "\n"),
+            c = firstPrice(e.first) .. "  " .. priceMove(e.min, e.first), hint = table.concat(lines, "\n"),
             onClick = function() ns.startShop(ns.newShopList({ e })); ns.selectView("shop") end }
         end
       end
@@ -2054,7 +2068,7 @@ local function build()
   newName:SetPoint("LEFT", import, "RIGHT", 14, 0)
   newName:SetAutoFocus(false)
   newName:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  local add = flatButton(window, L("New group"), 90, 22, function()
+  local add = flatButton(window, L("New group"), 104, 22, function()
     local path = ns.newGroup(newName:GetText())
     if path then newName:SetText(""); newName:ClearFocus(); groupOpen = path; ns.refresh() end
   end)
@@ -2647,6 +2661,9 @@ end)
 
 -- Mailbox -------------------------------------------------------------------------------------
 
+-- Room after the mail window's last tab: with a controller the game draws its RB hint there, 26 wide, over whatever stands
+-- beside the tab. It hid the first letter of "Remplir le courrier".
+local TAB_GAP = 30
 local mailButton
 function ns.refreshMail()
   if not mailButton then return end
@@ -2664,7 +2681,7 @@ ns.on("MAIL_SHOW", function()
   -- Beside the window's own tabs: left of the game's Open All it covered the Prev button.
   local tabs = MailFrame.numTabs or 2
   local lastTab = _G["MailFrameTab" .. tabs] or MailFrameTab2
-  if lastTab then mailButton:SetPoint("LEFT", lastTab, "RIGHT", 8, 0)
+  if lastTab then mailButton:SetPoint("LEFT", lastTab, "RIGHT", TAB_GAP, 0)
   elseif InboxFrame then mailButton:SetPoint("BOTTOM", InboxFrame, "BOTTOM", 0, 92)
   else mailButton:SetPoint("TOP", MailFrame, "BOTTOM", 0, -4) end
   mailButton:SetScript("OnEnter", function(self)
@@ -2681,10 +2698,11 @@ ns.on("MAIL_SHOW", function()
     local to, added = ns.fillMail()
     if added == nil then return end -- another character's items are attached: it said so
     if not to then ns.tell(L("Nothing in your bags to mail. Choose where groups go in the Mail tab, Banker."))
-    else ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, to)) end
+    else ns.mailHint(to); ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, to)) end
   end)
   setBackdrop(fill, { 0.30, 0.23, 0.05, 1 }, GOLD)
-  if SendMailFrame then fill:SetPoint("BOTTOMLEFT", SendMailFrame, "BOTTOMLEFT", 20, 96) else fill:SetPoint("TOP", MailFrame, "BOTTOM", 120, -4) end
+  -- The same place as Open all, which only shows on the inbox: on the page itself it covered the money boxes.
+  if SendMailFrame and lastTab then fill:SetPoint("LEFT", lastTab, "RIGHT", TAB_GAP, 0) else fill:SetPoint("TOP", MailFrame, "BOTTOM", 120, -4) end
   fill:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -2699,10 +2717,32 @@ ns.on("MAIL_SHOW", function()
   ns.refreshMail()
 end)
 
--- The mailbox's alt list: every other character with its role and professions, beside the mail window. A click goes
--- to the Send Mail page with that character's name and what is ready for it (grouped goods by role, reagents of crafts
+-- The mailbox's alt list: every other character with its role and professions, beside the mail window. A click fills
+-- the Send Mail page with that character's name and what is ready for it (grouped goods by role, reagents of crafts
 -- queued for it); right-click changes its role. You still press Send.
-local altPanel
+-- (0.9.0) GoldCandle never opens the Send Mail page itself. Pressing the game's tab from an addon marks the mail
+-- window's own state as the addon's, and the game then refuses to close the window ("GoldCandle has been blocked").
+-- From the inbox, the name waits until the player clicks Send Mail.
+local altPanel, waiting, hooked, hinted
+-- The Send Mail tab as the game writes it, in the game's own language.
+local function sendTabName()
+  local text = MailFrameTab2 and MailFrameTab2.GetText and MailFrameTab2:GetText()
+  return type(text) == "string" and text ~= "" and text or SENDMAIL or "Send Mail"
+end
+function ns.mailHint(name, waits)
+  if not altPanel then return end
+  hinted = not waits and name or nil
+  altPanel.hint:SetText(not name and "" or waits and "|cffd4b038" .. string.format(L("Now click \"%s\": %s"), sendTabName(), name) .. "|r" or string.format(L("To: %s"), name))
+end
+local function sendPageOpen() return not SendMailFrame or SendMailFrame:IsShown() end
+local function fillFor(name)
+  waiting = nil
+  local added = ns.fillMailFor(name)
+  if added == nil then ns.mailHint(); return end -- another character's items are attached: it said so
+  ns.mailHint(name)
+  if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, name))
+  else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), name)) end
+end
 local ALT_ROWS = 12
 function ns.refreshAltPanel()
   if not altPanel or not altPanel:IsShown() then return end
@@ -2724,7 +2764,7 @@ end
 local function buildAltPanel()
   if altPanel or not MailFrame then return end
   altPanel = CreateFrame("Frame", nil, MailFrame, "BackdropTemplate")
-  altPanel:SetSize(270, 46 + ALT_ROWS * 24)
+  altPanel:SetSize(270, 68 + ALT_ROWS * 24)
   altPanel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, 0)
   setBackdrop(altPanel)
   local title = altPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -2735,6 +2775,33 @@ local function buildAltPanel()
   altPanel.empty:SetWidth(250)
   altPanel.empty:SetJustifyH("LEFT")
   altPanel.empty:SetText(L("Log in once on each character so GoldCandle knows it."))
+  altPanel.hint = altPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  altPanel.hint:SetPoint("BOTTOMLEFT", 10, 10)
+  altPanel.hint:SetWidth(250)
+  altPanel.hint:SetJustifyH("LEFT")
+  -- The line goes when the box holds another name: typed by hand, or the game's own Reply. Looked at from here, because
+  -- nothing of GoldCandle may listen to the game's box (Mail.lua).
+  local since = 0
+  altPanel:SetScript("OnUpdate", function(_, elapsed)
+    since = since + (elapsed or 0)
+    if since < 0.3 then return end
+    since = 0
+    local box = SendMailNameEditBox
+    local text = hinted and box and box.GetText and box:GetText()
+    if text and not ns.secret(text) and text ~= ns.mailName(hinted) then ns.mailHint() end
+  end)
+  if SendMailFrame and MailFrameTab2 and not hooked then
+    hooked = true
+    -- Only the player's own click on the tab fills the waiting mail, once the game is done opening the page. The page
+    -- also opens for the game's Reply, which then writes the sender's name over ours: the items would be attached for
+    -- one character and addressed to someone else. Opened any other way, the waiting name is forgotten.
+    MailFrameTab2:HookScript("OnClick", function()
+      if waiting and sendPageOpen() and not ns.inCombat() then fillFor(waiting); ns.refreshAltPanel() end
+    end)
+    SendMailFrame:HookScript("OnShow", function()
+      if waiting then ns.after(0, function() if waiting and sendPageOpen() then waiting = nil; ns.mailHint() end end) end
+    end)
+  end
   altPanel.rows = {}
   for i = 1, ALT_ROWS do
     local b = flatButton(altPanel, "", 250, 22, nil)
@@ -2746,12 +2813,12 @@ local function buildAltPanel()
       if not row or ns.inCombat() then return end
       if button == "RightButton" then
         ns.cycleMailRole(row.name)
+      elseif sendPageOpen() then
+        fillFor(row.name)
       else
-        if MailFrameTab2 and MailFrameTab2.Click and not (SendMailFrame and SendMailFrame:IsShown()) then MailFrameTab2:Click() end
-        local added = ns.fillMailFor(row.name)
-        if added == nil then return end -- another character's items are attached: it said so
-        if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, row.name))
-        else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), row.name)) end
+        waiting = row.name
+        ns.mailHint(row.name, true)
+        ns.tell(string.format(L("Now click \"%s\": the mail for %s fills in by itself."), sendTabName(), row.name))
       end
       ns.refreshAltPanel()
     end)
@@ -2780,7 +2847,8 @@ ns.on("MAIL_SHOW", function()
   if altPanel then altPanel:Show(); ns.refreshAltPanel() end
 end)
 ns.on("BAG_UPDATE_DELAYED", function() ns.refreshAltPanel() end)
-ns.on("MAIL_SEND_SUCCESS", function() ns.after(0.5, ns.refreshAltPanel) end)
+ns.on("MAIL_SEND_SUCCESS", function() ns.mailHint(); ns.after(0.5, ns.refreshAltPanel) end)
+ns.on("MAIL_CLOSED", function() waiting = nil; ns.mailHint() end)
 
 -- The card after Open all: gold collected, sales and their real profit, items, expired, what is left; with the sale
 -- sound (GoldCandle's chime by default).

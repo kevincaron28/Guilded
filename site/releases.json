@@ -18,14 +18,34 @@
       "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.4.0"
     },
     "curseforge": {
-      "version": "10.1.0",
+      "version": "10.4.0",
       "stage": "release",
       "url": "https://www.curseforge.com/wow/addons/guilded",
       "editions": {
         "forever": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10383077",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10383078",
-          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10383079"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777283",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777284",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777285"
+        },
+        "classic-era": {
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777286",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777287",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777288"
+        },
+        "classic-tbc": {
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777289",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777290",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777291"
+        },
+        "classic-mists": {
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777292",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777293",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777294"
+        },
+        "retail": {
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777295",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777296",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777297"
         }
       }
     },

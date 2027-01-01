@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- small fakes of Discord */
 import { describe, expect, it, vi } from "vitest";
-import { asCommand, handleOfficerPanel, officerPanelMessage, officerSubjectMessage, OFFICER_PANEL_PREFIX, panelCommand, PANEL_SUBJECTS, PANEL_TOOLS } from "../src/commands/officer-panel.js";
+import { asCommand } from "../src/commands/officer-forms.js";
+import { handleOfficerPanel, officerPanelMessage, officerSubjectMessage, OFFICER_PANEL_PREFIX, panelCommand, PANEL_SUBJECTS, PANEL_TOOLS } from "../src/commands/officer-panel.js";
 import { commands } from "../src/commands/index.js";
 import { resolveCommand } from "../src/commands/router.js";
 import { messageProblem } from "./helpers/fake-discord.js";
@@ -56,14 +57,14 @@ describe("officer panel", () => {
   it("refuses anyone who is not an officer, and runs the command or opens the raid for an officer", async () => {
     const run = vi.fn(async () => undefined), open = vi.fn(async () => undefined);
     const deps = { db: {} as any, command: async () => ({ run, view: (pressed: any) => pressed }), open } as any;
-    const member = button({ isStringSelectMenu: () => false });
+    const member = button({ isModalSubmit: () => false, isStringSelectMenu: () => false });
     await handleOfficerPanel(member, deps);
     expect(run).not.toHaveBeenCalled();
     expect(member.reply).toHaveBeenCalled();
     const officer = { member: { permissions: { has: () => true }, roles: { cache: { some: () => true } } } };
-    await handleOfficerPanel(button({ ...officer, isStringSelectMenu: () => false }), deps);
+    await handleOfficerPanel(button({ ...officer, isModalSubmit: () => false, isStringSelectMenu: () => false }), deps);
     expect(run).toHaveBeenCalledTimes(1);
-    await handleOfficerPanel(button({ ...officer, customId: `${OFFICER_PANEL_PREFIX}g1:pick-raid`, values: ["r1"], isStringSelectMenu: () => true }), deps);
+    await handleOfficerPanel(button({ ...officer, customId: `${OFFICER_PANEL_PREFIX}g1:pick-raid`, values: ["r1"], isModalSubmit: () => false, isStringSelectMenu: () => true }), deps);
     expect((open.mock.calls[0] as any)[0].customId).toBe("offt:raid:r1:menu");
   });
 });

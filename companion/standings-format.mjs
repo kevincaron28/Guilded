@@ -358,6 +358,22 @@ export function raidCheckToLua(check) {
     ...players, "}, items = {", ...items, "} }"];
 }
 
+// (31 Dec 2026) Officers only: who of the next core raids' sign-ups sat out lately, for the addon's Raid page (Modules/FairBench.lua).
+// Players are { name, role T/H/D, class, raids sat out, raids recorded, "W" when on the waitlist now }; at most 4 raids of 20 players.
+// Nothing from an older bot, for a member, or with no core raid that has a history.
+export function fairBenchToLua(raids) {
+  const text = (value, max) => typeof value === "string" ? value.replace(/[|\p{Cc}]/gu, "").trim().slice(0, max) : "";
+  const whole = (value) => Number.isSafeInteger(value) && value > 0 ? value : 0;
+  const roles = (row) => ["T", "H", "D"].map((role) => `${role} = ${whole(row?.[role])}`).join(", ");
+  const rows = (Array.isArray(raids) ? raids : []).filter((raid) => raid && /^[A-Za-z0-9_-]{1,80}$/.test(String(raid.id ?? "")) && whole(raid.nights)).slice(0, 4);
+  if (!rows.length) return ["GuildedFairBench = nil"];
+  return ["GuildedFairBench = {", ...rows.flatMap((raid) => [
+    `  { id = ${luaString(raid.id)}, title = ${luaString(text(raid.title, 60))}, at = ${luaString(text(raid.at, 30))}, nights = ${whole(raid.nights)}, signed = { ${roles(raid.signed)} }, places = { ${roles(raid.places)} }, players = {`,
+    ...(Array.isArray(raid.players) ? raid.players : []).filter((row) => row && text(row.name, 40) && whole(row.benches)).slice(0, 20)
+      .map((row) => `    { ${luaString(text(row.name, 40))}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, "").slice(0, 20))}, ${whole(row.benches)}, ${whole(row.recorded)}, ${luaString(row.waiting === true ? "W" : "")} },`),
+    "  } },"]), "}"];
+}
+
 // (24 Dec 2026) Every member: the next raid's flasks and food for the addon's Raid supplies window (Modules/RaidSupplies.lua): how many are
 // needed, today's price, the crafters, how many this member brings (`mine`) and who else brings some. At most 12 items, 10 names each.
 export function raidSuppliesToLua(list, updatedAt) {
@@ -462,6 +478,9 @@ export function standingsToLua(data, shape = null) {
     "",
     "-- Officers only (24 Dec 2026): who of the next raid's signed-up players has no flask or food, what fits them, its price and the crafters.",
     ...raidCheckToLua(data.raidCheck),
+    "",
+    "-- Officers only (31 Dec 2026): who of the next core raids' sign-ups sat out lately (Modules/FairBench.lua).",
+    ...fairBenchToLua(data.fairBench),
     "",
     "-- (24 Dec 2026) Raid supplies: the flasks and food the next raid needs and who brings them (Modules/RaidSupplies.lua).",
     ...raidSuppliesToLua(data.raidSupplies, data.updatedAt),

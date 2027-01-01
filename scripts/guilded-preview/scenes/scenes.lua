@@ -96,6 +96,16 @@ scene("page-signups-calendar", page("Signups", function()
   for _, e in ipairs(NS.raidSignup.events()) do if e.calendarOnly then NS.raidSignup.open(e) end end
   db.calendarEvents = kept
 end))
+-- Who runs which version, before anybody was heard and with a guild on three versions (two pages, asked a moment ago).
+scene("page-versions", page("Officer tools", function() press("Who runs which version") end))
+scene("page-versions-heard", page("Officer tools", function()
+  local real = NS.addonVersion
+  NS.addonVersion = function() return "10.4.0" end
+  for i = 1, 22 do NS.addonCheck.heard(ROSTER[i][1], i % 5 == 0 and "10.2.1" or i % 3 == 0 and "10.3.0" or NS.addonVersion(), true) end
+  for i, row in ipairs(NS.addonCheck.model().rows) do if row.at and NS.getDb().addonVersions[row.name] then NS.getDb().addonVersions[row.name].at = NOW - (i % 4) * DAY end end
+  NS.addonCheck.ask(); NS.addonCheck.draw(); NS.addonVersion = real
+end))
+scene("page-versions-back", page("Officer tools", function() press("Back") end))
 -- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
 scene("page-standings-guild", page("Standings", function()
   local db = NS.getDb()
@@ -204,6 +214,21 @@ scene("popup-milestone", popup(function()
   NS.milestones.reach("dungeon:preview", "preview", { kind = "dungeon", value = 1, label = "Stratholme" }); NS.milestones.offer() end))
 -- An evening of loot: a running test raid, an open auction with bids, then the council on the next item.
 scene("page-raid-running", page("Raid", function() NS.commandHandlers["sim"]({ "start" }) end))
+-- The fair bench under the raid night check: two core raids, more damage dealers than places, one of them waiting again.
+local function benchPage(press2)
+  return page("Raid", function()
+    local function iso(at) return date("%Y-%m-%dT%H:%M:%SZ", at) end
+    local function row(i, role, out, of, now) return { ROSTER[i][1], role, ROSTER[i][2], out, of, now or "" } end
+    GuildedFairBench = {
+      { id = "b1", title = "Hyjal Summit", at = iso(NOW + 2 * DAY), nights = 8, signed = { T = 2, H = 4, D = 9 }, places = { T = 2, H = 3, D = 6 },
+        players = { row(3, "D", 3, 8, "W"), row(6, "D", 2, 7), row(9, "H", 1, 8), row(12, "D", 1, 5, "W") } },
+      { id = "b2", title = "Chillhowl 10", at = iso(NOW + 5 * DAY), nights = 4, signed = { T = 2, H = 2, D = 5 }, places = { T = 2, H = 2, D = 6 }, players = {} } }
+    NS.fairBench.at = 1; NS.fairBench.refresh()
+    if press2 then press("Next raid") end
+  end)
+end
+scene("page-raid-bench", benchPage())
+scene("page-raid-bench-none", benchPage(true))
 scene("page-loot-bids", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" }); NS.simulateBids() end))
 -- The same evening with a long list, a real raid's names and notes: two pages of bids, one of them waiting for its second press.
 scene("page-loot-bids-long", page("Loot", function() NS.commandHandlers["bid"]({ "start", "40", "Lionheart", "Helm" })

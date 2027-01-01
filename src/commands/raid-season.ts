@@ -4,6 +4,7 @@ import { prisma } from "../database.js";
 import { asLang, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
 import { csvBuffer } from "../services/exports.js";
+import { MemberAnswerError } from "../services/member-answer.js";
 import { resolveNotifyChannel } from "../services/notify.js";
 import { createRaidCoreService } from "../services/raid-core.js";
 import {
@@ -81,9 +82,9 @@ function windowOf(season: RaidSeason | null, lang: Lang): Window {
   return { name: lang === "fr" ? `${DEFAULT_DAYS} derniers jours` : `Last ${DEFAULT_DAYS} days`, from: new Date(Date.now() - DEFAULT_DAYS * 86_400_000), until: null };
 }
 
-function requireOfficer(interaction: ChatInputCommandInteraction): void {
+function requireOfficer(interaction: ChatInputCommandInteraction, lang: Lang): void {
   if (!interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
-    throw new Error("Only Officers and Guild Masters can see or change raid attendance seasons.");
+    throw new MemberAnswerError(lang === "fr" ? "Seuls les officiers et le maître de guilde peuvent voir ou changer les saisons de raid." : "Only Officers and Guild Masters can see or change raid attendance seasons.");
   }
 }
 
@@ -114,14 +115,14 @@ export async function refreshSeasonSummary(discordGuild: DiscordGuild | null, gu
 
 // /lead season: with a name, starts a season (closing the one before); alone, lists them.
 export async function executeRaidSeason(interaction: ChatInputCommandInteraction, guildId: string): Promise<void> {
-  requireOfficer(interaction);
   const settings = await guildService.getSettings(guildId);
   const lang = asLang(settings?.language);
+  requireOfficer(interaction, lang);
   const say = (en: string, fr: string) => (lang === "fr" ? fr : en);
   const name = interaction.options.getString("name");
   const start = interaction.options.getString("start");
   if (!name) {
-    if (start) throw new Error("Give the new season a name too.");
+    if (start) throw new MemberAnswerError(say("Give the new season a name too.", "Donne aussi un nom à la nouvelle saison."));
     const seasons = await prisma.raidSeason.findMany({ where: { guildId }, orderBy: { startsAt: "desc" }, take: 15 });
     await interaction.reply({
       content: seasons.length
@@ -133,8 +134,8 @@ export async function executeRaidSeason(interaction: ChatInputCommandInteraction
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const season = await startSeason(prisma, {
-    guildId, name, createdBy: interaction.user.id,
-    startsAt: start ? parseSeasonStart(start, settings?.timezone ?? "America/Toronto") : new Date()
+    guildId, name, createdBy: interaction.user.id, lang,
+    startsAt: start ? parseSeasonStart(start, settings?.timezone ?? "America/Toronto", lang) : new Date()
   });
   const posted = await refreshSeasonSummary(interaction.guild, guildId);
   await interaction.editReply({
@@ -147,13 +148,13 @@ export async function executeRaidSeason(interaction: ChatInputCommandInteraction
 // /lead history: the season's attendance for officers, as a summary plus the full grid in a
 // file; or one player's raids. Only the officer who asked sees it.
 export async function executeRaidHistory(interaction: ChatInputCommandInteraction, guildId: string): Promise<void> {
-  requireOfficer(interaction);
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const settings = await guildService.getSettings(guildId);
   const lang = asLang(settings?.language);
+  requireOfficer(interaction, lang);
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const wanted = interaction.options.getString("season");
   const season = wanted ? await findSeason(prisma, guildId, wanted) : await seasonAt(prisma, guildId);
-  if (wanted && !season) throw new Error(`No raid season "${wanted}". See /lead season.`);
+  if (wanted && !season) throw new MemberAnswerError(lang === "fr" ? `Aucune saison de raid « ${wanted} ». Vois /lead season.` : `No raid season "${wanted}". See /lead season.`);
   const coreName = interaction.options.getString("core");
   const core = coreName ? await createRaidCoreService(prisma).byIdOrName(guildId, coreName) : null;
   const window = windowOf(season, lang);

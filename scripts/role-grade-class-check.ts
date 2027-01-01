@@ -118,6 +118,7 @@ function sample(): void {
 
 // ---- This season, from the database ----
 
+const without = (row: Record<string, unknown>, ...names: string[]) => Object.fromEntries(Object.entries(row).filter(([name]) => !names.includes(name)));
 async function live(): Promise<void> {
   const { createPrismaClient } = await import("../src/database.js");
   const { currentSeasonStart, loadRoleBoard, oneCopyPerClear, characterKeyOf } = await import("../src/services/role-grades.js");
@@ -147,7 +148,7 @@ async function live(): Promise<void> {
     const after = gradeRuns(runs), before = gradeRunsV3(runs);
     const graded = (grades: ReadonlyMap<string, { grade: number; of: number; classOf?: number }>) => ({ ...database, officialSeason: database.officialSeason, guildSettings: database.guildSettings, publicProfileHidden: database.publicProfileHidden, character: database.character, webCharacter: database.webCharacter, deviceCharacter: database.deviceCharacter,
       dungeonRunPlayer: { findMany: async (args: { where: Record<string, unknown>; select: Record<string, unknown> }) => {
-        const { roleGrade: _grade, roleGradeOf: _of, ...where } = args.where, { roleGradeClassOf: _class, ...select } = args.select;
+        const where = without(args.where, "roleGrade", "roleGradeOf"), select = without(args.select, "roleGradeClassOf");
         const found = await database.dungeonRunPlayer.findMany({ where, select } as never) as unknown as { character: string; run: { runRef: string } }[];
         return found.flatMap((row) => { const grade = grades.get(gradeKey(gradedBy.get(row.run.runRef) ?? row.run.runRef, row.character)); return grade && grade.of >= ROLE_GRADE_RULES.minCohort ? [{ ...row, roleGrade: grade.grade, roleGradeClassOf: grade.classOf ?? null }] : []; });
       } } }) as unknown as Parameters<typeof loadRoleBoard>[0];

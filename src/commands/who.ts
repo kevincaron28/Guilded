@@ -52,7 +52,7 @@ export async function executeWho(interaction: ChatInputCommandInteraction): Prom
       .setDescription(lines.join("\n").slice(0, 3600) + ([...trust.values()].includes("reported") ? `\n-# ${tx(lang, REPORTED_HINT)}` : ""))
       .addFields(
         { name: "EP / GP / PR", value: `${standing.ep} / ${standing.gp} / ${standing.pr.toFixed(3)}`, inline: true },
-        { name: tx(lang, "Attendance (30 days)"), value: rate === undefined ? tx(lang, "no raids recorded") : `${Math.round(rate * 100)}%`, inline: true },
+        { name: tx(lang, "Attendance (30 days)"), value: rate === undefined ? tx(lang, "no raids recorded") : `${Math.round(rate.rate * 100)}% (${rate.raids} raid(s))`, inline: true },
         { name: "Discord", value: `<@${found.member.discordUserId}>`, inline: true }
       )],
     allowedMentions: { parse: [] }

@@ -75,8 +75,8 @@ export const FR_MEMBER_TEXT: Record<string, string> = {
   "Only EPGP officers can view someone else's history.": "Seuls les officiers EPGP peuvent voir l'historique d'un autre joueur.",
   "No EPGP recorded.": "Aucun EPGP enregistré.",
   "under min EP": "sous le EP minimum",
-  "Ranked by merit = PR x attendance over the last 30 days. Ledger is unaffected.": "Classé par mérite = PR x présence des 30 derniers jours. Le registre n'est pas touché.",
-  "Att = attendance over the last 30 days (Present = 1, Late = 0.5).": "Prés = présence des 30 derniers jours (Présent = 1, En retard = 0,5).",
+  "Ranked by merit = PR x attendance over the last 30 days (raids they were recorded in). Ledger is unaffected.": "Classé par mérite = PR x présence des 30 derniers jours (raids où leur présence a été notée). Le registre n'est pas touché.",
+  "Att = attendance over the last 30 days (Present = 1, Late = 0.5) and the raids they were recorded in.": "Prés = présence des 30 derniers jours (Présent = 1, En retard = 0,5) et nombre de raids où elle a été notée.",
   "PR = EP / (GP + {base} base GP).": "PR = EP / (GP + {base} GP de base).",
   "Under {min} EP: listed last.": "Sous {min} EP : listé en dernier.",
   // Raid leader errors

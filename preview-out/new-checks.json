@@ -32,8 +32,8 @@
   "lang": "en",
   "width": 390,
   "overflow": 0,
-  "height": 7254,
-  "wide": 1
+  "height": 7273,
+  "wide": 0
  },
  {
   "tag": "new",
@@ -41,7 +41,7 @@
   "lang": "en",
   "width": 390,
   "overflow": 0,
-  "height": 2930,
+  "height": 2900,
   "wide": 1
  },
  {
@@ -77,8 +77,8 @@
   "lang": "fr",
   "width": 390,
   "overflow": 0,
-  "height": 7580,
-  "wide": 1
+  "height": 7600,
+  "wide": 0
  },
  {
   "tag": "new",
@@ -86,7 +86,7 @@
   "lang": "fr",
   "width": 390,
   "overflow": 0,
-  "height": 3297,
+  "height": 3190,
   "wide": 1
  },
  {
@@ -122,7 +122,7 @@
   "lang": "en",
   "width": 1280,
   "overflow": 0,
-  "height": 3956,
+  "height": 4023,
   "wide": 0
  },
  {
@@ -131,7 +131,7 @@
   "lang": "en",
   "width": 1280,
   "overflow": 0,
-  "height": 2493,
+  "height": 2490,
   "wide": 0
  },
  {
@@ -167,7 +167,7 @@
   "lang": "fr",
   "width": 1280,
   "overflow": 0,
-  "height": 4223,
+  "height": 4290,
   "wide": 0
  },
  {
@@ -176,7 +176,7 @@
   "lang": "fr",
   "width": 1280,
   "overflow": 0,
-  "height": 2519,
+  "height": 2516,
   "wide": 0
  }
 ]

@@ -735,6 +735,25 @@ local function buildEpgpPage(page)
     "Opens the Guilded window on its Loot page. The guild window has no Loot tab.")
 end
 
+-- Opens the list of items still to hand over (Modules/Trades.lua); on every page where an officer awards loot. How many wait stands
+-- on the button: the lines that said so under the Loot page lay on the window's own message line.
+local function tradesButton(page, x, y)
+  local b = tip(at(newButton(page, "To hand over", 120, function() if ns.trades then ns.trades.open() end end), page, x, y),
+    "Items that went to somebody else than the player who carries them, with a Trade button each.")
+  ui.tradeButtons = ui.tradeButtons or {}
+  table.insert(ui.tradeButtons, { button = b, page = page })
+  return b
+end
+local function countTrades()
+  local open = ns.loot and ns.loot.openTrades and #ns.loot.openTrades() or 0
+  if ui.tradeCount == open then return end
+  ui.tradeCount = open
+  for _, t in ipairs(ui.tradeButtons or {}) do
+    t.button:SetText(L("To hand over") .. (open > 0 and " (" .. open .. ")" or ""))
+    fitButton(t.button); settleRows(t.page)
+  end
+end
+
 -- Loot: GP bidding on an item, or giving it directly at a set price.
 local function buildLootPage(page)
   at(newLabel(page, "Item (click the box, then shift-click the item)"), page, 0, 0)
@@ -807,6 +826,7 @@ local function buildLootPage(page)
 
   -- Epic items seen dropping (Loot.lua): one click starts each the way this core decides loot.
   at(newLabel(page, L("Dropped this raid"), "GameFontNormalSmall"), page, 0, -342)
+  tradesButton(page, 220, -336)
   ui.dropRows = {}
   for i = 1, 4 do
     local y = -358 - (i - 1) * 20
@@ -820,8 +840,6 @@ local function buildLootPage(page)
   end
   ui.dropEmpty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -362)
   ui.dropEmpty:SetWidth(PAGE_WIDTH)
-  ui.tradeText = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -440)
-  ui.tradeText:SetWidth(PAGE_WIDTH)
 end
 
 -- Guild calendar, both ways with Discord (Modules/Calendar.lua). Creating an event is done from
@@ -965,10 +983,12 @@ local function buildReservePage(page)
     local text = itemText()
     if text then run("reserve roll " .. text) end
   end), page, 0, -110), true)
-  forModule("reserve", at(newButton(page, "Award to selected Player", 170, function()
+  local award = forModule("reserve", at(newButton(page, "Award to selected Player", 170, function()
     local text, name = itemText(), needPlayer()
     if text and name then run("reserve award " .. name .. " " .. text) ui.reserveItemBox:SetText("") end
   end), page, 176, -110), true)
+  local trades = forModule("reserve", tradesButton(page, 352, -110), true)
+  if trades.ClearAllPoints then trades:ClearAllPoints(); trades:SetPoint("LEFT", award, "RIGHT", 6, 0) end
 
   ui.reserveStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -146)
   ui.reserveStatus:SetWidth(PAGE_WIDTH)
@@ -1018,6 +1038,7 @@ local function buildCouncilPage(page)
     run("council award")
     ui.councilItemBox:SetText("")
   end), page, 166, -134)
+  tradesButton(page, 292, -134)
   -- Another officer's council shows in the rows below with a Vote button each (the host counts the votes).
   ui.councilRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
     { gp = function() return ui.councilGpBox:GetText() end, awarded = function() ui.councilItemBox:SetText("") end })
@@ -2651,8 +2672,8 @@ refresh = function()
         end
       end
       ui.dropEmpty:SetText(#drops == 0 and L("Nothing yet: epic items that drop while you are in a raid show here.") or "")
-      ui.tradeText:SetText(ns.loot.tradesText and ns.loot.tradesText() or "")
     end
+    countTrades()
     -- Keep the bid countdown moving while bidding is open.
     local auction = moduleOn("bidding") and ns.bidding and ns.bidding.current
     if auction and auction.open and not ui.bidTickPending and C_Timer then

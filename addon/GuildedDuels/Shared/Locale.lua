@@ -9,7 +9,10 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  -- Trade button: the pages that open the list.
+  -- Trade button for items still to hand over (Modules/Trades.lua).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
@@ -332,7 +335,10 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  -- Trade button: the pages that open the list.
+  -- Trade button for items still to hand over (Modules/Trades.lua).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
@@ -967,7 +973,10 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Items to hand over (Modules/Trades.lua): cleared when either of the two has the addon, or by the Done button.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  -- Trade button: the pages that open the list.
+  -- Trade button for items still to hand over (Modules/Trades.lua).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
   ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",

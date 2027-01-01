@@ -317,8 +317,10 @@ function M.events()
     if raid.id ~= "" and not raid.id:find("^discord:") then
       local link, game
       -- (11 Dec 2026) A raid the bot made from an in-game event names that event (gref).
+      -- The one that stands for it now: the core's own event of a private raid, the guild's while an officer recruits.
+      local stands = ns.calendar.standsFor
       for _, event in ipairs(scan) do
-        if event.botRaidId == raid.id or (raid.gref and tostring(event.ref) == raid.gref) then link, game = event.ref, event.me end
+        if (event.botRaidId == raid.id and (not stands or stands(event, raid))) or (raid.gref and tostring(event.ref) == raid.gref) then link, game = event.ref, event.me end
       end
       local stamp = M.stampOf(raid)
       local shared = ns.signupSync and ns.signupSync.answersFor and ns.signupSync.answersFor(raid.id) or nil

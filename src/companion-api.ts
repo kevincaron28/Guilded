@@ -796,7 +796,9 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(Object.keys(groupPosts).length ? { groupPosts } : {}),
       publicRaids: { raids: pilotRaids } },
     // (9.3.5) A new or changed result card changes the stamp too, so a card that arrives after its run was acknowledged is fetched and written.
-    stampOnly: { botRaids, runCards, cancelledRaids },
+    // (31 Dec 2026) Recruit and Stop recruiting too: the raid moves between the guild's list and the core's, and a guildmate without the
+    // companion takes an officer's list only when it is newer.
+    stampOnly: { botRaids, runCards, cancelledRaids, privateRaids: [...privateIds].sort() },
     // publicRaids.fetchedAt is filled in by the feed and is not part of the ETag (the addon expires vacancies after 10 minutes; the feed refreshes it at least every 5).
     volatileFetchedAt: ["publicRaids"]
   };

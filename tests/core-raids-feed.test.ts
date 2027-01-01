@@ -101,4 +101,19 @@ describe("a private core raid in the companion feed", () => {
     expect(out.raids).toEqual(["private", "open"]);
     raids = before;
   });
+
+  // 31 Dec 2026: a guildmate without the companion takes an officer's list only when its time is newer, so Recruit and Stop recruiting move it.
+  it("gives the guild's list a new time when an officer recruits, and again when recruiting stops", async () => {
+    const { standingsParts } = await import("../src/companion-api.js");
+    const { markGuildChanged } = await import("../src/services/standings-feed.js");
+    const stampOf = async () => {
+      markGuildChanged("g1");
+      return JSON.stringify((await standingsParts({ id: "g1", discordId: "d1" }, { memberId: "boss", actorId: "a-boss", officer: true })).stampOnly?.["privateRaids"]);
+    };
+    expect(await stampOf()).toBe('["private"]');
+    const before = raids;
+    raids = raids.map((row) => row.id === "private" ? { ...row, recruitingAt: new Date() as never } : row);
+    expect(await stampOf()).toBe("[]");
+    raids = before;
+  });
 });

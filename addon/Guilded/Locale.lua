@@ -8,6 +8,12 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
+  ["recruiting closed"] = "recrutement ferm\195\169",
+  ["whoever made it"] = "la personne qui l'a cr\195\169\195\169",
+  ["Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."] = "Le recrutement pour %s est arr\195\170t\195\169, mais toute la guilde voit encore son \195\169v\195\169nement. Guilded l'efface quand %s est en ligne, ou supprime-le dans le calendrier.",
+  ["Recruiting for %s stopped: delete its guild event (right-click it in the calendar)."] = "Le recrutement pour %s est arr\195\170t\195\169 : supprime son \195\169v\195\169nement de guilde (clic droit dans le calendrier).",
+  ["Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."] = "Le recrutement pour %s est arr\195\170t\195\169 : son \195\169v\195\169nement de guilde ne nomme plus le raid. Le core garde son propre \195\169v\195\169nement.",
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   ["Not on Discord yet: it goes there after your next /reload or logout."] = "Pas encore sur Discord : \195\167a y va apr\195\168s ton prochain /reload ou ta d\195\169connexion.",
   ["Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out."] = "Pas encore sur Discord : \195\167a y va quand un officier qui a l\226\128\153app Guilded fait /reload ou se d\195\169connecte.",
@@ -1801,6 +1807,12 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
+  ["recruiting closed"] = "Suche beendet",
+  ["whoever made it"] = "wer ihn erstellt hat",
+  ["Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."] = "Die Suche f\195\188r %s ist beendet, aber die ganze Gilde sieht den Termin noch. Guilded leert ihn, sobald %s online ist, oder l\195\182sche ihn im Kalender.",
+  ["Recruiting for %s stopped: delete its guild event (right-click it in the calendar)."] = "Die Suche f\195\188r %s ist beendet: L\195\182sche den Gildentermin (Rechtsklick im Kalender).",
+  ["Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."] = "Die Suche f\195\188r %s ist beendet: Der Gildentermin nennt den Schlachtzug nicht mehr. Der Core beh\195\164lt seinen eigenen Termin.",
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   ["Not on Discord yet: it goes there after your next /reload or logout."] = "Noch nicht auf Discord: Es geht nach deinem n\195\164chsten /reload oder Logout dorthin.",
   ["Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out."] = "Noch nicht auf Discord: Es geht dorthin, sobald ein Offizier mit der Guilded-App /reload macht oder sich ausloggt.",
@@ -5161,6 +5173,12 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Recruiting for a core raid and the game's calendar (31 Dec 2026)
+  ["recruiting closed"] = "cupo cerrado",
+  ["whoever made it"] = "quien lo cre\195\179",
+  ["Recruiting for %s stopped, but the whole guild still sees its event. Guilded clears it when %s is online, or delete it in the calendar."] = "El reclutamiento para %s termin\195\179, pero toda la hermandad a\195\186n ve su evento. Guilded lo vac\195\173a cuando %s est\195\169 en l\195\173nea, o b\195\179rralo en el calendario.",
+  ["Recruiting for %s stopped: delete its guild event (right-click it in the calendar)."] = "El reclutamiento para %s termin\195\179: borra su evento de hermandad (clic derecho en el calendario).",
+  ["Recruiting for %s stopped: its guild event no longer names the raid. The core keeps its own event."] = "El reclutamiento para %s termin\195\179: su evento de hermandad ya no nombra la banda. El core conserva su propio evento.",
   -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   ["Not on Discord yet: it goes there after your next /reload or logout."] = "A\195\186n no est\195\161 en Discord: llega despu\195\169s de tu pr\195\179ximo /reload o al salir.",
   ["Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out."] = "A\195\186n no est\195\161 en Discord: llega cuando un oficial con la app Guilded haga /reload o salga.",

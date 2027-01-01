@@ -1,4 +1,5 @@
 import type { BracketedRules } from "./dungeon-november-rules.js";
+import { displayCharacterName } from "./character-display.js";
 import { ONE_REALM, oneRowPerPlayer, saysNoRealm } from "./one-row.js";
 import type { LeaderRun } from "./public-leaderboard.js";
 import { characterId, characterScores, type ScoreRow } from "./public-score.js";
@@ -39,7 +40,7 @@ export function joinImpactLines(impact: JoinImpact, top: number | null = null): 
   for (const bracket of [...new Set(shown.map((player) => player.bracket))].sort().reverse()) {
     lines.push("", `## Levels ${bracket}`, "| Player | Rows today (place) | One row | Place |", "|---|---|---|---|",
       ...shown.filter((player) => player.bracket === bracket).map((player) =>
-        `| ${player.character} | ${player.rows.map((row) => `${row.points} (${row.rank})`).join(" + ")} | ${player.points} | ${player.rows[0]!.rank} -> ${player.rank} |`));
+        `| ${displayCharacterName({ name: player.character })} | ${player.rows.map((row) => `${row.points} (${row.rank})`).join(" + ")} | ${player.points} | ${player.rows[0]!.rank} -> ${player.rank} |`));
   }
   return lines;
 }

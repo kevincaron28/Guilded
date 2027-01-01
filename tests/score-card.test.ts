@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { drawable, scoreCardResponse } from "../src/services/score-card.js";
 import { createLeaderboardPages, prismaLeaderboardStore, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { createWebApp } from "../src/services/web-app.js";
+import { HIDDEN_MARK } from "../src/services/profile-privacy.js";
 import { memoryWebStore } from "./helpers/memory-web-store.js";
 
 const NOW = new Date("2026-11-10T20:00:00Z");
@@ -55,6 +56,17 @@ describe("shareable dungeon cards", () => {
     expect((await f.request("/leaderboards/run/r1/card.png"))?.status).toBe(404);
     expect((await f.request("/leaderboards/run/r1/card.png", "HEAD"))?.status).toBe(404);
     expect((await f.request("/leaderboards/character/K%C3%A9vin-Forever/card.png"))?.status).toBe(404);
+  });
+  it("keeps a hidden profile hidden on the run card, in the reader's language", async () => {
+    const people = ["Ana", "Bo", "Cy", "Di"].map((character) => ({ ...run.players[0]!, character }));
+    const card = async (fifth: string) => {
+      const party: LeaderRun = { ...run, players: [...people, { ...run.players[0]!, character: "~hidden-r1-4", displayName: fifth, hidden: true }] };
+      const store = { run: async () => party, runs: async () => [party], characterRuns: async () => [], guilds: async () => [], guildRuns: async () => [], guildRoster: async () => [] } as unknown as LeaderboardStore;
+      const pages = createLeaderboardPages({ store, personal: null, now: () => NOW, cacheMs: 0 });
+      const app = createWebApp({ store: memoryWebStore().store, auth: null, allows: () => true, postApplication: async () => null, routes: [pages.route], now: () => NOW });
+      return (await app.respond({ method: "GET", path: "/leaderboards/run/r1/card.png", query: new URLSearchParams("lang=fr"), headers: {} }))?.binaryBody;
+    };
+    expect(await card(HIDDEN_MARK)).toEqual(await card("Joueur masqué"));
   });
   it("returns no image for unknown routes and uses the unrated label instead of a fabricated score", async () => {
     const f = fixture();

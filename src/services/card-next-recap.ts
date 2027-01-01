@@ -115,7 +115,7 @@ export async function renderGenericCard(card: ScoreCard, fit = false): Promise<B
     fit, type: "achievement", emblem: "star", label: labelOf(card), title: card.title,
     hero: lead?.value ?? card.subtitle, heroColor: lead ? TONE[lead.accent ?? "gold"] : undefined, heroNote: lead ? [lead.label, lead.note].filter(Boolean).join(" · ") : undefined,
     tiles: rest.slice(0, 4).map((s) => ({ value: s.value, label: s.note ? `${s.label} · ${s.note}` : s.label, color: TONE[s.accent ?? "gold"] })),
-    sections: rows.length ? [{ title: card.rowsLabel, rows }] : [],
+    sections: rows.length ? [{ title: card.rowsLabel, rows, moreLabel: card.moreLabel, wrap: true }] : [],
     ...(strip ? { strip } : {}),
     ...(card.portrait ? { portrait: Buffer.from(card.portrait, "base64") } : {}), ...(card.rank ? { chip: { text: card.rank.label, color: card.rank.color } } : {}),
     art: await painting(card.backdrop)

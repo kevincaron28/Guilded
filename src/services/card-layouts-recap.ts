@@ -11,7 +11,8 @@ import type { RenderedCard } from "./card-layouts-next.js";
  *  - renderBarsCard: banner, bars (classes, one segment per level band) on the left, tiles (professions, figures) on the right.
  */
 export interface BodyRow { name: string; color?: string | undefined; sub?: string | undefined; right?: string | undefined; rightColor?: string | undefined; /** Inner markup of a 64 x 64 badge. */ icon?: string | undefined }
-export interface BodySection { title?: string | undefined; rows: BodyRow[]; /** Rows not shown by the caller, drawn as "+N <moreLabel>". */ more?: number | undefined; moreLabel?: string | undefined; /** Relative column width (default 1). */ weight?: number | undefined }
+export interface BodySection { title?: string | undefined; rows: BodyRow[]; /** Rows not shown by the caller, drawn as "+N <moreLabel>". */ more?: number | undefined; moreLabel?: string | undefined; /** Relative column width (default 1). */ weight?: number | undefined;
+  /** A lone list that is longer than its panel continues in a second one instead of being cut. */ wrap?: boolean | undefined }
 export interface BodyTile { value: string; label: string; color?: string | undefined }
 export interface BodyCardSpec {
   type: AccentKey; emblem: EmblemKind; label: string; title: string;
@@ -134,13 +135,14 @@ export function renderBodyCard(spec: BodyCardSpec): Promise<RenderedCard> {
       }
       y += 78 + 12; end = y;
     }
-    const sections = (spec.sections ?? []).filter((s) => s.rows.length || s.more).slice(0, 3);
+    const asked = (spec.sections ?? []).filter((s) => s.rows.length || s.more).slice(0, 3);
+    const sections = asked.length === 1 && asked[0]!.wrap ? wrapSection(asked[0]!, bottom - y - 50) : asked;
     if (sections.length) {
       const gap = 24, weights = sections.map((s) => s.weight ?? 1), total = weights.reduce((a, b) => a + b, 0);
       const widths = weights.map((w) => Math.floor(((FULL_W - gap * (sections.length - 1)) * w) / total));
       const titled = sections.some((s) => s.title), header = titled ? 42 : 8, avail = bottom - y - header - 8;
       const icons = sections.some((s) => s.rows.some((r) => r.icon)), withSub = sections.some((s) => s.rows.some((r) => r.sub));
-      const minPitch = icons || withSub ? 64 : 44, capacity = Math.max(1, Math.floor(avail / minPitch));
+      const minPitch = icons || withSub ? ROW_TALL : ROW_SHORT, capacity = Math.max(1, Math.floor(avail / minPitch));
       // A section longer than the room shows its first rows and one "+N more" row; the rest were already counted by the caller.
       const prepared = sections.map((s) => {
         let rows = s.rows, more = s.more ?? 0;
@@ -173,6 +175,24 @@ export function renderBodyCard(spec: BodyCardSpec): Promise<RenderedCard> {
     const done = await finishWithLayers(c, spec.art, extra);
     return height >= CARD_H ? done : { ...done, png: await sharp(done.png).extract({ left: 0, top: 0, width: CARD_W, height }).png().toBuffer() };
   })();
+}
+
+/** Room one row needs: with a line under the name or an icon, or the name alone. */
+const ROW_TALL = 64, ROW_SHORT = 44;
+/**
+ * One list that is longer than its panel (a party of five beside the run's figures) continues in a second panel. A list too long for two
+ * panels drops the line under each name, and what still does not fit is counted in a last "+N" row: a name is never left out silently.
+ */
+function wrapSection(section: BodySection, avail: number): BodySection[] {
+  const fits = (rows: BodyRow[]) => Math.max(1, Math.floor(avail / (rows.some((r) => r.icon || r.sub) ? ROW_TALL : ROW_SHORT)));
+  let rows = section.rows, more = section.more ?? 0;
+  const lines = () => rows.length + (more ? 1 : 0);
+  if (lines() <= fits(rows)) return [section];
+  if (lines() > 2 * fits(rows)) rows = rows.map((r) => ({ ...r, sub: undefined }));
+  const room = fits(rows);
+  if (lines() > 2 * room) { const keep = Math.max(1, 2 * room - 1); more += rows.length - keep; rows = rows.slice(0, keep); }
+  const left = Math.min(room, Math.ceil(lines() / 2));
+  return [{ ...section, rows: rows.slice(0, left), more: undefined }, { rows: rows.slice(left), ...(more ? { more, moreLabel: section.moreLabel } : {}) }];
 }
 
 async function drawRow(c: CardCanvas, r: BodyRow, x: number, y: number, w: number, pitch: number, zebra: boolean): Promise<void> {

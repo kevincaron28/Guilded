@@ -8,11 +8,9 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 
 | Open | State | Waits for | Next step |
 | --- | --- | --- | --- |
-| The bot runs 60653579; main is 71a36f48, every check green | Allowed by Kevin on 1 January | WoW closed on his PC | Back up, `git pull`, `redeploy-oracle.bat`. Right when the guild page lists each dungeon once (#2139) and a hidden player is gone from old runs (#2138) |
-| This pull request (#2145) | Ready, tests pass | Kevin's yes, then one more bot update | Merge, redeploy |
+| The bot runs 322d1924, all of 1 January's work in it | Updated 1 January, 10:40 AM, no errors in its log | Nothing | One look: the guild page lists each dungeon once (#2139), a hidden player is gone from old runs (#2138) |
 | Officer and loot parts after 10.4.0: #2085, #2087, #2088, #2090, #2091, #2093, #2095, #2099, #2107, #2108, #2112, and the season score fix #2111 | Built, drafts, in one test build (5044ccb7) | The check in the game (`/guilded check` runs most of it) | If it passes: merge, then a release as in [docs/V10_4_0_RELEASE_ACCEPTANCE.md](docs/V10_4_0_RELEASE_ACCEPTANCE.md) |
 | 10.4.0 on the Microsoft Store | Sent 31 December | Microsoft | Nothing, unless they refuse it |
-| Package updates: #2143 (tsx) | The robot's, its checks decide | A green run | Merge when green. Phone app packages only when Expo allows them |
 | Role grades, again with more runs | Live since 1 January (#2124) | About 10 January | Look at the grades page; the limits are in `src/services/role-grades.ts` |
 | Boss skips, measured again | Season 3 scoring is merged, not switched on | About 20 January | `season-rules-change.ts --kill-shares` (WS16) |
 | **Season 3, 27 January 2027, 23:00 UTC.** It does not start by itself | Scoring merged (#1980, #2012) | Kevin, between 20 and 27 January | In Discord: `/guilded-season season2-review`, then `/guilded-season season2-activate date:2027-01-27` |
@@ -20,8 +18,8 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 | AdSense review (EW5) | The fix is live since 24 December | About 14 January, on Kevin's word | Ask for a review in AdSense |
 | Trash Pull goes public | 1.3.5 approved by Google, held | Kevin, 7 January | Publish in Play Console, ads test mode off, the kcaron.top button to "Get it". Before it: his test purchase, the art look, the ad ID screenshot |
 | Trash Pull 1.3.6 (#2096, #2121), War Banner pack (#2102) | Built, drafts | After 7 January; the pack 2 February | Merge, build, send to Google |
-| Trash Pull shop (64 pieces) and the weekly crypt race | The shop is built and hidden; the race is only planned | 2 February and 8 February, Kevin's yes | `docs/plans/TRASH_PULL_ROADMAP.md` and `docs/plans/CRYPT_RUSH.md` |
-| Videos V2 (raid night check) and V3 (raid supplies) | Made in English and French, drawn screens | Two screenshots from a real raid night, then Kevin's yes to post | Put them in `source/shots/` of the video folder and run `promo.py` again |
+| Trash Pull shop (#2146, 64 pieces) and the weekly crypt race | The shop is built, a draft on top of 1 January's main; the race is only planned | After 7 January; the sale 2 February, the race 8 February; each Kevin's yes | `docs/plans/TRASH_PULL_ROADMAP.md` and `docs/plans/CRYPT_RUSH.md`. Merge order: #2096, #2121, #2102, then #2146 |
+| Videos V2 (raid night check) and V3 (raid supplies) | Made in English and French, drawn screens | Two screenshots from a real raid night, then Kevin's yes to post | Put them in `scripts/promo-video/shots/` and run `python3 scripts/promo-video/promo.py check en out.mp4` (and `supplies`, `fr`) again; needs Python with Pillow and numpy, and ffmpeg |
 | Hardcore: video V5 and duels to the death (HC2) | Not started | Hardcore realms, 4 to 11 February | Needs a real Hardcore character |
 | Pictures of the features page (WS6) | Not started | The game, with real data and names hidden | Retake, replace in `site/images/addon` |
 | The hosted bot on a brand new server (OM6), a Battle.net sign-in test, top.gg and discordbotlist | Not started | Kevin's accounts | |

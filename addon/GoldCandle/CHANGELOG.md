@@ -1,4 +1,4 @@
-# Next version (not released)
+# GoldCandle 0.9.1 beta (1 January 2027)
 
 - **Open all and Fill mail stand clear of the controller hint.** With a controller, the game draws its RB hint right after the mail window's last tab. It hid the first letter of Fill mail in French.
 - **New group** has more room for its French label.

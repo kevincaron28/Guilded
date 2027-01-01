@@ -1,6 +1,18 @@
 # Changelog
 
-## 10.4.0 — prepared 31 December 2026
+## 10.5.0 — prepared 1 January 2027
+
+Fixes from the in-game test of 1 January with two accounts, and what was merged since 10.4.0. Migrations: 20270517090000_open_raids_leaders_only, 20270518090000_raid_planned_end and 20270519120000_role_grade_class. Each adds one column; the live bot already has them (322d1924 and later). Release notes: docs/V10_5_0_RELEASE_NOTES.md. Checks: docs/V10_5_0_RELEASE_ACCEPTANCE.md.
+
+Addon: A sign-up that would replace another of your characters names it and asks for a second click. Same for Can't and Lead (#2168). The raid night check matches characters with a first and a last name. Before, it matched nobody on WoW Forever (#2168). Fair bench on the officers' Raid page: who sat out in the core's last eight raids, and which roles have more sign-ups than places. Advice only (#2116). Needs the new companion. "Who runs which version" on Officer, Tools: old versions first, a button to ask the guild, and the names to copy (#2115). A guild's raids no longer come back after you leave it. A raid does not end while an item is open. Runs saved by several group members show once. The Groups page names its Post a group button, and `/guilded groups` opens it (#2168). Roster, Buff coverage, the bottom message, Crafting's count and the dates on the raid pages are easier to read (#2168).
+
+Companion: Every WoW account on the PC is listed by its characters. A second account is found by itself but sends nothing until you press Add, and Not mine is remembered. First setup asks which account is yours when it finds several (#2169). Says who joined the group you lead and copies `/invite Name`, ready to paste. Advanced page, Group invites, turns it off (#2164). Carries the fair bench list to officers (#2116). Electron updated (#1918).
+
+Bot: Raids take an end time and any date, in every place that asks for one (#2089). Core schedules ask morning or evening when it is not clear (#2131). Setup has a switch that keeps open raids to Raid Leaders; it is off. A click made before a character was linked no longer replaces an active sign-up of the member's other character (#2168). One attendance percentage everywhere, over the raids a member was recorded in (#2163). Role grades compare players with their own class, and say so (#2124). Automatic posts on one screen, and less to type for officers (#2118). Officer lists answer in French on French servers (#2119). The setup reminder reaches every unfinished server once (#2120). A server the owner removed stays removed (#2078). For the phone app: open raids, raid supplies, best runs, gank log and guild health (#2156, #2157, #2165, #2166). Website: boss times on run pages (#2150), whole names and best runs on player pages, each dungeon once per guild (#2139), every player named on run cards (#2171), "tu" on the French leaderboards (#2128), hidden profiles also hide old spellings (#2138).
+
+Store: a new companion build is needed (10.5.0.0).
+
+## 10.4.0 — 31 December 2026 (prepared 31 December)
 
 Raid nights in the game, everything held since 24 December, and the fixes of two in-game tests. Migrations: 20270515093000_goldcandle_guild_prices, 20270515100000_raid_supply_offers, 20270515110000_rules_role, 20270515130000_core_raids_private, 20270515120000_name_link, 20270516100000_honors_cleanup, 20270516110000_recap_channel, 20270516120000_honors_awards_channel, 20270516130000_core_strategies and 20270516140000_setup_half_reminder. All only add, except that core_raids_private also sets every existing raid core to members only. The live bot already runs 08d06b4a of 28 December, so check there first. Release notes: docs/V10_4_0_RELEASE_NOTES.md. Checks: docs/V10_4_0_RELEASE_ACCEPTANCE.md.
 

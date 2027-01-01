@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestByDungeon, bestRunIndex, cw, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
+import { bestByDungeon, bestRunIndex, cw, dungeonBests, leadBracket, runUrl, topPercent, websiteSearchUrl, winRate } from "./characterView";
 import type { CharacterRun, DuelRecord } from "./characterData";
 
 const run = (dungeon: string, points: number | null, durationSec: number): CharacterRun => ({ dungeon, bracket: null, points, durationSec, endedAt: "2026-12-20T10:00:00Z" });
@@ -12,6 +12,11 @@ describe("character page", () => {
     expect(leadBracket({ ...standing, brackets: [] })).toBeNull();
     expect(leadBracket(null)).toBeNull();
   });
+  it("links a run to its page, and nothing without an id", () => {
+    expect(runUrl("https://guildedwow.com", "abc-123", "fr")).toBe("https://guildedwow.com/leaderboards/run/abc-123?lang=fr");
+    expect(runUrl("https://guildedwow.com", undefined, "en")).toBeNull();
+    expect(runUrl("https://guildedwow.com", "../admin", "en")).toBeNull();
+  });
   it("turns a rank into a top percent", () => {
     expect(topPercent(12, 100)).toBe(12);
     expect(topPercent(1, 1000)).toBe(1);
@@ -20,6 +25,13 @@ describe("character page", () => {
   it("keeps the best points and fastest time per dungeon", () => {
     const bests = bestByDungeon([run("Mines", 10, 900), run("Mines", 30, 1200), run("Crypt", null, 500), run("Mines", null, 700)]);
     expect(bests).toEqual([{ dungeon: "Mines", points: 30, fastest: 700 }, { dungeon: "Crypt", points: null, fastest: 500 }]);
+  });
+  it("takes the season's best per dungeon from the server, and the newest runs only from an older one", () => {
+    const standing = { season: "S2", brackets: [], runs: [run("Mines", 10, 900)] };
+    expect(dungeonBests(standing)).toEqual([{ dungeon: "Mines", points: 10, fastest: 900 }]);
+    expect(dungeonBests({ ...standing, bests: [{ dungeon: "Crypt", points: null, durationSec: 500 }, { dungeon: "Mines", points: 42, durationSec: 1100 }] }))
+      .toEqual([{ dungeon: "Mines", points: 42, fastest: 1100, sameRun: true }, { dungeon: "Crypt", points: null, fastest: 500, sameRun: true }]);
+    expect(dungeonBests(null)).toEqual([]);
   });
   it("finds the best run", () => {
     expect(bestRunIndex([run("a", 5, 1), run("b", 20, 1), run("c", null, 1)])).toBe(1);

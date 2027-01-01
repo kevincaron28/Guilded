@@ -632,7 +632,7 @@ describe("leaderboard and personal pages", () => {
   // The five leaderboard upgrades on the phone (Kevin, 31 December 2026): new answers, asked for by name, in the website's own words.
   it("gives the phone the runs a score adds up and the easiest next points only with ?detail=1", async () => {
     const { request } = setup();
-    type Detail = { player: { brackets: { key: string; points: number; counted?: { runId: string; dungeon: string; points: number; durationSec: number }[] }[]; next?: string | null } };
+    type Detail = { player: { brackets: { key: string; points: number; counted?: { runId: string; dungeon: string; points: number; durationSec: number }[] }[]; next?: string | null; bests?: { dungeon: string; points: number | null; durationSec: number }[] } };
     const ask = async (extra: string) => JSON.parse((await request("GET", `/leaderboards/boards.json?lang=en&player=Kev${extra}`)).body) as Detail;
     const plain = await ask("");
     expect("next" in plain.player).toBe(false);
@@ -646,7 +646,14 @@ describe("leaderboard and personal pages", () => {
     const page = (await request("GET", "/leaderboards/character/Kev?lang=en")).body;
     expect(detailed.player.next).toBeTruthy();
     expect(page).toContain(detailed.player.next!);
-    expect(JSON.parse((await request("GET", "/leaderboards/boards.json?player=Nobody%20Here&detail=1")).body).player).toEqual({ brackets: [], runs: [], next: null });
+    expect(JSON.parse((await request("GET", "/leaderboards/boards.json?player=Nobody%20Here&detail=1")).body).player).toEqual({ brackets: [], runs: [], next: null, bests: [] });
+    // The best run of every dungeon of the season, one row each, not only of the ten newest runs.
+    expect("bests" in plain.player).toBe(false);
+    const bests = detailed.player.bests!;
+    expect(new Set(bests.map((row) => row.dungeon)).size).toBe(bests.length);
+    const counted = detailed.player.brackets.flatMap((row) => row.counted!);
+    for (const row of bests) expect(row).toHaveProperty("runId");
+    for (const run of counted) expect(bests.find((row) => row.dungeon === run.dungeon)?.points ?? 0).toBeGreaterThanOrEqual(run.points);
   });
 
   it("gives the phone one dungeon's runs, each one once, with its score in words", async () => {

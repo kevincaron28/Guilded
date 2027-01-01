@@ -8,9 +8,11 @@ import type { Lang } from "../i18n";
 export interface CountedRun { runId: string; dungeon: string; points: number; durationSec: number }
 /** `counted`: the runs the score adds up, best first (asked for with detail=1; missing from an older server). */
 export interface BracketRank { key: string; name: string; rank: number; points: number; of: number; counted?: CountedRun[] }
-export interface CharacterRun { dungeon: string; bracket: string | null; points: number | null; durationSec: number; endedAt: string }
+export interface CharacterRun { runId?: string; dungeon: string; bracket: string | null; points: number | null; durationSec: number; endedAt: string }
 /** `next`: the easiest next points, in the website's own sentence; null when nothing can add any or the season is over. */
-export interface DungeonStanding { season: string; brackets: BracketRank[]; runs: CharacterRun[]; next?: string | null }
+export interface DungeonStanding { season: string; brackets: BracketRank[]; runs: CharacterRun[]; next?: string | null;
+  /** The best run of every dungeon and wing of the season (asked for with detail=1; missing from an older server). */
+  bests?: { runId?: string; dungeon: string; points: number | null; durationSec: number }[] }
 export interface DuelRecord { rank: number | null; rating: number; wins: number; losses: number; streak: number; bestStreak: number; ranked: boolean; lastDuelAt: string | null }
 
 const obj = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -27,8 +29,9 @@ export function parseStanding(body: unknown): DungeonStanding | null {
     season: str(data.season) ?? "",
     brackets: arr(player.brackets).flatMap((raw) => { const b = obj(raw); return b && str(b.key) && num(b.rank) > 0 ? [{ key: str(b.key)!, name: str(b.name) ?? str(b.key)!, rank: num(b.rank), points: num(b.points), of: num(b.of),
       ...(Array.isArray(b.counted) ? { counted: b.counted.flatMap((entry) => { const c = obj(entry); return c && str(c.dungeon) ? [{ runId: str(c.runId) ?? "", dungeon: str(c.dungeon)!, points: num(c.points), durationSec: num(c.durationSec) }] : []; }) } : {}) }] : []; }),
-    runs: arr(player.runs).flatMap((raw) => { const r = obj(raw); return r && str(r.dungeon) && str(r.endedAt) ? [{ dungeon: str(r.dungeon)!, bracket: str(r.bracket), points: typeof r.points === "number" ? r.points : null, durationSec: num(r.durationSec), endedAt: str(r.endedAt)! }] : []; }),
-    ...("next" in player ? { next: str(player.next) } : {})
+    runs: arr(player.runs).flatMap((raw) => { const r = obj(raw); return r && str(r.dungeon) && str(r.endedAt) ? [{ ...(str(r.runId) ? { runId: str(r.runId)! } : {}), dungeon: str(r.dungeon)!, bracket: str(r.bracket), points: typeof r.points === "number" ? r.points : null, durationSec: num(r.durationSec), endedAt: str(r.endedAt)! }] : []; }),
+    ...("next" in player ? { next: str(player.next) } : {}),
+    ...(Array.isArray(player.bests) ? { bests: player.bests.flatMap((raw) => { const b = obj(raw); return b && str(b.dungeon) ? [{ ...(str(b.runId) ? { runId: str(b.runId)! } : {}), dungeon: str(b.dungeon)!, points: typeof b.points === "number" ? b.points : null, durationSec: num(b.durationSec) }] : []; }) } : {})
   };
 }
 

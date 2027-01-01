@@ -13,7 +13,11 @@ export function topPercent(rank: number, of: number): number | null {
   return Math.min(100, Math.max(1, Math.ceil((rank / of) * 100)));
 }
 
-export interface DungeonBest { dungeon: string; points: number | null; fastest: number }
+export interface DungeonBest { dungeon: string; points: number | null; fastest: number; runId?: string; /** `fastest` is the time of that best run itself. */ sameRun?: true }
+const bestFirst = (a: DungeonBest, b: DungeonBest) => (b.points ?? -1) - (a.points ?? -1) || a.dungeon.localeCompare(b.dungeon);
+/** The server's own list covers the whole season; an older server sends the ten newest runs only, and those are all there is to go by. */
+export const dungeonBests = (standing: DungeonStanding | null): DungeonBest[] =>
+  standing?.bests ? standing.bests.map((best) => ({ dungeon: best.dungeon, points: best.points, fastest: best.durationSec, ...(best.runId ? { runId: best.runId } : {}), sameRun: true as const })).sort(bestFirst) : bestByDungeon(standing?.runs ?? []);
 /** One line per dungeon: the best points (null when no run there was rated) and the fastest time, best points first. */
 export function bestByDungeon(runs: CharacterRun[]): DungeonBest[] {
   const map = new Map<string, DungeonBest>();
@@ -24,8 +28,12 @@ export function bestByDungeon(runs: CharacterRun[]): DungeonBest[] {
     if (points !== null && (seen.points === null || points > seen.points)) seen.points = points;
     if (run.durationSec > 0 && (seen.fastest <= 0 || run.durationSec < seen.fastest)) seen.fastest = run.durationSec;
   }
-  return [...map.values()].sort((a, b) => (b.points ?? -1) - (a.points ?? -1) || a.dungeon.localeCompare(b.dungeon));
+  return [...map.values()].sort(bestFirst);
 }
+
+/** A run's page on the website: the party, role grades, damage and healing, and its picture to share. Null without an id (older server). */
+export const runUrl = (origin: string, runId: string | undefined, lang: Lang): string | null =>
+  runId && /^[A-Za-z0-9._~:-]{1,200}$/.test(runId) ? `${origin}/leaderboards/run/${encodeURIComponent(runId)}?lang=${lang}` : null;
 
 export const RUN_ROWS = 5;
 /** The index of the run with the most points, or -1 when none was rated. */
@@ -54,6 +62,9 @@ export const CHAR_WORDS = {
   next: { en: "Easiest next points", fr: "Prochains points les plus faciles" },
   top: { en: "Top {n}%", fr: "Top {n} %" },
   bests: { en: "BEST AT EACH DUNGEON", fr: "MEILLEUR PAR DONJON" },
+  openRun: { en: "Open this run: party, role grade, damage and a picture to share", fr: "Ouvrir ce donjon : groupe, note de rôle, dégâts et image à partager" },
+  tapRun: { en: "Tap a run for its party, role grades and a picture to share.", fr: "Touche un donjon pour voir le groupe, les notes de rôle et une image à partager." },
+  inTime: { en: "in {time}", fr: "en {time}" },
   fastest: { en: "fastest {time}", fr: "plus rapide {time}" },
   bestRun: { en: "Best run", fr: "Meilleur donjon" },
   showAll: { en: "Show all ({n})", fr: "Tout voir ({n})" },

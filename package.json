@@ -89,7 +89,7 @@
     "fengari": "^0.1.5",
     "fflate": "^0.8.4",
     "marked": "^18.4.4",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "tsx": "^4.23.16",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.77.0",

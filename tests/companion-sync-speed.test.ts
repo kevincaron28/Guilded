@@ -213,6 +213,9 @@ describe("companion engine with a newer bot", () => {
     writeFileSync(game.file, savedFile);
     const bot = newerBot({ ledger: ["addon:qg:Kev-1-1"] });
     vi.stubGlobal("fetch", bot.fetch);
+    // The engine sets its next poll only once its real file work is done. On a busy machine that can come after the clock was
+    // moved, and a clock moved too early never reaches that poll: move it again until the poll has run.
+    const nextPoll = (check: () => void) => vi.waitFor(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); check(); }, { timeout: 6000 });
     const writes = vi.fn();
     const errors: string[] = [];
     const engine = createEngine({ watchFile: game.file, realm: "R", uploadUrl: "https://bot.test/api/v1/addon-imports", guildDiscordId: "1", companionCredential: "x".repeat(43) }, {
@@ -235,24 +238,23 @@ describe("companion engine with a newer bot", () => {
       // A change on the bot reaches the addon folder by the next poll. This fake bot answers "nothing new" at once instead of
       // holding the request, so the engine is in its quiet backoff (25 Nov 2026): at most 5 minutes between polls.
       bot.bump();
-      await vi.advanceTimersByTimeAsync(5 * 60_000);
       // The engine announces a write only after BOTH files and its ETag are ready.
       // Polling the main file used to observe the rename before the refresh finished,
       // then overwrite it while the worker was still writing GuildedData.
-      await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(2), { timeout: 6000 });
+      await nextPoll(() => expect(writes).toHaveBeenCalledTimes(2));
       expect(readFileSync(game.standings, "utf8")).toContain("ep = 20");
       expect(readFileSync(join(game.data, "Standings.lua"), "utf8")).toContain("ep = 20");
       // An addon update replaced Standings.lua with the empty one it ships: written again.
       const beforeRepair = bot.calls.length;
       writeFileSync(game.standings, "GuildedStandings = { updatedAt = nil, baseGp = 0, players = {} }\n");
-      await vi.advanceTimersByTimeAsync(5 * 60_000);
-      await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(3), { timeout: 6000 });
+      await nextPoll(() => expect(writes).toHaveBeenCalledTimes(3));
       expect(readFileSync(game.standings, "utf8")).toContain("ep = 20");
       // The first poll after the damage notices it and fetches the full answer once.
       const after = bot.calls.slice(beforeRepair);
-      const forced = after.findIndex((call) => call.since === null);
+      const forced = bot.calls.findIndex((call, index) => index >= beforeRepair && call.since === null);
       expect(forced).toBeGreaterThan(0);
-      expect(after.slice(forced - 1, forced + 1)).toEqual([
+      // The poll that noticed may already have been on its way when the file was replaced.
+      expect(bot.calls.slice(forced - 1, forced + 1)).toEqual([
         { url: "/api/v1/standings", since: '"v2"', wait: "12" },
         { url: "/api/v1/standings", since: null, wait: null }
       ]);

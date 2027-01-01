@@ -147,7 +147,7 @@ end
 
 -- Role and class numbers of a merged list. Only "S" rows fill the roles; tentative and waitlist are counted apart.
 function M.counts(rows)
-  local counts = { T = 0, H = 0, D = 0, melee = 0, ranged = 0, maybe = 0, wait = 0, classes = {} }
+  local counts = { T = 0, H = 0, D = 0, melee = 0, ranged = 0, maybe = 0, wait = 0, unknown = 0, classes = {} }
   for _, row in ipairs(rows or {}) do
     if row.status == "M" then counts.maybe = counts.maybe + 1
     elseif row.status == "W" then counts.wait = counts.wait + 1
@@ -155,7 +155,7 @@ function M.counts(rows)
       local letter = LETTER_OF[row.role] or "D"
       counts[letter] = counts[letter] + 1
       if letter == "D" and row.kind == "M" then counts.melee = counts.melee + 1 elseif letter == "D" and row.kind == "R" then counts.ranged = counts.ranged + 1 end
-      if row.class and row.class ~= "" then counts.classes[row.class] = (counts.classes[row.class] or 0) + 1 end
+      if row.class and row.class ~= "" then counts.classes[row.class] = (counts.classes[row.class] or 0) + 1 else counts.unknown = counts.unknown + 1 end
     end
   end
   return counts
@@ -182,6 +182,8 @@ function M.classText(counts)
   table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.file < b.file end)
   local parts = {}
   for _, item in ipairs(list) do parts[#parts + 1] = className(item.file) .. " " .. item.n end
+  -- So the numbers add up to the sign-ups.
+  if #parts > 0 and (counts.unknown or 0) > 0 then parts[#parts + 1] = string.format(L("%d of unknown class"), counts.unknown) end
   return table.concat(parts, DOT)
 end
 
@@ -446,6 +448,16 @@ function M.answer(entry, status, role, extra)
   end
   if M.refreshView then M.refreshView() end
   return true
+end
+
+-- A sign-up or answer of this character that the companion still has to send (the window's left bar says so).
+function M.hasUnsent()
+  if type(GuildedStandings) ~= "table" then return false end -- no companion: nothing here sends it
+  local d = db()
+  for _, answer in pairs(d and d.signupAnswers or {}) do
+    if type(answer) == "table" and short(answer.name) == me() and not ns.util.listKnowsClick(answer, standingsStamp(), GRACE) then return true end
+  end
+  return false
 end
 
 -- Old answers are dropped (a raid is long over).

@@ -86,8 +86,8 @@ end
 local function listedHere(id)
   local units = 0
   for _, a in ipairs(ns.ownedAuctions or {}) do
-    local aid = a.itemKey and a.itemKey.itemID
-    if aid == id and (a.status or 0) == 0 then units = units + (a.quantity or 1) end
+    -- The list readOwnedAuctions makes: active auctions only, as { id, qty }.
+    if a.id == id then units = units + (a.qty or 1) end
   end
   return units
 end

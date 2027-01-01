@@ -42,7 +42,7 @@ function M.raids()
   return out
 end
 
-function M.headline(raid) return raid.title .. DOT .. (ns.util.whenText(raid.at) or "?") end
+function M.headline(raid) return raid.title .. DOT .. (type(raid.at) == "number" and ns.util.dayText(raid.at) or ns.util.whenText(raid.at) or "?") end
 
 function M.summary(raid)
   if #raid.players == 0 then return string.format(L("None of the sign-ups sat out in this core's last %d raids."), raid.nights) end

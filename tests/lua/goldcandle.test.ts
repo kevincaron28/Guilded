@@ -3282,6 +3282,30 @@ describe("GoldCandle and the Forever API reference", () => {
       expect(s.chat().join("\n")).toContain("No GoldCandle app prices for this character's");
     });
 
+    it("shows the newest lowest price in the tooltip, whoever saw it", () => {
+      setup();
+      run(data());
+      run(`NS.house().prices[4306] = { m = 1500, min = 1500, seen = NOW - 19 * 3600, lastSample = NOW - 19 * 3600 }`);
+      const low = () => run(`for _, l in ipairs(NS.tooltipLines(4306)) do if l[1] == "Lowest listed" then return l[2] end end`);
+      expect(low()).toContain("GoldCandle app");
+      run(`NS.house().prices[4306].seen = NOW - 60`);
+      expect(low()).not.toContain("GoldCandle app");
+    });
+
+    it("counts the auctions saved at the last visit before the auction house is opened", () => {
+      setup();
+      run(`NS.ownedAuctions = nil; NS.char().listings = { at = NS.now(), list = { { id = 2589, q = 5, exp = NS.now() + 60 }, { id = 2592, q = 1 }, { id = 2592, q = 1, exp = NS.now() - 60 } } }`);
+      expect(run(`return NS.todayStats().auctions`)).toBe("2");
+      run(`NS.ownedAuctions = {}`);
+      expect(run(`return NS.todayStats().auctions`)).toBe("0");
+    });
+
+    it("does not say TSM was imported when TSM holds nothing", () => {
+      setup(`TradeSkillMasterDB = { ["p@Default@userData@groups"] = {}, ["p@Default@userData@items"] = {} }`);
+      expect(s.chat().join("\n")).not.toContain("TSM can be disabled");
+      expect(run(`return tostring(GoldCandleDB.settings.importedTSM) .. "," .. tostring(GoldCandleDB.settings.starterDone ~= nil)`)).toBe("nil,true");
+    });
+
     it("saves the house for the companion and says what it loaded", () => {
       setup();
       run(`SlashCmdList.GOLDCANDLE("market")`);

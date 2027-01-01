@@ -63,6 +63,19 @@ describe("util.placeBeside", () => {
     expect(s!.run(`local a, b = GuildedRosterAdmin, GuildedPanel; return tostring(a.l >= b.l and a.l + a.w <= b.l + b.w and a.b >= b.b and a.b + a.h <= b.b + b.h)`)).toBe("true");
   });
 
+  it("covering the page, a window that fills it reaches the main window's corner, and is its own size again beside it", () => {
+    setup();
+    s!.run(`UIParent.GetWidth = function() return 1500 end
+      GuildedPanel = fake(100, 50, 1300, 900, true); GuildedPanel.guildedMenu = { x = 200, y = 60 }
+      GuildedRosterAdmin = fake(0, 0, 720, 580, false); GuildedRosterAdmin.guildedFillPage = { 720, 580 }
+      function GuildedRosterAdmin:SetSize(w, h) self.w, self.h = w, h end`);
+    const box = () => s!.run(`NS.util.placeBeside(GuildedRosterAdmin); local a = GuildedRosterAdmin; return string.format("%d,%d,%d,%d", a.l, a.b, a.w, a.h)`);
+    expect(box()).toBe("300,50,1100,840");
+    expect(box()).toBe("300,50,1100,840");
+    s!.run(`GuildedPanel.w = 600`);
+    expect(box()).toBe("708,370,720,580");
+  });
+
   it("with the main window and Roster admin filling the width, goes over the main window and keeps Roster admin visible (9.5.4)", () => {
     setup();
     s!.run(`GuildedPanel = fake(60, 300, 590, 600, true); GuildedRosterAdmin = fake(660, 400, 520, 430, true); GuildedPromotionPanel = fake(0, 0, 480, 400, false)

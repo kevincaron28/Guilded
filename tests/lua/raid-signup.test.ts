@@ -438,3 +438,21 @@ describe("RaidSignup.lua: one sign-up per player, asked before another character
     expect(other(`GuildedStandings.players = { { name = "Bea", account = "" }, { name = "Kev", account = "" } }`)).toBe("none");
   });
 });
+
+describe("RaidSignup.lua: what waits for the companion, and classes that add up", () => {
+  it("knows a click the companion has not sent", () => {
+    const s = withSignup("table.remove(GuildedRaids[1].signups)");
+    const unsent = () => s.run(`return tostring(NS.raidSignup.hasUnsent())`);
+    expect(unsent()).toBe("false");
+    s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "ACCEPTED", "DPS")`);
+    expect(unsent()).toBe("true");
+    s.run(`GuildedStandings = nil`);
+    expect(unsent()).toBe("false");
+  });
+
+  it("counts the sign-ups of unknown class", () => {
+    const s = withSignup();
+    expect(s.run(`return NS.raidSignup.classText(NS.raidSignup.counts({ { status = "S", role = "HEALER", class = "PRIEST" }, { status = "S", role = "DPS" }, { status = "M", role = "DPS" } }))`))
+      .toMatch(/^Priest 1 .* 1 of unknown class$/);
+  });
+});

@@ -131,7 +131,15 @@ function ns.todayStats()
   local ready, readyQty = 0, 0
   for id, f in pairs(ns.bagItems(function(id) return ns.groupOf(id) ~= nil end)) do ready, readyQty = ready + 1, readyQty + f.qty end
   out.ready, out.readyQty = ready, readyQty
-  out.auctions = #(ns.ownedAuctions or {})
+  -- Before the auction house is opened, the list saved at the last visit (less what has run out since).
+  if ns.ownedAuctions then out.auctions = #ns.ownedAuctions
+  else
+    local saved = ns.char().listings
+    out.auctions = 0
+    for _, a in ipairs(type(saved) == "table" and type(saved.list) == "table" and saved.list or {}) do
+      if not a.exp or a.exp > ns.now() then out.auctions = out.auctions + 1 end
+    end
+  end
   out.fullScan = ns.house().lastFullScan
   return out
 end

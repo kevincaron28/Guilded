@@ -512,6 +512,8 @@ local function cancelSession()
   changed()
 end
 
+council.cancel = cancelSession
+
 -- Picks up a session saved before a /reload (see persist above).
 function council.restore()
   local d = ns.getDb and ns.getDb()

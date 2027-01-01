@@ -211,7 +211,10 @@ function ns.firstRunSetup()
   if ownGroups(db) or next(db.items) then db.settings.starterDone = ns.now(); return end
   if type(TradeSkillMasterDB) == "table" and not db.settings.importedTSM and ns.previewTSM and ns.commitTSM then
     local plan = ns.previewTSM()
-    if plan and ns.commitTSM(plan) then
+    -- (1 January 2027) TSM installed but never set up for this account holds nothing: no import, and the starter list follows.
+    local r, found = plan and plan.result or {}, 0
+    for _, field in ipairs({ "groups", "items", "rules", "sales", "buys", "expired", "cancelled", "customPrices" }) do found = found + (tonumber(r[field]) or 0) end
+    if found > 0 and ns.commitTSM(plan) then
       db.settings.starterDone = ns.now()
       ns.tell(L("Your TradeSkillMaster groups, rules and history are in GoldCandle. TSM can be disabled."))
       return

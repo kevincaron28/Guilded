@@ -16,7 +16,7 @@ function ns.openRosterAdmin()
   if window then window:Show(); place(window); return end
   local f = CreateFrame("Frame", "GuildedRosterAdmin", UIParent, "BasicFrameTemplateWithInset")
   ns.skinned("frame", f, "dialog", { strip = true })
-  window = f; f:SetSize(720, 580); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true)
+  window = f; f.guildedFillPage = { 720, 580 }; f:SetSize(720, 580); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
   f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)

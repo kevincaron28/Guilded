@@ -1,0 +1,182 @@
+[
+ {
+  "tag": "new",
+  "name": "tanks",
+  "lang": "en",
+  "width": 390,
+  "overflow": 0,
+  "height": 4928,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "healers",
+  "lang": "en",
+  "width": 390,
+  "overflow": 0,
+  "height": 5170,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "dps",
+  "lang": "en",
+  "width": 390,
+  "overflow": 0,
+  "height": 7978,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "player",
+  "lang": "en",
+  "width": 390,
+  "overflow": 0,
+  "height": 7254,
+  "wide": 1
+ },
+ {
+  "tag": "new",
+  "name": "run",
+  "lang": "en",
+  "width": 390,
+  "overflow": 0,
+  "height": 2930,
+  "wide": 1
+ },
+ {
+  "tag": "new",
+  "name": "tanks",
+  "lang": "fr",
+  "width": 390,
+  "overflow": 0,
+  "height": 5462,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "healers",
+  "lang": "fr",
+  "width": 390,
+  "overflow": 0,
+  "height": 5787,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "dps",
+  "lang": "fr",
+  "width": 390,
+  "overflow": 0,
+  "height": 8851,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "player",
+  "lang": "fr",
+  "width": 390,
+  "overflow": 0,
+  "height": 7580,
+  "wide": 1
+ },
+ {
+  "tag": "new",
+  "name": "run",
+  "lang": "fr",
+  "width": 390,
+  "overflow": 0,
+  "height": 3297,
+  "wide": 1
+ },
+ {
+  "tag": "new",
+  "name": "tanks",
+  "lang": "en",
+  "width": 1280,
+  "overflow": 0,
+  "height": 3047,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "healers",
+  "lang": "en",
+  "width": 1280,
+  "overflow": 0,
+  "height": 3233,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "dps",
+  "lang": "en",
+  "width": 1280,
+  "overflow": 0,
+  "height": 5212,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "player",
+  "lang": "en",
+  "width": 1280,
+  "overflow": 0,
+  "height": 3956,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "run",
+  "lang": "en",
+  "width": 1280,
+  "overflow": 0,
+  "height": 2493,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "tanks",
+  "lang": "fr",
+  "width": 1280,
+  "overflow": 0,
+  "height": 3124,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "healers",
+  "lang": "fr",
+  "width": 1280,
+  "overflow": 0,
+  "height": 3310,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "dps",
+  "lang": "fr",
+  "width": 1280,
+  "overflow": 0,
+  "height": 5289,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "player",
+  "lang": "fr",
+  "width": 1280,
+  "overflow": 0,
+  "height": 4223,
+  "wide": 0
+ },
+ {
+  "tag": "new",
+  "name": "run",
+  "lang": "fr",
+  "width": 1280,
+  "overflow": 0,
+  "height": 2519,
+  "wide": 0
+ }
+]

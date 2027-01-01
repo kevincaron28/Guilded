@@ -39,10 +39,20 @@ def adb(*args, check=True, capture=True):
     return r.stdout if capture else ""
 
 
+def screen():
+    """The screen as a PNG. adb now and then hands over only the first part of a picture: one without its end is taken again, twice at most."""
+    for _ in range(3):
+        raw = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+        if b"IEND" in raw[-12:]:
+            break
+        time.sleep(1)
+    return raw
+
+
 def shot(out, name, inline=False):
     path = os.path.join(out, f"{name}.png")
     with open(path, "wb") as f:
-        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+        f.write(screen())
     print(f"screenshot {path}")
     if inline:
         print_thumbnail(path)

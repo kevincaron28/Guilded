@@ -19,7 +19,7 @@ import { countSession } from "../review";
 import { useGuild } from "../useGuild";
 import { colors } from "../ui";
 import { CampaignPage } from "../campaign/CampaignPage";
-import { readCampaign } from "../campaign/save";
+import { readCampaign, showSet } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { payStreak } from "./streakRewards";
@@ -135,11 +135,14 @@ export function GameApp({ origin }: { origin: string }) {
   useEffect(() => {
     if (page !== "home") return;
     let live = true;
-    void Promise.all([readCampaign(), readAccount(), readCryptDays()]).then(async ([s, before, days]) => {
+    void Promise.all([readCampaign(), readAccount(), readCryptDays()]).then(async ([shown, before, days]) => {
+      // no Hardcore hero alive: the home goes back to the usual ones
+      const empty = !!shown.hc && !Object.keys(shown.heroes).length, s = empty ? await readCampaign("main") : shown;
+      if (empty) await showSet("main");
       // 1.1: a crypt streak of 3, 7, 14 and 30 days pays embers once per streak
       const { account: a, paid } = payStreak(before, days, dayKey(gameNow()), previousDay);
       if (paid.length) await writeAccount(a);
-      void syncPlayGames(s, a);
+      void readCampaign("main").then((main) => syncPlayGames(main, a));
       // 1.1: the "What's new" card, read once a launch (a fresh install never sees it: whatsNew.ts)
       if (!whatsNewRead.current) { whatsNewRead.current = true; void readWhatsNew(Object.keys(s.heroes).length > 0 || a.renown > 0 || days.length > 0).then(setWhatsNew).catch(() => {}); }
       // 1.2: something the calendar opened in the last days, told once (a player with no hero yet has it all to discover)
@@ -194,7 +197,7 @@ export function GameApp({ origin }: { origin: string }) {
     if (cloudData === undefined) return;
     link.recalled = false;
     if (!cloudData) return;
-    void readCampaign().then(async (s) => {
+    void readCampaign("main").then(async (s) => {
       if (Object.keys(s.heroes).length) return;
       if (await restore(cloudData)) { lastUpload.current = null; const [c, a] = await Promise.all([readCampaign(), readAccount()]); setSave(c); setAccount(a); }
     });

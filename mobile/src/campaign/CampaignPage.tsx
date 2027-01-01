@@ -10,7 +10,7 @@ import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
 import { reviewMoment } from "../review";
-import { STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
+import { HEROES, STEPS_PER_SECOND, type HeroId, type RunState } from "../play/engine";
 import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { crowdThin, loadPrefs } from "../play/save";
@@ -29,7 +29,8 @@ import {
   equip, gainXp, heroPower, heroSave, judge, nextStage, reward, stageOpen, stageRun, 
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
-import { readCampaign, writeCampaign } from "./save";
+import { readCampaign, showSet, writeCampaign, type HeroSet } from "./save";
+import { bury, hcw, settleHardcore } from "./hardcore";
 import { gearTier, itemScore } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { dressHero } from "../game/cosmetics";
@@ -63,7 +64,9 @@ export interface Finished { stageId: string; heroic: boolean; result: StageResul
   /** Solo: the minute in numbers, for the result's big figures. */
   fight?: { kills: number; pull: number; combo: number };
   /** Solo: what ended a lost fight. */
-  fall?: Fall }
+  fall?: Fall;
+  /** A Hardcore hero lost its one life (hardcore.ts). */
+  gone?: boolean }
 
 export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { lang: Lang; onExit: () => void; /** The game's bar at the bottom (none in the Guilded app). */ nav?: Nav; /** "go": the hero chosen on the home. */ startHero?: HeroId;
   /** "go" = the home's PULL! button: straight into the hero's next fight, and back home after it; "first" = a new player's warrior on
@@ -138,12 +141,12 @@ export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { 
     // now, under this week's twists
     const keyLevel = keyed ? (save.keys ?? newKeys()).level : undefined;
     const run = stageRun(hero, hs, stageId, seed, hard || keyed, account,
-      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) }, thin: crowdThin() } : { quick: !hard && firstFightOf(save, stageId), thin: crowdThin() });
+      keyLevel ? { key: { level: keyLevel, twists: keyTwists(weekKey(gameNow()), keyLevel) }, thin: crowdThin() } : { quick: !hard && !save.hc && firstFightOf(save, stageId), thin: crowdThin() });
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     dressHero(account);
     // a first fight: no hero has a star yet, so the fight explains itself as it goes
-    setTutorial(Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
+    setTutorial(!save.hc && Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
     setStageCard(null);
     setKeyCard(null);
     setFinished(null);
@@ -160,7 +163,7 @@ export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { 
     const levelBefore = heroSave(save, hero).level;
     const result = gaveUp ? { won: false, stars: 0, timeLeft: 0 } : judge(run, found.stage);
     // the anonymous play counts: read before the reward below writes this fight's stars
-    void countPlay(...fightEvents({ won: result.won, zone: ZONES.indexOf(found.zone), stage: found.index, hard: game.heroic, firstEver: Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0) }));
+    void countPlay(...fightEvents({ won: result.won, zone: ZONES.indexOf(found.zone), stage: found.index, hard: game.heroic, firstEver: !save.hc && Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0) }));
     const r = reward(save, hero, game.stageId, run, result, game.heroic, game.keyLevel ?? 0);
     // the account: renown and embers for every run; the Hall's and Heat's share of experience and gold
     const heat = heatOf(account.heat);
@@ -180,13 +183,16 @@ export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { 
     }
     // 1.3: season points and codex finds
     const season = afterRun(account, run, "stage", result.won, game.day, { event: result.won && game.keyLevel ? { keyWon: game.keyLevel } : {} });
+    const gone = settleHardcore(save, hero, account, result.won, game.stageId, game.day);
     changed(); void writeAccount(account);
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(result.won || gaveUp ? {} : { fall: fallOf(run) }), ...(keyOut ? { key: keyOut } : {}) });
+    setFinished({ gone, stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain, season, fight: { kills: run.kills + run.elites, pull: run.blitz?.bigPull ?? 0, combo: run.blitz?.best ?? 0 }, ...(result.won || gaveUp ? {} : { fall: fallOf(run) }), ...(keyOut ? { key: keyOut } : {}) });
     // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
     if (result.won) void reviewMoment();
   };
 
   const closeGame = () => { setGame(null); setFinished(null); };
+  // the other set of heroes (hardcore.ts): each keeps its own bag, gold and road
+  const turnTo = (set: HeroSet) => { void (async () => { await showSet(set); const s = await readCampaign(set); setHeroic(false); setSave(s); })(); };
 
   // the bar turns this page's own three itself; a new player chooses a hero before it shows
   const nav: Nav | undefined = toGame && h ? { ...toGame, go: (where) => { if (where === "fights" || where === "friends") toGame.go(where); else setPage(where === "road" ? "map" : where); } } : undefined;
@@ -195,7 +201,7 @@ export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { 
   // from the home straight into the fight: nothing of the campaign's pages shows behind it
   if (start === "go") body = <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
   else if (page === "heroes" || !h) {
-    body = <HeroRoster lang={lang} save={save} {...(nav ? { nav } : {})} onChoose={(id) => { save.hero = id; changed(); }} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
+    body = <HeroRoster key={save.hc ? "hardcore" : "main"} lang={lang} save={save} onSet={turnTo} {...(nav ? { nav } : {})} onChoose={(id) => { save.hero = id; changed(); }} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
       onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }}
       onGear={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("character"); }} onExit={onExit} />;
   } else if (page === "hall") {
@@ -217,14 +223,15 @@ export function CampaignPage({ lang, onExit, start, startHero, nav: toGame }: { 
     {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} twist={stageById(stageCard) ? stageTwist(stageById(stageCard)!.stage, cardSeed) : undefined} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic, cardSeed)} /> : null}
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
-        onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
+        onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} leaveSure={save.hc ? hcw(lang, "leave") : undefined} /> : null}
       {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} renown={account.renown} onBonusGold={(copper) => { save.gold += copper; changed(); }} onWear={(uid) => { equip(save, hero, uid); changed(); }}
+        {...(finished.gone ? { doneOnly: hcw(lang, "back"), gone: true } : {})}
         extra={finished.key ? <KeyResult lang={lang} outcome={finished.key} /> : undefined}
         retryLabel={finished.key ? c(lang, "keyStart", { n: finished.key.after }) : undefined}
         backLabel={start === "go" ? c(lang, "toHome") : undefined}
         onRetry={() => startStage(finished.stageId, finished.heroic, undefined, !!finished.key)}
         onNext={(id) => startStage(id, finished.heroic)}
-        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (start === "go") { onExit(); return; } if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
+        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (finished.gone) { bury(save); changed(); if (start === "go") onExit(); else setPage("heroes"); return; } if (start === "go") { onExit(); return; } if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
     </Modal>
   </View>;
 }
@@ -272,7 +279,8 @@ function SeasonLine({ lang, gain }: { lang: Lang; gain?: SeasonGain }) {
   </>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, onWear, extra, renown, retryLabel, backLabel }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, onWear, extra, renown, retryLabel, backLabel, gone }: {
+  /** A Hardcore hero who lost its one life. */ gone?: boolean;
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
@@ -330,6 +338,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
         {finished.fight.pull ? <Figure n={finished.fight.pull} word={c(lang, "figPull")} color="#ff9a3a" prefix="x" /> : null}
         {finished.fight.combo >= 10 ? <Figure n={finished.fight.combo} word={c(lang, "figCombo")} color="#ff6a4a" /> : null}
       </Animated.View> : null}
+      {gone ? <View style={styles.rewardBox}><Text style={[styles.renownUp, { color: "#ff9a8a" }]}>{hcw(lang, "fell", { hero: HEROES.find((d) => d.id === hero)!.name[lang] })}</Text><Text style={[styles.small, { textAlign: "center" }]}>{hcw(lang, "fellAt", { n: h.level })}</Text></View> : null}
       {finished.fall ? <FallCard lang={lang} fall={finished.fall} gear={betterInBag} short={short} /> : null}
       {result.won && r.items.length ? <LootReveal lang={lang} items={r.items} gear={h.gear} bagFull={r.bagFull} {...(onWear ? { onWear } : {})} /> : null}
       {r.levels > 0 ? <Animated.View entering={appear(494)} style={styles.levelBadge}>

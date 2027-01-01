@@ -159,12 +159,14 @@ const MUSIC_CREDIT = "Music: \"Heated Lands\", \"Showdown of Misdeeds\" and \"Ca
 
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
-export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, tutorial, makeSession }: {
+export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, tutorial, makeSession, leaveSure }: {
   lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; /** The run is over: its score and its log. */ onScore: (score: number, log: string) => void; practiceBest: number;
   /** The member's own character, when they play as one: shown on the unit frame. */
   playerName?: string | null;
   /** Campaign stages: the campaign shows its own result (stars, experience, loot) instead of the score screen. */
   onFinish?: (run: RunState, gaveUp: boolean) => void;
+  /** Leaving costs something: asked first, in these words (a Hardcore hero). */
+  leaveSure?: string | undefined;
   /** Campaign stages: the hero's level on the unit frame (instead of the run's card level) and the stage's name at the start. */
   heroLevel?: number; title?: string;
   /** A player's very first fight: after the move hint, short lines on attacking, shards and cards. */
@@ -763,9 +765,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         {blitz ? <MenuButton label={w(lang, prefs.cardTime ? "cardsSlow" : "cardsFast")} onPress={() => changePrefs({ cardTime: !prefs.cardTime })} /> : null}
         <MenuButton label={meterOn ? w(lang, "meterOn") : w(lang, "meterOff")} onPress={toggleMeter} />
         <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : session.mode === "campaign" ? w(lang, "leaveFight") : w(lang, "quitPractice")}
-          onPress={() => (session.mode === "daily" || session.mode === "coop" ? setPhase("confirm") : giveUp())} />
+          onPress={() => (session.mode === "daily" || session.mode === "coop" || leaveSure ? setPhase("confirm") : giveUp())} />
       </View> : <View style={styles.menu}>
-        <Text style={styles.confirm}>{session.mode === "coop" ? w(lang, "coopLeaveSure") : w(lang, "giveUpDaily")}</Text>
+        <Text style={styles.confirm}>{leaveSure ?? (session.mode === "coop" ? w(lang, "coopLeaveSure") : w(lang, "giveUpDaily"))}</Text>
         <MenuButton label={w(lang, "keepPlaying")} primary onPress={() => setPhase("paused")} />
         <MenuButton label={w(lang, "giveUp")} onPress={giveUp} danger />
       </View>}

@@ -11,6 +11,7 @@ import { MAPS } from "./maps";
 import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
 import { FIRST_FIGHT, quickStage } from "./firstFight";
 import { unlocked } from "../game/unlocks";
+import { FALLEN_KEPT, bury, type Fallen } from "./hardcore";
 import { keyGoldMult, keyLootShift, keyMods, parseKeys, type KeySave } from "./keys";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
@@ -33,6 +34,8 @@ export interface HeroSave {
   heroic: Record<string, number>;
   /** Stage wins and losses, for the character sheet. */
   wins: number; losses: number;
+  /** Hardcore: where and when this hero lost its one life; it leaves the set at the next read (hardcore.ts). */
+  fell?: { stage: string; day: string };
 }
 export interface CampaignSave {
   v: 1;
@@ -45,6 +48,9 @@ export interface CampaignSave {
   dry?: number;
   /** Trash Pull 1.4: the keyed-dungeon ladder (keys.ts); missing in older saves. */
   keys?: KeySave;
+  /** The Hardcore set (hardcore.ts), and the heroes who fell in it. */
+  hc?: true;
+  fallen?: Fallen[];
 }
 
 export const newHero = (hero: HeroId): HeroSave => {
@@ -75,10 +81,16 @@ export function parseSave(text: string | null): CampaignSave {
       for (const slot of SLOTS) { const it = r.gear?.[slot]; if (isItem(it) && it.slot === slot) gear[slot] = it; }
       save.heroes[h.id] = {
         level: clampInt(r.level, 1, MAX_HERO_LEVEL), xp: clampInt(r.xp ?? 0, 0, 1e9), gear, talents: numbers(r.talents), stars: numbers(r.stars), heroic: numbers(r.heroic),
-        wins: clampInt(r.wins ?? 0, 0, 1e9), losses: clampInt(r.losses ?? 0, 0, 1e9)
+        wins: clampInt(r.wins ?? 0, 0, 1e9), losses: clampInt(r.losses ?? 0, 0, 1e9),
+        ...(raw.hc === true && r.fell ? { fell: { stage: String(r.fell.stage), day: String(r.fell.day) } } : {})
       };
     }
     if (raw.keys !== undefined) save.keys = parseKeys(raw.keys);
+    if (raw.hc === true) {
+      save.hc = true;
+      save.fallen = (Array.isArray(raw.fallen) ? raw.fallen : []).filter(isFallen).slice(0, FALLEN_KEPT);
+      bury(save);
+    }
     for (const it of save.bag) seenUid(it.uid);
     for (const h of Object.values(save.heroes)) for (const it of Object.values(h.gear)) if (it) seenUid(it.uid);
     return save;
@@ -89,6 +101,10 @@ const numbers = (o: unknown): Record<string, number> => {
   const out: Record<string, number> = {};
   if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (typeof v === "number" && Number.isFinite(v)) out[k] = Math.floor(v);
   return out;
+};
+const isFallen = (x: unknown): x is Fallen => {
+  const f = x as Fallen;
+  return !!f && typeof f === "object" && !!heroDef(String(f.hero)) && typeof f.level === "number" && typeof f.stage === "string" && typeof f.day === "string" && (f.best === null || typeof f.best === "string");
 };
 function isItem(x: unknown): x is Item {
   const it = x as Item;

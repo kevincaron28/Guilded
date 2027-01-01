@@ -81,6 +81,8 @@ if (app) for (const lang of ["en", "fr"]) for (const width of [390, 320]) {
   await context.route(/\/leaderboards\/.*\.json|\/g\/|\/api\//, async (route) => { const url = new URL(route.request().url()); const res = await answer(url.pathname + url.search).catch(() => null); await route.fulfill({ status: res?.status ?? 404, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: res?.body ?? "{}" }); });
   try {
     await page.goto("http://127.0.0.1:8811/webapp/", { waitUntil: "load" }); await page.waitForTimeout(6000); await page.screenshot({ path: `${OUT}/app-open-${lang}-${width}.jpg`, type: "jpeg", quality: 60 });
+    await page.getByText(lang === "fr" ? "FR" : "EN", { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(500);
+    await page.getByText(lang === "fr" ? "Passer" : "Skip", { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(2500); await page.screenshot({ path: `${OUT}/app-open-${lang}-${width}.jpg`, type: "jpeg", quality: 60 });
     await page.getByText("Stats", { exact: true }).last().click({ timeout: 8000 }); await page.waitForTimeout(1200);
     await page.getByText(lang === "fr" ? "Plus" : "More", { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(800); await page.screenshot({ path: `${OUT}/app-more-${lang}-${width}.jpg`, type: "jpeg", quality: 60 });
     await page.getByText(lang === "fr" ? /Notes par r/ : /Role grades/).first().click({ timeout: 8000 }); await page.waitForTimeout(1500);

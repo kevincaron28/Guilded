@@ -7,7 +7,11 @@ import { isHiddenPlayer, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-pr
  * grades and rosters already stored keep those spellings. Where exactly one character Guilded knows by its real name would be cut into the
  * stored spelling, the public pages show the real name. Display only: keys, links, scores and ranks keep the stored one, and no name is guessed.
  */
-export interface LostLetterBook { restore(name: string): string }
+export interface LostLetterBook {
+  restore(name: string): string;
+  /** The stored spellings (lower case) this whole name may have been cut into, so its own address finds them. Check each with `restore` before showing it. */
+  spellings?(name: string): string[];
+}
 
 const key = (name: string) => name.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ");
 /** One pass of the addon's cut over a name: every word that starts with a letter outside ASCII loses it. */
@@ -45,7 +49,8 @@ export function lostLetterBook(linked: Iterable<string | null | undefined>, hidd
       if (seenCut.has(next)) sure = true;
     }
   }
-  return { restore: (name) => { const hit = found.get(key(name)); return hit && (hit.sure || looksCut(name)) ? hit.name : name; } };
+  return { restore: (name) => { const hit = found.get(key(name)); return hit && (hit.sure || looksCut(name)) ? hit.name : name; },
+    spellings: (name) => [...found].flatMap(([cutName, hit]) => (hit && key(hit.name) === key(name) ? [cutName] : [])) };
 }
 
 /** Rows of one list with their names whole. A name the list already shows is never shown twice: that row keeps its stored spelling. */

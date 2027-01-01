@@ -40,7 +40,8 @@ export function unrankedLabel(reason: string, lang: Lang): string {
     "Required encounter evidence missing": "Preuves de boss requis manquantes", "Participation-only route": "Parcours de participation seulement",
     "Different difficulty": "Difficulté différente", "Party levels unknown": "Niveaux du groupe inconnus",
     "Overlevel carry": "Aide au-dessus du niveau maximal", "Below level range": "Sous le niveau minimal",
-    "Target not calibrated": "Cible non calibrée"
+    "Target not calibrated": "Cible non calibrée",
+    "Held for review (much faster than the target)": "En attente de vérification (beaucoup plus rapide que la cible)"
   };
   const presence = /^Presence (\d+)% \/ 80% required$/.exec(reason);
   return presence ? `Présence ${presence[1]} % / 80 % requis` : labels[reason] ?? reason;

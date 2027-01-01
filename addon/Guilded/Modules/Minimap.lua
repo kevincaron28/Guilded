@@ -1897,14 +1897,39 @@ local OFFICER_TOOLS = {
   { "Import That's My BiS", "import", { "tmb" } }
 }
 local function buildOfficerToolsPage(page)
-  for i, def in ipairs(OFFICER_TOOLS) do
+  local buttons = {}
+  local function place(text, onClick)
+    local i = #buttons + 1
+    buttons[i] = newButton(page, text, 220, onClick)
+    buttons[i]:SetPoint("TOPLEFT", ((i - 1) % 2) * 230, -12 - math.floor((i - 1) / 2) * 38)
+    return buttons[i]
+  end
+  for _, def in ipairs(OFFICER_TOOLS) do
     local command, args = def[2], def[3]
-    local b = newButton(page, def[1], 220, function()
+    place(def[1], function()
       local handler = ns.commandHandlers and ns.commandHandlers[command]
       if handler then handler(args) end
     end)
-    b:SetPoint("TOPLEFT", ((i - 1) % 2) * 230, -12 - math.floor((i - 1) / 2) * 38)
   end
+  -- Who runs which version (AddonCheck.lua): a view of this page with a way back, so the Officer row of tabs stays on one line.
+  local check = ns.addonCheck
+  if not check then return end
+  local view, back
+  function ui.showVersions(on)
+    if on and not view then
+      view = at(CreateFrame("Frame", nil, page), page, 0, -34)
+      view:SetSize(PAGE_WIDTH, check.HEIGHT)
+      view:Hide()
+      check.buildPage(view, { newLabel = newLabel, newButton = newButton, tip = tip, at = at, width = PAGE_WIDTH, action = ui.addPageAction })
+      back = at(newButton(page, "Back", 90, function() ui.showVersions(false) end), page, 0, 0)
+    end
+    ui.versionsOpen = on
+    for _, b in ipairs(buttons) do if on then b:Hide() else b:Show() end end
+    if on then view:Show(); back:Show() elseif view then view:Hide(); back:Hide() end
+    ui.updateGuildScroll()
+  end
+  tip(place("Who runs which version", function() ui.showVersions(true) end),
+    "Which Guilded version each guildmate runs, the old ones first, and when it was last heard.")
 end
 -- Info and data (9.1): the status and switch commands that used to be slash-only, one button each.
 -- Each button runs the same handler as its /guilded command. Commands that need an argument
@@ -2155,6 +2180,7 @@ local function addPageAction(page, b)
   if not (page.IsShown and page:IsShown()) then b:Hide() end
   return b
 end
+ui.addPageAction = addPageAction
 
 local TAB_DEFS = {
   { name = "Home", hint = "what is going on, and your data", group = "Home", build = buildHomePage },
@@ -2225,6 +2251,7 @@ local selectTab
 local updateGuildScroll
 -- Pages that only read: the save block ("Unsent changes / Send to Discord" for a linked officer, else "Local changes / Save my addon data") is hidden there.
 local READ_ONLY_PAGES = { ["Open raids"] = true, Calendar = true }
+function ui.updateGuildScroll() updateGuildScroll() end
 -- Long pages scroll inside the window; the rest sit on the window directly.
 local SCROLLED_PAGES = { Standings = true, Gear = true, EPGP = true, ["Local guild"] = true, ["Roster admin"] = true,
   ["Officer tools"] = true, Calendar = true, Crafting = true, ["Layer invite"] = true, Home = true, Raid = true }
@@ -2777,7 +2804,7 @@ updateGuildScroll = function()
   elseif tab.name == "Layer invite" then height = 330 -- the last of five request rows ends near y=-316
   elseif tab.name == "EPGP" then height = 252 -- the lowest widget ends near y=-218, a 22 px button
   elseif tab.name == "Roster admin" then height = 36 + 30 + 40
-  elseif tab.name == "Officer tools" then height = 12 + math.ceil(#OFFICER_TOOLS / 2) * 38 + 12
+  elseif tab.name == "Officer tools" then height = ui.versionsOpen and 34 + ns.addonCheck.HEIGHT or 12 + math.ceil((#OFFICER_TOOLS + (ns.addonCheck and 1 or 0)) / 2) * 38 + 12
   elseif tab.name == "Gear" then height = 54 + math.max(textHeight(ui.gearList), textHeight(ui.gearEmpty)) + 12
   elseif tab.name == "Calendar" then height = 70 + textHeight(ui.calendarStatus) + 12 end
   -- An in-game-only guild has no link block and no companion steps on Home: the page ends at the buttons.

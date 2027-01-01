@@ -297,6 +297,9 @@ export const addonGroupPostSchema = z.object({
   note: z.string().max(60).optional(),
   // (24 Dec 2026) A PvP group: `dungeon` names the battleground, arena or world PvP (finder-addon.ts PVP_PLACES), and this how many players.
   size: z.number().int().min(2).max(40).optional(),
+  // (1 Jan 2027, roadmap FR1) An open raid: `dungeon` is "raid-" and the raid's preset (raid-barrow), with its day, loot method and, in `when`, its hours.
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  loot: z.string().max(20).regex(/^[A-Z0-9_]+$/).optional(),
   at: z.coerce.date()
 });
 export type AddonGroupPost = z.infer<typeof addonGroupPostSchema>;

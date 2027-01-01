@@ -22,6 +22,7 @@ import { MembersScreen } from "./MembersScreen";
 import { BankScreen } from "./BankScreen";
 import { LootTonight } from "./LootTonight";
 import { OfficerTools } from "./OfficerTools";
+import { OpenRaidPost } from "../v1/openRaid/OpenRaidPost";
 import { GroupsScreen } from "../v1/groups/GroupsScreen";
 import { PollsScreen } from "../v1/polls/PollsScreen";
 import { AnnouncementsScreen } from "../v1/announcements/AnnouncementsScreen";
@@ -260,6 +261,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
           <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
           {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()}
             tonight={standings?.nextRaid && raidWhen(standings.nextRaid.scheduledAt, Date.now()) === "tonight" ? { title: standings.nextRaid.title } : null} onPosted={setPostedRaid} /> : null}
+          {!preview && session && !session.personal ? <OpenRaidPost lang={lang} session={session} onPosted={(id) => { void guild.refresh(); setPostedRaid(id); }} /> : null}
         </>}
         shortcuts={(["raidPrep", "away", "raidRecord"] as const).map((page) => <Pressable key={page} onPress={() => pick(page)} accessibilityRole="button" style={common.textButton} hitSlop={4}>
           <Text style={common.textButtonLabel}>{toolIcon(page)} {t(lang, page === "raidRecord" ? "myRecord" : page)}</Text>

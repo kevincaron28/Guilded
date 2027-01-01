@@ -10,9 +10,10 @@ import { createRaidService } from "../services/raid.js";
 import { cleanCharacterName } from "../services/character-display.js";
 import { voiceAttendancePlan, nameList } from "../services/voice-attendance.js";
 import {
-  DEFAULT_OPEN_RAID_LOOT, OPEN_RAIDS_PER_MEMBER, RAID_POINTS_MIN_MINUTES, briefSignups, isOpenRaidLoot, leadResultText, leaderBriefText, lootLabel, missingRolesText,
+  DEFAULT_OPEN_RAID_LOOT, RAID_POINTS_MIN_MINUTES, briefSignups, isOpenRaidLoot, leadResultText, leaderBriefText, lootLabel, missingRolesText,
   raidCommunityPoints, runsOpenRaid, stepDown, volunteerToLead
 } from "../services/open-raid.js";
+import { openRaidRefusalFor, type OpenRaidSettings } from "../services/open-raid-post.js";
 import { guildService } from "./context.js";
 import { officerId } from "../services/officer-buttons.js";
 import { syncSignupEmbed } from "./raid.js";
@@ -32,12 +33,8 @@ const isRaidLeaderRole = (interaction: { member: unknown }) => {
 };
 
 /** Why this person can't post an open raid right now, or null. Raid Leaders and above always can. */
-export async function openRaidRefusal(guildId: string, userId: string, leads: boolean, settings: { openRaidsLeadersOnly?: boolean | null } | null, lang: Lang): Promise<string | null> {
-  if (leads) return null;
-  if (settings?.openRaidsLeadersOnly) return t(lang, "openRaid.leadersOnly");
-  const planned = await prisma.raid.count({ where: { guildId, open: true, createdBy: userId, status: { in: ["PLANNED", "ACTIVE"] }, isTest: false } });
-  return planned >= OPEN_RAIDS_PER_MEMBER ? t(lang, "openRaid.tooMany", { count: planned }) : null;
-}
+export const openRaidRefusal = (guildId: string, userId: string, leads: boolean, settings: OpenRaidSettings | null, lang: Lang): Promise<string | null> =>
+  openRaidRefusalFor(prisma, guildId, userId, leads, settings, lang);
 
 /** /raid open: any member posts a guild raid with no core, a loot method and (by default) themselves as its leader. */
 export async function executeOpenRaid(interaction: ChatInputCommandInteraction, context: { guildId: string; memberId: string }): Promise<void> {

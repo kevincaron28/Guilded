@@ -1,5 +1,5 @@
 name: Website visual regression
-# Preview branch only (claude/site-clarity-preview, never merged): a look at the live site, 1798781901.
+# Preview branch only (claude/site-clarity-preview, never merged): a look at the live site, 1798814191.
 on:
   push:
     branches: [claude/site-clarity-preview]

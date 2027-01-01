@@ -24,7 +24,7 @@ import type { CampaignSave } from "../campaign/progress";
 import { readAccount, writeAccount, type Account } from "../campaign/account";
 import { payStreak } from "./streakRewards";
 import { claimDaily, giftsOpen, type Given } from "./dailyGifts";
-import { DailySheet } from "./DailyGifts";
+import { DailySheet } from "./DailySheet";
 import { lockAccount } from "./seasonRun";
 import { HomeScreen } from "./HomeScreen";
 import { GoldButton, Panel, say, type Medallion } from "./gameKit";

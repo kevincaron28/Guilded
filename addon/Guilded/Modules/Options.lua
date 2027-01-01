@@ -142,6 +142,7 @@ local function build()
     b:SetSize(w, 22)
     b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -56)
     b:SetText(L(item[1]))
+    w = ns.util and ns.util.fitButton and ns.util.fitButton(b, w) or w
     b:SetScript("OnClick", item[3])
     x = x + w + 8
   end
@@ -182,6 +183,7 @@ ns.commandHandlers["setup"] = function(args)
   if choice == "guild" then module.guildSetup() return end
   -- (20 Nov 2026) /guilded setup is the first-run setup window; the in-game only / connected chooser is /guilded setup mode.
   if choice == "mode" then module.openSetup() return end
+  if choice == "leader" and ns.leaderSetup then ns.leaderSetup.open() return end
   if module.chooseSetup(choice) then return end
   if ns.firstRunSetup and ns.firstRunSetup.command then ns.firstRunSetup.command(args) else module.openSetup() end
 end
@@ -244,7 +246,7 @@ function module.checkFirstRun()
   s.setupModeAuto = true
   ns.infoMessage(L("Addon-only is ready. Discord linking and companion sync are optional; use /guilded setup later."))
   if ns.isOfficer and ns.isOfficer() then
-    ns.infoMessage(L("Officers: /guilded setup guild walks you through creating your raid team, loot rules and roster."))
+    ns.infoMessage(L("Guild leaders and officers: /guilded setup leader takes you through four short steps, from the loot rule to your first raid."))
   end
 end
 local firstRun = CreateFrame("Frame")

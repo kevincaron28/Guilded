@@ -2,7 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { currentEdition } from "./edition-context.js";
 import { editionSpecs } from "./edition-facts.js";
 import { AVAILABILITY, DURATIONS, EP_REASONS, GP_REASONS, PROFESSIONS, RACES, REVERSE_REASONS, WEEKDAYS, pick } from "../wow-data.js";
-import { formatRaidTime, parseRaidTime } from "./raid-time.js";
+import { formatRaidWhen, readWhen } from "./raid-time.js";
 
 // What autocomplete offers for the free-text options of the slash commands.
 
@@ -33,20 +33,25 @@ export function durationSuggestions(query: string): { name: string; value: numbe
   return choices.slice(0, 25);
 }
 
-// "friday 8pm -> Fri, Oct 2, 8:00 PM": the value is what parseRaidTime understands,
-// the label shows the moment it means in the guild's timezone.
-export function timeSuggestions(query: string, timeZone: string, language: string, now = new Date()): Suggestion[] {
-  const base = ["tonight 8pm", "tonight 9pm", "tomorrow 8pm", ...WEEKDAYS.flatMap((day) => [`${day} 8pm`, `${day} 9pm`])];
+const WEEKDAYS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+
+// "friday 8pm to 11pm -> Fri, Oct 2, 20:00 to 23:00": the value is what readWhen understands, the label shows the moment it means
+// in the guild's timezone. An hour typed alone offers an end too; "7:00" offers the evening and the morning.
+export function timeSuggestions(query: string, timeZone: string, language: string, now = new Date(), ranges = false): Suggestion[] {
+  const fr = language === "fr";
+  const base = fr ? ["ce soir 20h", "ce soir 21h", "demain 20h", ...WEEKDAYS_FR.flatMap((day) => [`${day} 20h`, `${day} 21h`])]
+    : ["tonight 8pm", "tonight 9pm", "tomorrow 8pm", ...WEEKDAYS.flatMap((day) => [`${day} 8pm`, `${day} 9pm`])];
   const typed = query.trim();
-  const candidates = typed ? [typed, ...base.filter((item) => item.includes(typed.toLowerCase()))] : base;
+  const candidates = typed ? [typed, ...(ranges && /\d/.test(typed) ? [`${typed} ${fr ? "à 23h" : "to 11pm"}`, `${typed} ${fr ? "à minuit" : "to midnight"}`] : []), ...base.filter((item) => item.includes(typed.toLowerCase()))] : base;
   const seen = new Set<string>();
   const out: Suggestion[] = [];
   for (const text of candidates) {
     if (seen.has(text)) continue;
     seen.add(text);
     try {
-      const when = parseRaidTime(text, timeZone, now);
-      out.push({ name: `${text} → ${formatRaidTime(when, timeZone, language)}`.slice(0, 100), value: text });
+      const whens = readWhen(text, timeZone, now);
+      if (!ranges && whens[0]!.end) continue;
+      out.push({ name: `${text} → ${whens.map((when) => formatRaidWhen(when, timeZone, language)).join(fr ? " ou " : " or ")}`.slice(0, 100), value: text.slice(0, 100) });
     } catch {
       // Not understood yet (the person is still typing): offer only the ones that are.
     }

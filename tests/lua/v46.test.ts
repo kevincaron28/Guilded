@@ -338,9 +338,19 @@ describe("Loot.lua 4.6", () => {
     expect(s.run("return #NS.loot.drops()")).toBe("0");
     s.run(`NS.loot.noteAward("Halo", "Bob")`);
     expect(s.run("return CHAT_LOG[#CHAT_LOG]")).toContain("Ann holds");
-    expect(s.run("return NS.loot.tradesText()")).toBe("Trade: Ann -> Bob: Halo (2:00 left)");
+    expect(s.run("return NS.loot.tradesText()")).toBe("Trade: Ann -> Bob: Halo (4:00 left)");
+    expect(s.run("return CHAT_LOG[#CHAT_LOG]")).toContain("within 4 hours");
+    // 10.4.0: 4 hours on WoW Forever. The owed trade used to leave the page after 2.
     s.run("SERVER = SERVER + 3 * 3600");
+    expect(s.run("return NS.loot.tradesText()")).toBe("Trade: Ann -> Bob: Halo (1:00 left)");
+    s.run("SERVER = SERVER + 2 * 3600");
     expect(s.run("return NS.loot.tradesText()")).toBe("");
+  });
+
+  it("goes by the game version for how long a drop can be traded", () => {
+    const s = withLoot();
+    const hours = (api: string) => s.run(`function GetBuildInfo() return "x", "1", "date", ${api} end; return tostring(NS.loot.tradeHours())`);
+    expect([hours("16002"), hours("120000"), hours("11508"), hours("20505"), hours("50501"), hours("99999")]).toEqual(["4", "4", "2", "2", "2", "2"]);
   });
 
   it("no trade when the holder is the winner", () => {

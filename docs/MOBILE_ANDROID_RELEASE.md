@@ -91,6 +91,24 @@ eas update --platform android --channel production --message "Describe the teste
 
 Test preview first. Native or dependency changes require a new build. With appVersion runtime policy, bump the mobile app version for native runtime changes so incompatible updates cannot reach older binaries.
 
+## Sending an update from GitHub
+
+`.github/workflows/app-update.yml` (Actions → "Guilded app update without the store" → Run workflow) sends an over-the-air update to Android phones that
+already have the store version. It runs on Linux because Windows mixes up files whose names differ only in capitals: on 31 December 2026 that stopped
+the first try from the PC. It uses the `EXPO_TOKEN` secret the store build and Trash Pull's update already use.
+
+It sends **the store version's own code plus one change**, never simply the newest main. It stops by itself when a commit is not on main, the change touches
+anything but `mobile/src`, the number of files differs, one of the files also carries other work, a type check or an app test fails, the app version differs,
+or that version already had an update (tick "replace" when that is meant).
+
+Run it three times, in this order, and read each run before the next: `check` (nothing leaves GitHub), `rehearsal` (a channel no phone reads), `live`.
+`live` and `back` reach every phone with that version, so they wait for the owner's yes. A phone gets the update when the app opens, or the time after.
+
+**The way back:** the same form with `back`. It sends the store version's own code again. Do not use `eas update:roll-back-to-embedded`: the app ignores it.
+
+**Leaderboards in 1.3.1 (#2094):** store_version `1.3.1`, store_commit `e4ce96ce40d7d518bf3093ab67226c5462c0d6e0`, change_from `698a51637203b2e6d3814420eb8d99356c4fc020`,
+change_to `811f56251d6174c12bb54254b68a9fbf11c6f9ef`, files `25`.
+
 ## How a sideloaded preview APK updates itself
 
 Two paths, depending on what changed.

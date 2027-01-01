@@ -1,3 +1,4 @@
+import { grantable } from "../services/grantable.js";
 import { guildWhere } from "../services/guild-scope.js";
 import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember } from "discord.js";
 import { prisma } from "../database.js";
@@ -83,10 +84,10 @@ export async function executePug(interaction: ChatInputCommandInteraction): Prom
       const spec = channelSpec("pugChannelId", lang);
       const channel = await interaction.guild!.channels.create({
         name: spec.name, topic: spec.topic, type: ChannelType.GuildText,
-        permissionOverwrites: [
+        permissionOverwrites: grantable(interaction.guild!, [
           { id: interaction.guild!.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: [PermissionFlagsBits.SendMessages] },
           { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.EmbedLinks] }
-        ]
+        ])
       });
       channelId = channel.id;
     }

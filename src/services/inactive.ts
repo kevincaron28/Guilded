@@ -1,3 +1,4 @@
+import type { Lang } from "../i18n.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 
 // Members nobody has seen in game for a while. Read-only: this only reports,
@@ -35,11 +36,12 @@ export async function findInactive(database: Db, guildId: string, days: number, 
   return rows.sort((a, b) => (a.lastSeen?.getTime() ?? Infinity) - (b.lastSeen?.getTime() ?? Infinity));
 }
 
-export function formatInactive(rows: InactiveRow[], days: number): string {
-  if (rows.length === 0) return `Everyone has been seen in the last ${days} days. 🎉`;
+export function formatInactive(rows: InactiveRow[], days: number, lang: Lang = "en"): string {
+  const say = (en: string, fr: string) => lang === "fr" ? fr : en;
+  if (rows.length === 0) return say(`Everyone has been seen in the last ${days} days. 🎉`, `Tout le monde a été vu dans les ${days} derniers jours. 🎉`);
   const lines = rows.slice(0, 40).map((row) => {
-    const seen = row.lastSeen ? `last seen <t:${Math.floor(row.lastSeen.getTime() / 1000)}:R>` : row.characters ? "never seen in game (no addon data yet)" : "no character linked";
+    const seen = row.lastSeen ? `${say("last seen", "vu")} <t:${Math.floor(row.lastSeen.getTime() / 1000)}:R>` : row.characters ? say("never seen in game (no addon data yet)", "jamais vu en jeu (pas encore de données de l'addon)") : say("no character linked", "aucun personnage lié");
     return `• **${row.member}**${row.main ? ` (${row.main})` : ""} — ${seen}`;
   });
-  return `**Not seen in ${days}+ days** (${rows.length}): read-only, nobody was changed.\n${lines.join("\n")}${rows.length > 40 ? `\n…and ${rows.length - 40} more.` : ""}`;
+  return `${say(`**Not seen in ${days}+ days** (${rows.length}): read-only, nobody was changed.`, `**Pas vus depuis ${days} jours et plus** (${rows.length}) : liste seulement, personne n'a été modifié.`)}\n${lines.join("\n")}${rows.length > 40 ? say(`\n…and ${rows.length - 40} more.`, `\n…et ${rows.length - 40} de plus.`) : ""}`;
 }

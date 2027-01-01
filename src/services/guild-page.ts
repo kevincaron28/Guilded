@@ -2,6 +2,7 @@ import { guildBanner } from "./guild-banner.js";
 import { siteUrl } from "../site-url.js";
 import { guildWhere } from "./guild-scope.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { shownSchedule } from "./core-weekly-time.js";
 import { priority } from "./epgp.js";
 import { asLootMode, effectiveRules, LOOT_MODE_HELP, LOOT_MODE_HELP_FR, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js";
 import { breadcrumbs, SITE_HEADER_STYLE, siteFooterNav, siteHeader } from "./site-header.js";
@@ -12,11 +13,13 @@ import type { GuildDungeonSummary } from "./public-leaderboard.js";
 import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { loadArmoryRosterView, type ArmoryRosterView } from "./armory-sync.js";
 import { loadHiddenIdentity } from "./profile-privacy.js";
-import { localClassName } from "./character-display.js";
+import { loadLostLetters, withWholeNames } from "./lost-letters.js";
+import { cleanCharacterName, localClassName } from "./character-display.js";
 import { RECAP_STYLE, recapSection, type GuildPageRecap } from "./guild-page-recap.js";
 
 // A guild's public page at /g/<slug>/ (docs/GUILD_PAGES_DESIGN.md). Read-only, no scripts, and
-// only what officers turned on. Names are character names, never Discord users or IDs.
+// only what officers turned on. A guild that publishes its runs shows these sections on its leaderboard page
+// instead (public-leaderboard.ts guildPage), and its /g/ address leads there: one page per guild. Names are character names, never Discord users or IDs.
 
 export const PAGE_SECTIONS = ["cores", "loot", "rosters", "rankings", "recruitment"] as const;
 export type PageSection = typeof PAGE_SECTIONS[number];
@@ -52,6 +55,8 @@ export interface RosterRow { name: string; className: string; role: keyof typeof
 export interface RankingRow { name: string; ep: number; gp: number; pr: number; belowMin?: boolean }
 export interface PageCore {
   name: string; description: string | null; realm: string | null; schedule: string | null; timezone: string;
+  /** The schedule in both languages ("mercredi 19:00" / "Wednesday 19:00"); `schedule` is the guild's own language's. */
+  schedules?: { en: string | null; fr: string | null };
   // The core's effective rules, as Discord shows them (/core show). autoDecay: the pool decays after
   // each weekly reset by itself; otherwise only when an officer runs it.
   lootMode: string; decayPercent: number; minEp: number; baseGp?: number; offspecPercent?: number; autoDecay?: boolean;
@@ -82,7 +87,7 @@ export async function loadGuildPageView(database: PrismaClient, slug: string, al
   if (!isPageSlug(slug)) return null;
   const page = await database.guildPage.findUnique({
     where: { slug },
-    include: { guild: { select: { id: true, name: true, discordId: true, gameEdition: true, settings: { select: { language: true, timezone: true, lootMode: true, baseGp: true, epgpDecayPercent: true, autoDecay: true, publicDungeonRuns: true } } } } }
+    include: { guild: { select: { id: true, name: true, discordId: true, gameEdition: true, isTestServer: true, settings: { select: { language: true, publicSlug: true, timezone: true, lootMode: true, baseGp: true, epgpDecayPercent: true, autoDecay: true, publicDungeonRuns: true } } } } }
   });
   if (!page?.published || !allows(page.guild.discordId)) return null;
   const sections = page.sections.filter((name): name is PageSection => (PAGE_SECTIONS as readonly string[]).includes(name));
@@ -105,7 +110,8 @@ export async function loadGuildPageView(database: PrismaClient, slug: string, al
       // The same rules Discord uses. A core on the shared guild pool decays with the guild's percent.
       const rules = effectiveRules(settings, core);
       const view: PageCore = {
-        name: core.name, description: core.description, realm: core.realm, schedule: core.schedule,
+        name: core.name, description: core.description, realm: core.realm, schedule: shownSchedule(core, settings?.language === "fr" ? "fr" : "en"),
+        schedules: { en: shownSchedule(core, "en"), fr: shownSchedule(core, "fr") },
         timezone: core.weeklyTimezone ?? timezone, lootMode: rules.lootMode,
         decayPercent: rules.separatePool ? rules.decayPercent : settings?.epgpDecayPercent ?? 0.1, minEp: rules.minEp,
         baseGp: rules.baseGp, offspecPercent: rules.offspecPercent, autoDecay: settings?.autoDecay === true
@@ -141,12 +147,22 @@ export async function loadGuildPageView(database: PrismaClient, slug: string, al
   // The Armory roster follows the same privacy rules as the rest: hidden members are matched by name and left out.
   const armory = on("rosters") && database.armoryGuild
     ? await loadHiddenIdentity(database).then((hidden) => loadArmoryRosterView(database, page.guild.id, hidden)).catch(() => null) : null;
+  // First letters the addon cut off are put back in every list of names, as on the leaderboards (lost-letters.ts).
+  if (armory || cores.some((core) => core.roster || core.ranking)) {
+    const book = await loadLostLetters(database as never, edition, () => loadHiddenIdentity(database));
+    if (armory) armory.rows = withWholeNames(armory.rows, book);
+    for (const core of cores) {
+      if (core.roster) core.roster = withWholeNames(core.roster, book);
+      if (core.ranking) core.ranking = withWholeNames(core.ranking, book);
+    }
+  }
   return {
     armory,
     slug: page.slug, name: page.guild.name, language: settings?.language === "fr" ? "fr" : "en", indexable: page.indexable,
     intro: page.intro, sections, cores, edition, guildId: page.guild.id,
     recruitment: on("recruitment") && (page.recruitment || page.inviteUrl) ? { text: page.recruitment, inviteUrl: page.inviteUrl } : null,
-    dungeonPage: settings?.publicDungeonRuns ? editionHref(`/leaderboards/guild/${encodeURIComponent(page.guild.id)}`, edition) : null
+    // A test server is on no public board, so it has no leaderboard page either.
+    dungeonPage: settings?.publicDungeonRuns && !page.guild.isTestServer ? editionHref(`/leaderboards/guild/${encodeURIComponent(settings.publicSlug ?? page.guild.id)}`, edition) : null
   };
 }
 
@@ -169,44 +185,33 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.table-wrap{ove
 .button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}.actions{display:flex;flex-wrap:wrap;gap:12px}.roster-rest{margin-top:12px}.roster-rest>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold);font-weight:600}
 footer{border-top:1px solid var(--line);margin-top:64px;padding-top:20px;font-size:13px;color:var(--muted)}`;
 
-export function renderGuildPage(view: GuildPageView): string {
+/** The same page in another language: labels, class names and raid times. What officers wrote stays as they wrote it. */
+export function guildPageIn(view: GuildPageView, language: "en" | "fr"): GuildPageView {
+  return { ...view, language, cores: view.cores.map((core) => (core.schedules ? { ...core, schedule: core.schedules[language] } : core)) };
+}
+
+/**
+ * What officers turned on, in two groups: `about` (the week, raid times, loot rules, how to join) and `lists` (rosters and EPGP rankings,
+ * one entry each with its title). The guild's own page (/g/<slug>/) and its leaderboard page (public-leaderboard.ts) show the same sections.
+ */
+export function guildPageSections(view: GuildPageView): { style: string; about: string; lists: { title: string; html: string }[] } {
   const fr = view.language === "fr";
   const t = (en: string, frText: string) => (fr ? frText : en);
   const label = (en: string, frText: string) => (fr ? `${frText} : ` : `${en}: `);
   const on = (name: PageSection) => view.sections.includes(name);
-  const name = escapeHtml(view.name);
-  const parts: string[] = [];
-  parts.push(guildBanner(view.guildId ?? view.slug) + `<p class="eyebrow">${t("Guild", "Guilde")}</p><h1>${name}</h1>${view.intro ? paragraphs(view.intro) : ""}`);
-  // The guild's own actions first: join, then its dungeon scores and the recruitment board.
-  const actions = [
-    view.recruitment?.inviteUrl ? `<a class="button" href="${escapeHtml(view.recruitment.inviteUrl)}" rel="nofollow noopener">${t("Join us on Discord", "Rejoignez-nous sur Discord")}</a>` : "",
-    view.dungeonPage ? `<a class="button ghost" href="${escapeHtml(`${view.dungeonPage}?lang=${view.language}`)}">${t("Dungeon scores", "Scores de donjon")}</a>` : ""
-  ].filter(Boolean);
-  if (actions.length) parts.push(`<p class="actions">${actions.join("")}</p>`);
-  // Public boards: only what the guild already publishes (its opt-in dungeon runs page and the duel board under it).
-  if (view.dungeonPage) {
-    const board = (path: string) => escapeHtml(`${view.dungeonPage}${path}?lang=${view.language}`);
-    parts.push(`<h2>${t("Public boards", "Tableaux publics")}</h2><div class="cards">`
-      + `<div class="card"><h3>${t("Dungeon season", "Saison de donjons")}</h3><p class="muted">${t("Members' best runs, season and weekly scores.", "Meilleurs runs des membres, scores de saison et de la semaine.")}</p><p><a href="${board("")}">${t("Open the dungeon board →", "Ouvrir le tableau de donjons →")}</a></p></div>`
-      + `<div class="card"><h3>${t("Duels", "Duels")}</h3><p class="muted">${t("Counted guild duels, wins and streaks.", "Duels de guilde comptés, victoires et séries.")}</p><p><a href="${board("/duels")}">${t("Open the duel board →", "Ouvrir le tableau de duels →")}</a></p></div></div>`);
-  }
-  if (view.recap) parts.push(recapSection(view.recap, view.language, escapeHtml));
-  if (view.keystones) parts.push(keystoneSection(view.keystones, view.language, escapeHtml));
-  if (view.dungeons && (view.dungeons.top.length || view.dungeons.recent.length)) parts.push(dungeonSection(view, view.dungeons));
-  if (view.recruitment?.inviteUrl) {
-    parts.push(`<h2>${t("How to join", "Comment nous rejoindre")}</h2><ol><li>${t("Join the guild's Discord with the button above.", "Rejoignez le Discord de la guilde avec le bouton ci-dessus.")}</li>`
-      + `<li>${t("Post your full character name (first and last name) in the guild invite channel.", "Publiez le nom complet de votre personnage (prénom et nom) dans le salon d'invitation de la guilde.")}</li>`
-      + `<li>${t("An officer invites you in game.", "Un officier vous invite en jeu.")}</li></ol>`);
-  }
+  const about: string[] = [];
+  const lists: { title: string; html: string }[] = [];
+  if (view.recap) about.push(recapSection(view.recap, view.language, escapeHtml));
+  if (view.keystones) about.push(keystoneSection(view.keystones, view.language, escapeHtml));
   if (on("cores") && view.cores.length) {
-    parts.push(`<h2>${t("Raid cores and times", "Cores de raid et horaires")}</h2><div class="cards">${view.cores.map((core) => `<div class="card"><h3>${escapeHtml(core.name)}</h3>`
+    about.push(`<h2>${t("Raid cores and times", "Cores de raid et horaires")}</h2><div class="cards">${view.cores.map((core) => `<div class="card"><h3>${escapeHtml(core.name)}</h3>`
       + (core.schedule ? `<p>${escapeHtml(core.schedule)} <span class="tag">(${escapeHtml(core.timezone)})</span></p>` : `<p class="muted">${t("Schedule to be announced", "Horaire à venir")}</p>`)
       + (core.realm ? `<p class="tag">${label("Realm", "Royaume")}${escapeHtml(core.realm)}</p>` : "")
       + (core.description ? `<p class="muted">${escapeHtml(core.description)}</p>` : "") + "</div>").join("")}</div>`);
   }
   if (on("loot") && view.cores.length) {
     // The same names and explanations as Discord (core-rules.ts), so the page and /core show agree.
-    parts.push(`<h2>${t("Loot system", "Système de butin")}</h2><div class="cards">${view.cores.map((core) => {
+    about.push(`<h2>${t("Loot system", "Système de butin")}</h2><div class="cards">${view.cores.map((core) => {
       const mode = asLootMode(core.lootMode);
       const percent = `${Math.round(core.decayPercent * 1000) / 10}${fr ? " %" : "%"}`;
       const points = mode === "EPGP" || mode === "PRIORITY" ? [
@@ -222,29 +227,47 @@ export function renderGuildPage(view: GuildPageView): string {
         + `<p>${escapeHtml(fr ? LOOT_MODE_HELP_FR[mode] : LOOT_MODE_HELP[mode])}</p>${points.length ? `<p class="tag">${escapeHtml(points.join(" · "))}</p>` : ""}</div>`;
     }).join("")}</div>`);
   }
+  if (view.recruitment?.inviteUrl) {
+    about.push(`<h2>${t("How to join", "Comment nous rejoindre")}</h2><ol><li>${t("Join the guild's Discord with the button above.", "Rejoignez le Discord de la guilde avec le bouton ci-dessus.")}</li>`
+      + `<li>${t("Post your full character name (first and last name) in the guild invite channel.", "Publiez le nom complet de votre personnage (prénom et nom) dans le salon d'invitation de la guilde.")}</li>`
+      + `<li>${t("An officer invites you in game.", "Un officier vous invite en jeu.")}</li></ol>`);
+  }
+  if (view.recruitment?.text) about.push(`<aside class="card recruitment-card"><h2>${t("Recruitment", "Recrutement")}</h2>${paragraphs(view.recruitment.text)}</aside>`);
   if (on("rosters")) {
     for (const core of view.cores.filter((c) => c.roster?.length)) {
-      parts.push(`<h2>${t("Roster", "Roster")} · ${escapeHtml(core.name)}</h2><div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th>${t("Class", "Classe")}</th><th>${t("Role", "Rôle")}</th></tr></thead><tbody>`
-        + core.roster!.map((row) => `<tr><td>${escapeHtml(row.name)}${row.trial ? ` <span class="tag">${t("trial", "essai")}</span>` : ""}${row.bench ? ` <span class="tag">${t("bench", "réserve")}</span>` : ""}</td><td>${escapeHtml(localClassName(row.className, view.language))}</td><td>${fr ? ROLE_LABEL[row.role].fr : ROLE_LABEL[row.role].en}</td></tr>`).join("")
-        + "</tbody></table></div>");
+      lists.push({ title: `${t("Roster", "Roster")} · ${escapeHtml(core.name)}`, html: `<div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th>${t("Class", "Classe")}</th><th>${t("Role", "Rôle")}</th></tr></thead><tbody>`
+        + core.roster!.map((row) => `<tr><td>${escapeHtml(cleanCharacterName(row.name))}${row.trial ? ` <span class="tag">${t("trial", "essai")}</span>` : ""}${row.bench ? ` <span class="tag">${t("bench", "réserve")}</span>` : ""}</td><td>${escapeHtml(localClassName(row.className, view.language))}</td><td>${fr ? ROLE_LABEL[row.role].fr : ROLE_LABEL[row.role].en}</td></tr>`).join("")
+        + "</tbody></table></div>" });
     }
   }
-  if (on("rosters") && view.armory?.rows.length) parts.push(armorySection(view, view.armory));
+  if (on("rosters") && view.armory?.rows.length) lists.push(armoryList(view, view.armory));
   if (on("rankings")) {
     for (const core of view.cores.filter((c) => c.ranking?.length)) {
-      parts.push(`<h2>${t("EPGP ranking", "Classement EPGP")} · ${escapeHtml(core.name)}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th class="num">EP</th><th class="num">GP</th><th class="num">${t("Priority", "Priorité")}</th></tr></thead><tbody>`
+      lists.push({ title: `${t("EPGP ranking", "Classement EPGP")} · ${escapeHtml(core.name)}`, html: `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th class="num">EP</th><th class="num">GP</th><th class="num">${t("Priority", "Priorité")}</th></tr></thead><tbody>`
         + core.ranking!.map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(row.name)}${row.belowMin ? ` <span class="tag">${t("under minimum EP", "sous l'EP minimum")}</span>` : ""}</td><td class="num">${row.ep}</td><td class="num">${row.gp}</td><td class="num">${row.pr.toFixed(2)}</td></tr>`).join("")
-        + "</tbody></table></div>");
+        + "</tbody></table></div>" });
     }
   }
-  if (view.recruitment?.text) parts.push(`<aside class="card recruitment-card"><h2>${t("Recruitment", "Recrutement")}</h2>${paragraphs(view.recruitment.text)}</aside>`);
+  return { style: view.recap ? RECAP_STYLE : "", about: about.join(""), lists };
+}
+
+/** The page of a guild that has no leaderboard page (it keeps its runs private). Every other guild's /g/ address leads to its leaderboard page. */
+export function renderGuildPage(input: GuildPageView, language: "en" | "fr" = input.language): string {
+  const view = guildPageIn(input, language);
+  const t = (en: string, frText: string) => (language === "fr" ? frText : en);
+  const name = escapeHtml(view.name);
+  const sections = guildPageSections(view);
+  const parts: string[] = [];
+  parts.push(guildBanner(view.guildId ?? view.slug) + `<p class="eyebrow">${t("Guild", "Guilde")}</p><h1>${name}</h1>${view.intro ? paragraphs(view.intro) : ""}`);
+  if (view.recruitment?.inviteUrl) parts.push(`<p class="actions"><a class="button" href="${escapeHtml(view.recruitment.inviteUrl)}" rel="nofollow noopener">${t("Join us on Discord", "Rejoignez-nous sur Discord")}</a></p>`);
+  parts.push(sections.about, ...sections.lists.map((list) => `<h2>${list.title}</h2>${list.html}`));
   const description = escapeHtml((view.intro ?? t(`${view.name}: raid cores, times and rankings.`, `${view.name} : cores de raid, horaires et classements.`)).replace(/\s+/g, " ").slice(0, 160));
   return `<!doctype html><html lang="${view.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-6948243189424271">`
     + `<title>${name} · Guilded</title><meta name="description" content="${description}">${view.indexable ? `<link rel="canonical" href="${siteUrl(`/g/${view.slug}/`)}"><meta property="og:url" content="${siteUrl(`/g/${view.slug}/`)}">` : '<meta name="robots" content="noindex">'}`
     + `<meta property="og:title" content="${name}"><meta property="og:description" content="${description}"><meta property="og:type" content="website">`
     + `<meta property="og:site_name" content="Guilded"><meta property="og:image" content="${siteUrl("/images/social/og-guild.jpg")}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d4af37"><link rel="icon" href="/favicon.png" type="image/png">`
     + `<style>${PAGE_STYLE}
-${view.recap ? `${RECAP_STYLE}\n` : ""}${SITE_HEADER_STYLE}</style></head><body><a class="skip" href="#main">${t("Skip to content", "Aller au contenu")}</a>${siteHeader(view.language, `/g/${view.slug}/`, undefined, view.edition)}<main id="main" tabindex="-1">`
+${sections.style ? `${sections.style}\n` : ""}${SITE_HEADER_STYLE}</style></head><body><a class="skip" href="#main">${t("Skip to content", "Aller au contenu")}</a>${siteHeader(view.language, `/g/${view.slug}/`, { en: `/g/${view.slug}/`, fr: `/g/${view.slug}/?lang=fr` }, view.edition)}<main id="main" tabindex="-1">`
     + breadcrumbs(view.language, [[t("Guilds", "Guildes"), `/recruitment/guilds/?lang=${view.language}`], [view.name, null]], escapeHtml) + parts.join("")
     + `<footer class="site-foot">${siteFooterNav(view.language, view.edition)}<p class="foot-note">${t("Guild page made with", "Page de guilde créée avec")} <a href="${siteUrl("/")}">Guilded</a>. ${t("Not affiliated with Blizzard Entertainment.", "Sans affiliation avec Blizzard Entertainment.")}</p></footer></main></body></html>`;
 }
@@ -253,7 +276,7 @@ ${view.recap ? `${RECAP_STYLE}\n` : ""}${SITE_HEADER_STYLE}</style></head><body>
 const ARMORY_SHOWN = 40;
 
 // The guild's whole roster from the Blizzard Armory. Armory-only rows carry a first name only and a tag saying so.
-function armorySection(view: GuildPageView, armory: ArmoryRosterView): string {
+function armoryList(view: GuildPageView, armory: ArmoryRosterView): { title: string; html: string } {
   const fr = view.language === "fr";
   const t = (en: string, frText: string) => (fr ? frText : en);
   const when = armory.fetchedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC";
@@ -261,29 +284,11 @@ function armorySection(view: GuildPageView, armory: ArmoryRosterView): string {
   const rank = (label: string) => label ? escapeHtml(fr ? label.replace(/^Rank (\d+)$/, "Rang $1") : label) : "–";
   const rest = armory.rows.slice(ARMORY_SHOWN);
   const table = (rows: ArmoryRosterView["rows"]) => `<div class="table-wrap"><table><thead><tr><th>${t("Character", "Personnage")}</th><th class="num">${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Rank", "Rang")}</th></tr></thead><tbody>`
-    + rows.map((row) => `<tr><td>${escapeHtml(row.name)}${row.source === "armory" ? ` <span class="tag">${t("from the Armory", "de l'Armurerie")}</span>` : ""}</td><td class="num">${row.level ?? "–"}</td><td>${row.className ? escapeHtml(localClassName(row.className, view.language)) : "–"}</td><td>${rank(row.rankLabel)}</td></tr>`).join("")
+    + rows.map((row) => `<tr><td>${escapeHtml(cleanCharacterName(row.name))}${row.source === "armory" ? ` <span class="tag">${t("from the Armory", "de l'Armurerie")}</span>` : ""}</td><td class="num">${row.level ?? "–"}</td><td>${row.className ? escapeHtml(localClassName(row.className, view.language)) : "–"}</td><td>${rank(row.rankLabel)}</td></tr>`).join("")
     + "</tbody></table></div>";
-  return `<h2>${t("Guild roster", "Roster de la guilde")}</h2><p class="muted">${t(`${count} members. Updated ${when} from the Blizzard Armory.`, `${count} membres. Mis à jour le ${when} à partir de l'Armurerie Blizzard.`)}</p>`
+  return { title: t("Characters in the guild", "Personnages dans la guilde"), html: `<p class="muted">${t(`${count} characters on Blizzard's guild list, alts included. Updated ${when} from the Blizzard Armory.`, `${count} personnages dans la liste de guilde de Blizzard, rerolls compris. Mis à jour le ${when} à partir de l'Armurerie Blizzard.`)}</p>`
     + table(armory.rows.slice(0, ARMORY_SHOWN))
-    + (rest.length ? `<details class="roster-rest"><summary>${t(`Show the other ${rest.length} members`, `Afficher les ${rest.length} autres membres`)}</summary>${table(rest)}</details>` : "");
-}
-
-// Members' top scores, recent public runs and records this season (only for guilds that publish their runs).
-const CLASS_CSS = `.c-warrior{color:#c69b6d}.c-paladin{color:#f48cba}.c-hunter{color:#aad372}.c-rogue{color:#fff468}.c-priest{color:#fff}.c-shaman{color:#2a8cff}.c-mage{color:#3fc7eb}.c-warlock{color:#8788ee}.c-druid{color:#ff7c0a}.c-deathknight{color:#c41e3a}.c-monk{color:#00ff98}.c-demonhunter{color:#a330c9}.c-evoker{color:#33937f}`;
-function dungeonSection(view: GuildPageView, d: GuildDungeonSummary): string {
-  const fr = view.language === "fr";
-  const t = (en: string, frText: string) => (fr ? frText : en);
-  const to = (path: string) => escapeHtml(`${editionHref(path, view.edition ?? "forever")}?lang=${view.language}`);
-  const slug = (name: string | null) => (name ?? "").toLowerCase().replace(/[^a-z]/g, "");
-  const table = (head: string[], rows: string[], numeric: number[]) => `<div class="table-wrap"><table><thead><tr>${head.map((h, i) => `<th${numeric.includes(i) ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-  const top = d.top.length ? `<h3>${t("Top characters", "Meilleurs personnages")}</h3>` + table(["#", t("Character", "Personnage"), t("Levels", "Niveaux"), t("Score", "Score")],
-    d.top.map((row, i) => `<tr><td>${i + 1}</td><td><a class="c-${slug(row.className)}" href="${to(row.path)}">${escapeHtml(row.name)}</a>${/^wow forever$/i.test(row.realm) ? "" : ` <span class="tag">${escapeHtml(row.realm)}</span>`}</td><td>${escapeHtml(row.bracket.replace("-", "–"))}</td><td class="num">${row.points}</td></tr>`), [3]) : "";
-  const recent = d.recent.length ? `<h3>${t("Recent runs", "Essais récents")}</h3>` + table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score")],
-    d.recent.map((run) => `<tr><td>${run.date}</td><td><a href="${to(run.path)}">${escapeHtml(run.dungeon)}</a></td><td class="num">${escapeHtml(run.time)}</td><td class="num">${run.points ?? "–"}</td></tr>`), [2, 3]) : "";
-  const records = d.records.length ? `<h3>${t("Guild records", "Records de la guilde")}</h3>` + table([t("Dungeon", "Donjon"), t("Best time", "Meilleur temps"), t("Date", "Date")],
-    d.records.map((run) => `<tr><td><a href="${to(run.path)}">${escapeHtml(run.dungeon)}</a></td><td class="num">${escapeHtml(run.time)}</td><td>${run.date}</td></tr>`), [1]) : "";
-  return `<h2>${t("Dungeons", "Donjons")} · ${escapeHtml(fr ? d.season.fr : d.season.en)}</h2><style>${CLASS_CSS}</style>${top}${recent}${records}`
-    + (view.dungeonPage ? `<p><a href="${escapeHtml(`${view.dungeonPage}?lang=${view.language}`)}">${t("All members' scores →", "Scores de tous les membres →")}</a></p>` : "");
+    + (rest.length ? `<details class="roster-rest"><summary>${t(`Show the other ${rest.length} characters`, `Afficher les ${rest.length} autres personnages`)}</summary>${table(rest)}</details>` : "") };
 }
 
 /** An address that is no published guild page: the site's header and footer, both languages (the guild's own is unknown) and a way back. */
@@ -308,32 +313,39 @@ export function createGuildPageServer(load: (slug: string) => Promise<GuildPageV
   const ttlMs = options.ttlMs ?? 5 * 60_000;
   const maxEntries = options.maxEntries ?? 200;
   const now = options.now ?? Date.now;
-  const cache = new Map<string, { at: number; html: string | null; json: string | null }>();
+  const cache = new Map<string, { at: number; view: GuildPageView | null; html: Partial<Record<"en" | "fr", string>>; json: string | null }>();
   const security = { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'", "referrer-policy": "strict-origin-when-cross-origin", "x-content-type-options": "nosniff" };
   const server = { forget(slug?: string) { if (slug) cache.delete(slug); else cache.clear(); } };
   pageServers.add(server);
   registerLeaderboardCache(() => server.forget()); // a "hide my profile" toggle (and a data deletion) shows on the guild page without waiting for the memo
   const html = (status: number, body: string, maxAge: number): PageResponse => ({ status, body, headers: { ...security, "content-type": "text/html; charset=utf-8", "cache-control": `public, max-age=${maxAge}` } });
   return {
-    async respond(method: string, pathname: string): Promise<PageResponse | null> {
+    async respond(method: string, pathname: string, query: URLSearchParams = new URLSearchParams()): Promise<PageResponse | null> {
       if (pathname !== "/g" && !pathname.startsWith("/g/")) return null;
       if (method !== "GET" && method !== "HEAD") return { status: 405, headers: { ...security, allow: "GET, HEAD" }, body: "" };
       // The phone app's read of the same public page: JSON of what the page already shows (cores, rosters, rankings).
       const asJson = /^\/g\/([^/]+)\/guild\.json$/.exec(pathname);
       const match = asJson ? [asJson[0], asJson[1]!, "/"] : /^\/g\/([^/]+)(\/?)$/.exec(pathname);
       if (!match || !isPageSlug(match[1]!)) return html(404, notFoundPage(), 60);
-      if (!match[2]) return { status: 301, headers: { ...security, location: `/g/${match[1]}/`, "cache-control": "public, max-age=3600" }, body: "" };
+      if (!match[2]) return { status: 301, headers: { ...security, location: `/g/${match[1]}/${query.get("lang") === "fr" ? "?lang=fr" : ""}`, "cache-control": "public, max-age=3600" }, body: "" };
       const slug = match[1]!;
       let entry = cache.get(slug);
       if (!entry || now() - entry.at >= ttlMs) {
         const view = await load(slug);
-        entry = { at: now(), html: view ? renderGuildPage(view) : null, json: view ? JSON.stringify(guildPageJson(view)) : null };
+        entry = { at: now(), view, html: {}, json: view ? JSON.stringify(guildPageJson(view)) : null };
         cache.delete(slug);
         cache.set(slug, entry);
         while (cache.size > maxEntries) cache.delete(cache.keys().next().value!);
       }
       if (asJson) return entry.json ? { status: 200, headers: { ...security, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" }, body: entry.json } : { status: 404, headers: { ...security, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" }, body: '{"error":"Not found"}' };
-            return entry.html ? html(200, entry.html, 300) : html(404, notFoundPage(), 60);
+      if (!entry.view) return html(404, notFoundPage(), 60);
+      // The visitor's language, English first like every public page: the guild's own language never decides it (the Worker adds ?lang=fr
+      // for a browser set to French).
+      const lang = query.get("lang") === "fr" ? "fr" : "en";
+      // One page per guild (31 Dec 2026): a guild that publishes its runs has its leaderboard page, which now carries these sections too.
+      // A short life, so a guild that makes its runs private again gets this page back within minutes.
+      if (entry.view.dungeonPage) return { status: 301, headers: { ...security, location: `${entry.view.dungeonPage}${lang === "fr" ? "?lang=fr" : ""}`, "cache-control": "public, max-age=300" }, body: "" };
+      return html(200, entry.html[lang] ??= renderGuildPage(entry.view, lang), 300);
     },
     forget: server.forget
   };

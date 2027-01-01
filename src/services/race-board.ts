@@ -1,3 +1,4 @@
+import { grantable } from "./grantable.js";
 import { cardAttachment } from "./card-alt.js";
 import { armoryUrl } from "./armory-link.js";
 import { AttachmentBuilder, ChannelType, EmbedBuilder, escapeMarkdown, PermissionFlagsBits, type Guild as DiscordGuild, type Message } from "discord.js";
@@ -760,11 +761,11 @@ export async function createRaceChannel(discordGuild: DiscordGuild, memberRoleId
   const lockBits = [PermissionFlagsBits.SendMessages, PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.CreatePrivateThreads, PermissionFlagsBits.SendMessagesInThreads];
   const channel = await discordGuild.channels.create({ name: lang === "fr" ? `course-au-${cap}` : `race-to-${cap}`, type: ChannelType.GuildText,
     topic: lang === "fr" ? `Course au niveau ${cap} de la guilde et temple de la renommée, tenus à jour par Guilded.` : `The guild's race to level ${cap} and its Hall of Fame, kept up to date by Guilded.`,
-    permissionOverwrites: [
+    permissionOverwrites: grantable(discordGuild, [
       gated ? { id: discordGuild.id, deny: [PermissionFlagsBits.ViewChannel, ...lockBits] } : { id: discordGuild.id, deny: lockBits },
       ...(gated ? [{ id: memberRoleId!, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory], deny: lockBits }] : []),
       { id: me, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles] }
-    ], reason: `Guilded race to ${cap} board` });
+    ]), reason: `Guilded race to ${cap} board` });
   return { id: channel.id, open: !gated };
 }
 

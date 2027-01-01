@@ -7,6 +7,8 @@ import { prisma } from "../database.js";
 import { asLang, type Lang } from "../i18n.js";
 import { applyToCoreButtonRow } from "../services/application.js";
 import { createAuditService } from "../services/audit.js";
+import { recruitLootLine } from "../services/core-loot.js";
+import { shownSchedule } from "../services/core-weekly-time.js";
 import { cleanLine, defaultDraft, parseRecruitText, recruitText, RECRUIT_FIELD_MAX, RECRUIT_FIELDS, type RecruitDraft, type RecruitField } from "../services/core-recruit-post.js";
 import { guildFaction } from "../services/guild-faction.js";
 import { applicationChannelFor } from "../services/notify.js";
@@ -31,10 +33,10 @@ type Step = "core" | "form" | "edit" | "channel" | "post" | "cancel" | "new" | "
 export const recruitId = (guildId: string, step?: Step, coreId?: string, channelId?: string) =>
   ["opanel", guildId, "recruit", step, coreId, channelId].filter(Boolean).join(":");
 
-const CORE_SELECT = { id: true, name: true, schedule: true, raidSize: true, lootRulesNote: true, applicationChannelId: true, archivedAt: true, recruitPostChannelId: true, recruitPostMessageId: true } as const;
-const SETTINGS_SELECT = { language: true, timezone: true, notifyChannelId: true, inviteChannelId: true, wowChatChannelId: true, applicationChannelId: true, logChannelId: true } as const;
-type Settings = { language: string | null; timezone?: string | null } & Record<"notifyChannelId" | "inviteChannelId" | "wowChatChannelId" | "applicationChannelId" | "logChannelId", string | null>;
-type Core = { id: string; name: string; schedule: string | null; raidSize: number | null; lootRulesNote: string | null; applicationChannelId: string | null; archivedAt: Date | null; recruitPostChannelId: string | null; recruitPostMessageId: string | null };
+const CORE_SELECT = { id: true, name: true, schedule: true, raidSize: true, weeklySchedule: true, lootMode: true, reservesPerPlayer: true, lootRulesNote: true, applicationChannelId: true, archivedAt: true, recruitPostChannelId: true, recruitPostMessageId: true } as const;
+const SETTINGS_SELECT = { language: true, lootMode: true, timezone: true, notifyChannelId: true, inviteChannelId: true, wowChatChannelId: true, applicationChannelId: true, logChannelId: true } as const;
+type Settings = { language: string | null; lootMode?: string | null; timezone?: string | null } & Record<"notifyChannelId" | "inviteChannelId" | "wowChatChannelId" | "applicationChannelId" | "logChannelId", string | null>;
+type Core = { id: string; name: string; schedule: string | null; raidSize: number | null; weeklySchedule?: string | null; lootMode: string | null; reservesPerPlayer?: number | null; lootRulesNote: string | null; applicationChannelId: string | null; archivedAt: Date | null; recruitPostChannelId: string | null; recruitPostMessageId: string | null };
 
 const allows = (id: string) => hostedPilot.allows(id);
 const pick = (lang: Lang, en: string, fr: string) => (lang === "fr" ? fr : en);
@@ -155,9 +157,10 @@ export async function handleCoreRecruit(interaction: RecruitInteraction, deps: R
   if (!guild) throw new Error("That in-game guild is not available in this Discord server.");
   const settings: Settings | null = guild.settings;
   const lang = asLang(settings?.language);
+  const forPost = (core: Core) => ({ ...core, schedule: shownSchedule(core, lang), loot: recruitLootLine(core, settings?.lootMode, lang) });
   const openForm = async (from: ButtonInteraction | StringSelectMenuInteraction, core: Core) => {
     const faction = await deps.faction(guildId).catch(() => null);
-    await from.showModal(recruitModal(guildId, core, defaultDraft(core, guild.name, faction, lang), lang));
+    await from.showModal(recruitModal(guildId, core, defaultDraft(forPost(core), guild.name, faction, lang), lang));
   };
 
   // What to recruit for: only asked when there is a choice (an upcoming raid, or a post already up).
@@ -218,7 +221,7 @@ export async function handleCoreRecruit(interaction: RecruitInteraction, deps: R
       await answer(interaction, pick(lang, "The introduction, the schedule and the roles needed can't be blank.", "La présentation, l'horaire et les rôles recherchés ne peuvent pas être vides."));
       return;
     }
-    const content = recruitText(core, draft, { inviteChannelId: settings?.inviteChannelId ?? null, chatChannelId: chatChannel(interaction.guild, settings) }, lang);
+    const content = recruitText(forPost(core), draft, { inviteChannelId: settings?.inviteChannelId ?? null, chatChannelId: chatChannel(interaction.guild, settings) }, lang);
     const ids = sourceIds(interaction);
     // "Edit" keeps the channel already picked (read back from the preview's own Post button).
     const kept = ids.find((id) => id.includes(":recruit:post:"))?.split(":")[5];
@@ -230,7 +233,7 @@ export async function handleCoreRecruit(interaction: RecruitInteraction, deps: R
   }
   const content = interaction.message.content;
   if (step === "edit" && interaction.isButton()) {
-    await interaction.showModal(recruitModal(guildId, core, parseRecruitText(content, lang) ?? defaultDraft(core, guild.name, null, lang), lang));
+    await interaction.showModal(recruitModal(guildId, core, parseRecruitText(content, lang) ?? defaultDraft(forPost(core), guild.name, null, lang), lang));
     return;
   }
   if (step === "channel" && interaction.isChannelSelectMenu()) {

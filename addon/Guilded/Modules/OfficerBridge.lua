@@ -354,7 +354,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_GUILD_UPDATE" then
       local key, d = guildKey(), db()
       if lastGuild ~= key then pending, lastShare, othersStamp = nil, nil, nil end
-      if lastGuild and lastGuild ~= key then GuildedNextRaid, GuildedRaids = nil, nil end
+      if lastGuild and lastGuild ~= key then GuildedNextRaid, GuildedRaids, GuildedCoreRaids = nil, nil, nil end
       lastGuild = key
       if d and d.officerBridge and sameGuild(d.officerBridge.snapshot) then
         apply(d.officerBridge.snapshot, d.officerBridge.updatedAt, d.officerBridge.from)

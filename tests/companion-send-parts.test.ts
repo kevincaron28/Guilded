@@ -71,7 +71,8 @@ describe("sendParts through the engine", () => {
   it("a 503 on an extra part schedules a retry", async () => {
     const { delays, bodies, state } = await run(1000, (i) => i === 2 ? Response.json({ error: "busy" }, { status: 503 }) : ok());
     expect(bodies).toHaveLength(4);
-    expect(delays).toContain(60_000);
+    // The retry schedule's fifth step: 80 seconds, give or take 30%.
+    expect(delays.some((ms = 0) => ms >= 56_000 && ms <= 104_000)).toBe(true);
     expect(state.syncPhase).toBe("retry");
   });
 

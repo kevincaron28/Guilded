@@ -31,6 +31,18 @@ describe("saved dungeon runs stay bounded", () => {
     expect(s.run("local n = 0 for _ in pairs(NS.dungeon.savedRuns()) do n = n + 1 end return n")).toBe("300");
     expect(s.run("return tostring(NS.dungeon.savedRuns().own0 ~= nil) .. tostring(NS.dungeon.savedRuns().c0 ~= nil) .. tostring(NS.dungeon.savedRuns().c309 ~= nil)")).toBe("truetruefalse");
   });
+  it("keeps the waiting runs of every character of this PC, not only the one logged in, past 45 days and past the cap", () => {
+    start();
+    s.run(`NS.getDb().myCharacters = { a = { name = "Hulke Hogan" }, b = { name = "Alt Other" } }`);
+    const other = (id: string, ago: number, who: string) => s.run(`NS.dungeon.savedRuns()["${id}"] = { id = "${id}", state = "COMPLETED", instanceId = 33, startedAt = CLOCK - ${ago} - 900, endedAt = CLOCK - ${ago}, players = { ["${who}"] = {} }, encounters = {} }`);
+    seed("own", 86400 * 46, "");
+    other("alt", 86400 * 46, "Alt Other");
+    other("mate", 86400 * 46, "Mate Other");
+    for (let i = 0; i < 300; i++) other(`m${i}`, 3600 + i, "Mate Other");
+    s.run("GuildedDungeonAccepted = {}; NS.dungeon.markSynced()");
+    expect(s.run("local r = NS.dungeon.savedRuns(); return tostring(r.own ~= nil) .. tostring(r.alt ~= nil) .. tostring(r.mate ~= nil)")).toBe("truetruefalse");
+    expect(s.run("local n = 0 for _ in pairs(NS.dungeon.savedRuns()) do n = n + 1 end return n")).toBe("300");
+  });
   it("drops the death points of every saved run (9.5.3: no longer kept)", () => {
     start();
     seed("old", 86400 * 10, ", synced = true, deathPoints = { { name = 'A', x = 0.1, y = 0.2, map = 1 } }");

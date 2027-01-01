@@ -144,13 +144,18 @@ async function updateHubMessage(rest: REST, channelId: string, botId: string, bo
   if (message) {
     if (JSON.stringify({ embeds: message.embeds, components: message.components }) !== JSON.stringify({ embeds: body.embeds, components: body.components })) await rest.patch(Routes.channelMessage(channelId, message.id), { body });
   } else message = await rest.post(Routes.channelMessages(channelId), { body: { ...body, nonce: `ch:${channelId}`, enforce_nonce: true } }) as APIMessage;
-  if (!pins.items.some(i => i.message.id === message!.id)) await rest.put(Routes.channelMessagesPin(channelId, message.id));
+  if (!pins.items.some(i => i.message.id === message!.id)) await rest.put(Routes.channelMessagesPin(channelId, message.id)).catch(pinRefused);
+}
+
+/** Without "Pin Messages" the board is still posted and kept up to date, only not pinned. */
+function pinRefused(error: unknown): void {
+  if ((error as { code?: unknown } | null)?.code !== 50013) throw error;
 }
 
 // REST maintenance shares the exact rendering used by the existing live bot.
 // Only an explicit provisioning call may rename/create a channel; periodic refresh never does.
 export async function updateCommunityLeaderboard(rest: REST, database: PrismaClient, discordId: string, botId: string,
-  provision?: { categoryId: string }) {
+  provision?: { categoryId: string; own?: bigint | null }) {
   const channels = await rest.get(Routes.guildChannels(discordId)) as APIChannel[];
   const record = await database.guild.findUnique({ where: guildWhere(discordId), include: { settings: true } });
   if (!record) return null;
@@ -173,7 +178,7 @@ export async function updateCommunityLeaderboard(rest: REST, database: PrismaCli
       if (overwrite.id !== botId) overwrite.allow = (BigInt(overwrite.allow) & ~PermissionFlagsBits.SendMessages).toString();
     }
     const bot = overwrites.find(o => o.id === botId && o.type === 1);
-    const required = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks | PermissionFlagsBits.ReadMessageHistory | PermissionFlagsBits.PinMessages;
+    const required = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks | PermissionFlagsBits.ReadMessageHistory | (PermissionFlagsBits.PinMessages & (provision.own ?? PermissionFlagsBits.PinMessages));
     if (bot) { bot.allow = (BigInt(bot.allow) | required).toString(); bot.deny = (BigInt(bot.deny) & ~required).toString(); }
     else overwrites.push({ id: botId, type: 1, allow: required.toString(), deny: "0" });
     const body = { name: spec.name, topic: spec.topic, permission_overwrites: overwrites };
@@ -241,7 +246,7 @@ export async function updateCommunityLeaderboard(rest: REST, database: PrismaCli
     const same = sameFile && !message.embeds.some(e => e.image) && JSON.stringify({ embeds: plain(message.embeds), components: message.components }) === JSON.stringify({ embeds: plain(body.embeds), components: body.components });
     if (!same) await rest.patch(Routes.channelMessage(channel.id, message.id), { body: { ...body, ...(sameFile ? {} : { attachments }) }, ...(sameFile ? {} : upload) });
   } else message = await rest.post(Routes.channelMessages(channel.id), { body: { ...body, attachments, nonce: `cp:${channel.id}`, enforce_nonce: true }, ...upload }) as APIMessage;
-  if (!pins.items.some(item => item.message.id === message!.id)) await rest.put(Routes.channelMessagesPin(channel.id, message.id));
+  if (!pins.items.some(item => item.message.id === message!.id)) await rest.put(Routes.channelMessagesPin(channel.id, message.id)).catch(pinRefused);
   // The older pinned guide ("Classements et participation", written once in October) names PoE 2 seasons. While PoE 2
   // tracking is off, that sentence drops PoE 2; nothing else in the guide changes.
   for (const item of pins.items) {

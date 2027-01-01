@@ -1,6 +1,7 @@
 import { siteUrl } from "../site-url.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { GAME_EDITIONS } from "../../companion/game-edition.mjs";
+import { editionHref } from "../../site/nav.mjs";
 import { outsideGuildId, visibleOutsideGuilds, type OutsideGuildView } from "./armory-outside.js";
 import { currentEdition } from "./edition-context.js";
 import { factionLabel, FACTIONS, languageLabel } from "./recruitment.js";
@@ -20,6 +21,8 @@ export interface DirectoryGuild {
   id: string; name: string; gameEdition: string; language: string | null;
   /** The published guild page's address (/g/<slug>/), or null. */
   slug: string | null;
+  /** The stored address of its leaderboard page (/leaderboards/guild/<boardSlug>), which is the guild's one page when `dungeons` is on. */
+  boardSlug?: string | null;
   /** Officers let search engines index the published page (/guildpage); false keeps it out of the sitemap. */
   indexable?: boolean;
   /** Publishes dungeon runs: /leaderboards/guild/<id>/. */
@@ -47,7 +50,7 @@ export function prismaGuildDirectoryStore(database: PrismaClient, allows: (disco
         where: { gameEdition: edition, isTestServer: false, OR: [{ page: { published: true } }, { recruitmentListings: { some: { open: true } } }, { settings: { publicDungeonRuns: true } }] },
         select: {
           id: true, name: true, discordId: true, gameEdition: true,
-          settings: { select: { language: true, publicDungeonRuns: true } },
+          settings: { select: { language: true, publicDungeonRuns: true, publicSlug: true } },
           page: { select: { slug: true, published: true, indexable: true } },
           raidCores: { select: { name: true }, orderBy: { name: "asc" }, take: 8 },
           recruitmentListings: { where: { open: true }, select: { id: true, faction: true, realm: true, language: true }, take: 5 }
@@ -59,7 +62,7 @@ export function prismaGuildDirectoryStore(database: PrismaClient, allows: (disco
       // The in-game guild, never the Discord server's name (Kevin, 13 December 2026), which stays only as the last resort.
       return allowed.map((row) => ({
         id: row.id, name: inGame.get(row.id) ?? row.name, gameEdition: row.gameEdition, language: row.settings?.language ?? null,
-        slug: row.page?.published ? row.page.slug : null, indexable: row.page?.published === true && row.page.indexable !== false, dungeons: row.settings?.publicDungeonRuns === true,
+        slug: row.page?.published ? row.page.slug : null, boardSlug: row.settings?.publicSlug ?? null, indexable: row.page?.published === true && row.page.indexable !== false, dungeons: row.settings?.publicDungeonRuns === true,
         cores: row.raidCores.map((core) => core.name), faction: factions.get(row.id) ?? row.recruitmentListings.find((listing) => listing.faction)?.faction ?? null, listings: row.recruitmentListings
       }));
     },
@@ -70,6 +73,10 @@ export function prismaGuildDirectoryStore(database: PrismaClient, allows: (disco
 }
 
 export interface DirectoryFilters { q: string; faction: string | null; language: string | null; recruiting: boolean }
+
+/** A guild's one public page (31 Dec 2026): its leaderboard page when it publishes its runs, else the page its officers published, else none. */
+export const guildPagePath = (guild: Pick<DirectoryGuild, "id" | "slug" | "boardSlug" | "dungeons">): string | null =>
+  guild.dungeons ? `/leaderboards/guild/${encodeURIComponent(guild.boardSlug ?? guild.id)}` : guild.slug ? `/g/${encodeURIComponent(guild.slug)}/` : null;
 
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -112,7 +119,8 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
 
   function guildCard(ctx: WebContext, guild: DirectoryGuild): string {
     const { t, lang } = ctx;
-    const page = guild.slug ? `/g/${encodeURIComponent(guild.slug)}/?lang=${lang}` : null;
+    const path = guildPagePath(guild);
+    const page = !path ? null : guild.dungeons ? link(path, lang) : `${path}${lang === "fr" ? "?lang=fr" : ""}`;
     const name = page ? `<a href="${escapeHtml(page)}">${escapeHtml(guild.name)}</a>` : escapeHtml(guild.name);
     const tags = [
       guild.language && languageLabel(guild.language, lang),
@@ -124,8 +132,7 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
       ? `<p>${escapeHtml(t(`${count} raid core${count === 1 ? "" : "s"}: `, `${count} core${count === 1 ? "" : "s"} de raid : `) + guild.cores.join(", "))}</p>` : "";
     const links = [
       page ? `<a class="button" href="${escapeHtml(page)}">${t("Guild page", "Page de guilde")}</a>` : "",
-      guild.listings[0] ? `<a href="${link(`/recruitment/apply/${guild.listings[0].id}`, lang)}">${t("Apply", "Postuler")}</a>` : "",
-      guild.dungeons ? `<a href="${link(`/leaderboards/guild/${encodeURIComponent(guild.id)}`, lang)}">${t("Dungeon scores", "Scores de donjon")}</a>` : ""
+      guild.listings[0] ? `<a href="${link(`/recruitment/apply/${guild.listings[0].id}`, lang)}">${t("Apply", "Postuler")}</a>` : ""
     ].filter(Boolean);
     return `<article class="card"><h3>${name}${guild.faction ? ` ${factionTag(guild.faction, lang)}` : ""}${guild.listings.length ? ` <span class="tag">· ${t("recruiting", "recrute")}</span>` : ""}</h3>`
       + (tags.length ? `<p class="tag">${escapeHtml(tags.join(" · "))}</p>` : "") + cores
@@ -141,7 +148,7 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
     const tag = `<span class="tag" title="${escapeHtml(t("From Blizzard's Armory: this guild does not use Guilded", "D'après l'Armurerie de Blizzard : cette guilde n'utilise pas Guilded"))}">${t("Armory", "Armurerie")}</span>`;
     return `<h2>${t("Other WoW Forever guilds", "Autres guildes de WoW Forever")} <span class="tag">(${found.length})</span></h2>`
       + `<p class="muted">${t("Guilds Guilded players met in dungeons and duels that do not use Guilded. Their roster comes from Blizzard's Armory: first names and levels only.", "Des guildes que les joueurs de Guilded ont croisées en donjon et en duel, et qui n'utilisent pas Guilded. Leur liste vient de l'Armurerie de Blizzard : prénoms et niveaux seulement.")}</p>`
-      + `<div class="table-wrap"><table><thead><tr><th>${t("Guild", "Guilde")}</th><th>${t("Faction", "Faction")}</th><th>${t("Members", "Membres")}</th></tr></thead><tbody>`
+      + `<div class="table-wrap"><table><thead><tr><th>${t("Guild", "Guilde")}</th><th>${t("Faction", "Faction")}</th><th>${t("Characters in the guild", "Personnages dans la guilde")}</th></tr></thead><tbody>`
       + found.slice(0, SHOWN * 2).map((guild) => `<tr><td><a href="${link("/leaderboards/levels/", lang, { guild: outsideGuildId(guild.slug) })}">${escapeHtml(guild.name)}</a> ${tag}</td>`
         + `<td>${guild.faction ? factionTag(guild.faction, lang) : ""}</td><td class="num">${guild.memberCount ?? ""}</td></tr>`).join("")
       + `</tbody></table></div>`
@@ -154,10 +161,10 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
     // Search engines find the published guild pages whose officers allow indexing here; the website's
     // robots.txt names this file (scripts/build-site.mjs).
     if (path === "/recruitment/guilds/sitemap.xml" && ["GET", "HEAD"].includes(ctx.request.method)) {
-      const slugs = new Set((await Promise.all(GAME_EDITIONS.map((edition) => store.guilds(edition)))).flat()
-        .filter((guild) => guild.slug && guild.indexable !== false).map((guild) => guild.slug!));
+      const pages = new Set((await Promise.all(GAME_EDITIONS.map((edition) => store.guilds(edition)))).flat()
+        .filter((guild) => guild.slug && guild.indexable !== false).map((guild) => editionHref(guildPagePath(guild)!, guild.gameEdition)));
       const body = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...slugs].sort().map((slug) => `<url><loc>${siteUrl(`/g/${encodeURIComponent(slug)}/`)}</loc></url>`).join("")}</urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...pages].sort().map((path) => `<url><loc>${siteUrl(path)}</loc></url>`).join("")}</urlset>
 `;
       return { status: 200, headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
     }
@@ -167,7 +174,7 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
     const [all, outside] = await Promise.all([store.guilds(currentEdition()), store.outside ? store.outside(currentEdition()).catch(() => []) : Promise.resolve([])]);
     const found = all.filter((guild) => directoryMatches(guild, filters));
     const body = `<p class="eyebrow">Guilded</p><h1>${t("Find a guild", "Trouver une guilde")}</h1>`
-      + `<p class="muted">${t("Guilds using Guilded: their page with raid cores, times and loot rules, their recruitment and their dungeon scores.", "Les guildes qui utilisent Guilded : leur page avec les cores de raid, les horaires et les règles de butin, leur recrutement et leurs scores de donjon.")}</p>`
+      + `<p class="muted">${t("Guilds using Guilded: one page each, with raid cores, times, loot rules and dungeon scores, and their recruitment.", "Les guildes qui utilisent Guilded : une page chacune, avec les cores de raid, les horaires, les règles de butin et les scores de donjon, et leur recrutement.")}</p>`
       + `<p><a class="button" href="${lang === "fr" ? SETUP_GUIDE_FR : SETUP_GUIDE}">${t("How to appear here", "Comment apparaître ici")}</a> `
       + `<span class="muted">${t("Officers: add the bot, then publish your guild page. It is free.", "Officiers : ajoute le bot, puis publie la page de ta guilde. C'est gratuit.")}</span></p>`
       + filterForm(ctx, filters)

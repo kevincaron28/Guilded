@@ -293,9 +293,14 @@ local function cleanValues(source)
   return out
 end
 
+-- A method older addons do not know comes beside a mode they do (MS > OS rolls, +1).
+local function lootMethod(mode, method)
+  return method == "MS_OS_PLUS1" and method or tostring(mode or "EPGP")
+end
+
 local function adoptLootRules(file, updatedAt)
   local rules = {
-    updatedAt = updatedAt, default = tostring(file.default or "EPGP"), minimumBid = tonumber(file.minimumBid) or 10,
+    updatedAt = updatedAt, default = lootMethod(file.default, file.defaultMethod), minimumBid = tonumber(file.minimumBid) or 10,
     -- The guild keeps points per raid core only: an award needs a core (Core.lua refuses one without).
     coreOnly = file.coreOnly == true,
     values = cleanValues(file.values), cores = {}
@@ -325,7 +330,7 @@ local function adoptLootRules(file, updatedAt)
       end
       table.insert(rules.cores, {
         roster = roster,
-        id = tostring(core.id or ""), name = core.name, mode = tostring(core.mode or "EPGP"), pool = core.pool == true,
+        id = tostring(core.id or ""), name = core.name, mode = lootMethod(core.mode, core.method), pool = core.pool == true,
         reserves = tonumber(core.reserves) or 1, baseGp = baseGp, values = cleanValues(core.values), players = players,
         -- 4.6: the share of the price an off-spec win costs (percent) and the EP a player needs
         -- before priority counts them ahead of those below it.
@@ -446,10 +451,10 @@ function ns.standingProblemText(name)
   local problem = standingProblem(name)
   if not problem then return nil end
   if ns.isInGameOnly and ns.isInGameOnly() then
-    local text = "No shared standing for %s. The record keeper can publish local standings; Discord is optional."
+    local text = "%s has no points yet. They show here once an officer gives EP or GP and shares the standings."
     return string.format(ns.L and ns.L(text) or text, name or "?")
   end
-  return string.format(PROBLEM_TEXT[problem], name or "?")
+  return string.format(ns.L and ns.L(PROBLEM_TEXT[problem]) or PROBLEM_TEXT[problem], name or "?")
 end
 
 function ns.standingsSource()
@@ -473,7 +478,7 @@ end
 function ns.publishLocalStandings()
   local d = db()
   if not d then return false, "no data" end
-  if not (ns.isOfficer and ns.isOfficer()) then return false, "Officer or guild-master rank is required for this command." end
+  if not (ns.isOfficer and ns.isOfficer()) then return false, "This is for officers: the guild master and the rank just below. Ask your guild master for that rank." end
   local baseGp = (d.standings and d.standings.baseGp) or 0
   local players, count = {}, 0
   for name, account in pairs(d.epgp or {}) do
@@ -568,6 +573,7 @@ ns.commandHandlers["peers"] = function()
   end
   ns.message(string.format(L("%d addon user(s) seen, you run %s, %d older: %s"), #names, myVersion, behind, table.concat(parts, ", ")))
 end
+ns.syncSend = send
 ns.peerVersions = function() return peerVersions end
 ns.versionNewer = versionNewer
 ns.addonVersion = function() return myVersion end
@@ -671,6 +677,7 @@ local function onEvent(_, event, ...)
     if kind == "VERSION" then
       local theirs = string.match(text, "^VERSION|(.+)$")
       if theirs then peerVersions[sender] = theirs end
+      if theirs and ns.addonCheck then ns.addonCheck.heard(sender, theirs, channel == "GUILD") end
       if versionNewer(theirs, myVersion) and not warnedNewer then
         warnedNewer = true
         ns.helloMessage(string.format(L("A newer Guilded (%s) is out - you have %s. Grab it from the guild's download link."), theirs, myVersion))
@@ -679,6 +686,8 @@ local function onEvent(_, event, ...)
         repliedTo[sender] = true
         send("VERSION|" .. myVersion, "WHISPER", replyTo)
       end
+    elseif kind == "VERSIONASK" then
+      if ns.addonCheck then ns.addonCheck.asked(sender, channel, replyTo) end
     elseif kind == "STANDREQ" then
       local theirs = string.match(text, "^STANDREQ|(.+)$") or "0"
       local s = standings()

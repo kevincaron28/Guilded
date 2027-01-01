@@ -14,6 +14,7 @@ import { readCampaign } from "../campaign/save";
 import { FRAMES, LOOKS, PULLS, chooseCosmetic, rgb, frameChoices, lookChoices, pullChoices, shownFrame, shownPull, shownLook, shownTitle, titleChoices, titleName } from "./cosmetics";
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
+import { LookAura, WASH } from "./LookAura";
 import { Nameplate } from "./Nameplate";
 import { skinHero } from "./skins";
 import { SupporterCard } from "./SupporterCard";
@@ -35,8 +36,9 @@ export function StylePicker({ lang, account, hero, portrait, heroColor, change, 
       <Nameplate frame={frame} style={st.preview}>
         <View style={st.previewRow}>
           <View>
+            <LookAura look={look} size={48} />
             <Image source={look?.skin ? skinHero(look.skin, hero) : portrait} style={look?.skin ? st.previewHero : st.previewImg} resizeMode="contain" />
-            {look && !look.skin ? <Image source={portrait} style={[st.previewImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength }]} /> : null}
+            {look && !look.skin ? <Image source={portrait} style={[st.previewImg, StyleSheet.absoluteFill, { tintColor: rgb(look.tint), opacity: look.strength * WASH }]} /> : null}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[st.rewardName, { color: heroColor }]}>{hw(lang, "renownLevel", { n: renownLevel(account.renown).level })}</Text>

@@ -26,9 +26,9 @@ export function Row({ leading, name, nameColor, sub, score, trailing, onPress, d
     : <View style={styles.row} accessible accessibilityLabel={spoken}>{content}</View>;
 }
 
-/** The rank number column used before a name (places without a medal). */
-export function RankNumber({ rank }: { rank: number }) {
-  return <Text style={styles.rank}>{rank}</Text>;
+/** The rank number column used before a name (places without a medal); a dash without a place. */
+export function RankNumber({ rank }: { rank: number | null }) {
+  return <Text style={styles.rank}>{rank ?? "–"}</Text>;
 }
 
 const styles = StyleSheet.create({

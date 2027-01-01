@@ -337,6 +337,17 @@ local function buildRun(pane, width)
     self.recent:SetText(#lines > 0 and table.concat(lines, "\n\n") or L("No saved dungeon result yet."))
     self.timer:SetText(L("Live timer") .. ": " .. L(ns.runResults and ns.runResults.timerEnabled() and "on" or "off"))
     self.cardArt:SetText(L("Card art") .. ": " .. L(ns.dungeonArt and ns.dungeonArt.enabled() and "on" or "off"))
+    -- One row, each button as wide as its words and starting where the one before it ends.
+    local function row(least, pad)
+      local x = 16
+      for _, b in ipairs({ self.last, self.timer, self.cardArt }) do
+        b:ClearAllPoints(); b:SetPoint("TOPLEFT", self, "TOPLEFT", x, rowY)
+        x = x + ns.util.fitButton(b, least[b] or 90, pad) + 4
+      end
+      return x
+    end
+    -- The More button stands at the right end of the same row.
+    if row({ [self.last] = narrow and 108 or 136, [self.timer] = narrow and 150 or 170, [self.cardArt] = narrow and 138 or 150 }, 14) > width - 86 then row({}, 10) end
   end
   run:Hide()
   return run
@@ -397,7 +408,8 @@ local function classColored(name, class)
   local colors = rawget(_G, "RAID_CLASS_COLORS")
   local c = class and type(colors) == "table" and colors[class]
   if type(c) == "table" and tonumber(c.r) then
-    return string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255), name)
+    local r, g, b = ns.util.textRGB(c.r, c.g, c.b)
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(r * 255), math.floor(g * 255), math.floor(b * 255), name)
   end
   return name
 end
@@ -520,7 +532,10 @@ function view.build(parent, compact, opts)
     local cols = view.boardColumns(width - 32)
     pane.rankings.heads = {}
     for key, text in pairs({ name = "Player", score = "Score", week = "This week", last = "Last season", level = "Level" }) do
-      local head = label(pane.rankings.header, cols[key].x, 0, cols[key].w, "GameFontNormalSmall")
+      -- "Cette semaine" is wider than its numbers: it takes some of the free room on its left, or it wrapped onto the first row.
+      local more = key == "week" and cols.week.x - cols.score.x - cols.score.w - 4 or 0
+      local head = label(pane.rankings.header, cols[key].x - more, 0, cols[key].w + more, "GameFontNormalSmall")
+      if head.SetWordWrap then head:SetWordWrap(false) end
       head:SetText(L(text)); pane.rankings.heads[key] = head
       if key == "score" or key == "week" or key == "last" then head:SetJustifyH("RIGHT") elseif key == "level" then head:SetJustifyH("CENTER") end
     end
@@ -617,7 +632,7 @@ function view.build(parent, compact, opts)
     local pages = math.max(1, math.ceil(ranking and #model.rows / 12 or #model.cards / perPage))
     self.page = math.min(self.page, pages)
     local summaryText = (ns.displayName(name) .. (self.role and (" (" .. L(self.role) .. ")") or "") .. " - " .. (model.period == "week" and (L("Your score this week") .. ": " .. model.weekOwn)
-      or (L("Your season score") .. ": " .. (model.total and tostring(model.total) or L("Not in this snapshot")))))
+      or (L("Your season score") .. ": " .. (model.total and tostring(model.total) or L("none yet")))))
     -- Where that score stands in the guild (My season; the board shows it above the rows).
     local standing = ns.dungeonStats and model.period ~= "week" and not ranking and ns.dungeonStats.boardSummary(model.rows, name)
     if standing and standing.rank and standing.count > 1 then
@@ -634,7 +649,7 @@ function view.build(parent, compact, opts)
     self.note:SetText(model.available and (model.version == 6 and model.bracket and string.format(L("%s: best %d distinct routes. Verified route evidence required."), ns.scores.bracketLabel(model.bracket), model.bracket.bestCount)
       or model.version == 5 and L("Level 60: best 8 distinct routes. Maximum 3200. Verified route evidence required.") or model.version == 4 and L("Beta: best 8 distinct routes. Level 30. Maximum 3200. Provisional targets.") or model.version == 3 and L("200 at target. Best run per dungeon. Hover for boss records.") or model.version == 2 and L("100 per dungeon + up to 20 speed. Only your best run counts.")
       or L("Historical rules: 100 per distinct dungeon, no speed bonus."))
-      or L("Per-dungeon breakdown unavailable in this snapshot."))
+      or L(model.total and "Per-dungeon breakdown unavailable in this snapshot." or "Your score for each dungeon shows here after your first counted run."))
     -- A provisional all-level season: targets are shared and locked for the season.
     if not ns.standalone and model.provisional and model.version == 6 and model.available and model.bracket then
       self.note:SetText(string.format(L("%s: best %d distinct routes. * = provisional target; shared and locked for the season."),
@@ -662,7 +677,7 @@ function view.build(parent, compact, opts)
         card.value:SetText(row.sec and (tierColor .. (row.reason and ("|cff8993a4" .. L("Unranked - no points")) or tostring(row.points)) .. (row.penalty and (" (-" .. row.penalty .. "%)") or "") .. (model.version == 2 and " (+" .. row.speedBonus .. ")" or "") .. ((model.version == 4 or model.version == 5) and row.counted == false and not row.reason and (" - " .. L("Not counted in best 8")) or "")
           .. (model.version == 6 and model.bracket and row.counted == false and not row.reason and (" - " .. string.format(L("Not counted in best %d"), model.bracket.bestCount)) or "") .. "|r  " .. duration(row.sec)
           .. " / " .. (row.targetSec and (duration(row.targetSec) .. (row.provisional and "*" or "")) or L("No target")))
-          or ("|cff8993a4" .. (model.available and L("Not completed this season") or L("Breakdown unavailable")) .. "|r"
+          or ("|cff8993a4" .. (model.available and L("Not completed this season") or L(model.total and "Breakdown unavailable" or "No score yet")) .. "|r"
             .. (row.targetSec and (" / " .. duration(row.targetSec) .. (row.provisional and "*" or "")) or "")))
         row.maxPoints = (model.version or 0) >= 3 and 400 or 120
         local share = math.min(1, (row.points or 0) / row.maxPoints)
@@ -676,6 +691,13 @@ function view.build(parent, compact, opts)
           -- Runs and your best time on the card itself; the rest is in the tooltip and detail page.
           card.extra:SetText(s and s.runs > 0 and (string.format(s.runs == 1 and L("%d run") or L("%d runs"), s.runs) .. (s.rank and s.members > 1 and string.format("  #%d/%d", s.rank, s.members) or "")) or "")
         else card.stats = false; card.extra:SetText("") end
+        -- The name ends where the run count starts, whatever the length of either ("Stratholme: Service Gate (60)", 31 Dec 2026).
+        local count = textWidth(card.extra) or 0
+        local room = math.max(60, cardWidth - 18 - (count > 0 and count + 8 or 0))
+        card.name:SetWidth(0)
+        -- Too long with its levels: the name alone, whole (the levels are in the tooltip), not a name cut in the middle of them.
+        if levels and (textWidth(card.name) or 0) > room then card.name:SetText((row.name:gsub("%s*%b()$", ""))) end
+        card.name:SetWidth(room)
         if (row.points or 0) > 0 then card.bar:Show() else card.bar:Hide() end
       else card.row = nil; card.stats = false; card.art:SetTexture(nil); card.art:Hide(); card:Hide() end
     end
@@ -717,7 +739,7 @@ function view.build(parent, compact, opts)
     else self.prevButton:Hide(); self.nextButton:Hide(); self.pageLabel:Hide() end
     local season = model.season
     self.seasonTitle:SetText(season and ((season.status == "ENDED" and L("Past season") or L("Current season")) .. ": " .. season.season)
-      or L("No season snapshot yet"))
+      or L("No season scores yet"))
     local lines = {}
     -- The score itself is already on the summary line at the top.
     if not season then lines[1] = L("Season scores arrive through your companion or a guild officer.")

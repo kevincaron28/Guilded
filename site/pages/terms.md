@@ -2,7 +2,7 @@
 
 # Terms of use
 
-*Last updated 22 December 2026.*
+*Last updated 31 December 2026.*
 
 These terms cover the Guilded website (guildedwow.com), the addon, the companion, the phone app and the Discord bot.
 By using them you agree to what follows. If something here is unclear, [ask us](/contact/).
@@ -32,8 +32,9 @@ long is explained in the [privacy notice](/docs/PRIVACY.html).
 
 ## How the site is paid for
 
-Guilded is paid for by voluntary tips and by advertising on reading pages such as guides and articles. Ads appear
-only after the consent choice described in the privacy notice, and never on download, sign-in or account pages.
+Guilded is paid for by voluntary tips and by advertising on reading pages such as guides and articles. Ads are
+not personalised unless you press Accept on the banner, as the privacy notice describes, and they never appear on
+download, sign-in or account pages.
 Tips are a thank-you: they never change a score, a ranking or what a guild can do. Supporters can
 [turn ads off](/supporter/).
 

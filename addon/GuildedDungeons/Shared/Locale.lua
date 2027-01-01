@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Test switch: reload by hand (1 January 2027)
   -- The test switch for a second account (1 January 2027)
   -- Practice raid (1 January 2027)
   -- Posting the loot needs a group.
@@ -452,6 +453,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Test switch: reload by hand (1 January 2027)
   -- The test switch for a second account (1 January 2027)
   -- Practice raid (1 January 2027)
   -- Posting the loot needs a group.
@@ -1292,6 +1294,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Test switch: reload by hand (1 January 2027)
   -- The test switch for a second account (1 January 2027)
   -- Practice raid (1 January 2027)
   -- Posting the loot needs a group.

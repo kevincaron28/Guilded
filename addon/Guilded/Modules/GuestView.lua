@@ -33,8 +33,8 @@ ns.commandHandlers["guest"] = function(args)
     return
   end
   if what == "on" and ns.isOfficer() then ns.message(L("Not on an officer: this is for a second WoW account that plays a guildmate.")) return end
-  switching = what
-  if C_UI and C_UI.Reload then C_UI.Reload() elseif ReloadUI then ReloadUI() end
+  switching = what -- the game lets only the player reload, never an addon's own code
+  ns.message(L("Type /reload now."))
 end
 
 local frame = CreateFrame("Frame")

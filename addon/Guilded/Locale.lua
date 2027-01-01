@@ -8,6 +8,8 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Test switch: reload by hand (1 January 2027)
+  ["Type /reload now."] = "Tape /reload maintenant.",
   -- The test switch for a second account (1 January 2027)
   ["This account plays a guildmate without the Guilded app. /guilded guest off ends it."] = "Ce compte joue un membre de guilde sans l'appli Guilded. /guilded guest off l'arr\195\170te.",
   ["Usage: /guilded guest on (only on a second WoW account, for a test)"] = "Utilisation : /guilded guest on (seulement sur un deuxi\195\168me compte WoW, pour un test)",
@@ -1931,6 +1933,8 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Test switch: reload by hand (1 January 2027)
+  ["Type /reload now."] = "Gib jetzt /reload ein.",
   -- The test switch for a second account (1 January 2027)
   ["This account plays a guildmate without the Guilded app. /guilded guest off ends it."] = "Dieser Account spielt ein Gildenmitglied ohne die Guilded-App. /guilded guest off beendet es.",
   ["Usage: /guilded guest on (only on a second WoW account, for a test)"] = "Verwendung: /guilded guest on (nur auf einem zweiten WoW-Account, f\195\188r einen Test)",
@@ -5420,6 +5424,8 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Test switch: reload by hand (1 January 2027)
+  ["Type /reload now."] = "Escribe /reload ahora.",
   -- The test switch for a second account (1 January 2027)
   ["This account plays a guildmate without the Guilded app. /guilded guest off ends it."] = "Esta cuenta hace de un miembro de la hermandad sin la app Guilded. /guilded guest off lo termina.",
   ["Usage: /guilded guest on (only on a second WoW account, for a test)"] = "Uso: /guilded guest on (solo en una segunda cuenta de WoW, para una prueba)",

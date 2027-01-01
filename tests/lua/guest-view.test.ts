@@ -16,11 +16,11 @@ describe("the test switch for a second WoW account", () => {
   });
   it("is refused on an officer, and changes nothing until it is asked for", () => {
     const s = newLuaSession();
-    s.run(`NS = { message = function(t) SAID = t end, isOfficer = function() return true end }; RELOADS = 0; C_UI = { Reload = function() RELOADS = RELOADS + 1 end }
+    s.run(`NS = { message = function(t) SAID = t end, isOfficer = function() return true end }; 
       GuildedDB = { raids = {} }; GuildedCoreRaids = { { id = "x" } }`);
     s.load("Modules/GuestView.lua");
     s.run(`fire_event("ADDON_LOADED", "Guilded"); fire_event("PLAYER_LOGIN"); NS.commandHandlers.guest({ "on" }); fire_event("PLAYER_LOGOUT")`);
-    expect(s.run("return RELOADS .. SAID .. tostring(#GuildedCoreRaids) .. tostring(GuildedDB.raids ~= nil)")).toBe("0Not on an officer: this is for a second WoW account that plays a guildmate.1true");
+    expect(s.run("return SAID .. tostring(#GuildedCoreRaids) .. tostring(GuildedDB.raids ~= nil)")).toBe("Not on an officer: this is for a second WoW account that plays a guildmate.1true");
     // The app's own folder loads after Guilded and would bring the lists back.
     s.run(`GuildedDB = { guestView = true }; fire_event("ADDON_LOADED", "Guilded"); GuildedCoreRaids = { { id = "x" } }; fire_event("ADDON_LOADED", "GuildedData")`);
     expect(s.run("return tostring(GuildedCoreRaids) .. tostring(GuildedStandings.updatedAt)")).toBe("nilnil");

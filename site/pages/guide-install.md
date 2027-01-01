@@ -32,5 +32,5 @@
 <details><summary>I see a Lua error</summary><p>Install the newest zip from the download page, deleting the old folder first. If the error stays, copy it and use <code>/report bug</code> in your guild's Discord or ask on <a href="https://discord.gg/YjzFwtP64V">our Discord ↗</a>.</p></details>
 <p>More fixes: <a href="/guide/troubleshooting/">Troubleshooting</a>.</p>
 <h2 id="next">Next step</h2>
-<p>The addon works on its own in game. To see your characters and runs in Discord and on the website, install the <a href="/guide/companion/">companion</a>, then <a href="/guide/link-character/">link your character</a>.</p>
+<p>See what each page is for in the <a href="/guide/addon-window/">tour of the addon window</a>. The addon works on its own in game. To see your characters and runs in Discord and on the website, install the <a href="/guide/companion/">companion</a>, then <a href="/guide/link-character/">link your character</a>.</p>
 <p class="actions"><a class="button" href="/download/">Get the files</a><a class="button secondary" href="/guide/companion/">Get the companion</a></p>

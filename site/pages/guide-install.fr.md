@@ -32,5 +32,5 @@
 <details><summary>Je vois une erreur Lua</summary><p>Installez le zip le plus récent de la page de téléchargement, en supprimant d’abord l’ancien dossier. Si l’erreur reste, copiez-la et utilisez <code>/report bug</code> dans le Discord de votre guilde, ou demandez sur <a href="https://discord.gg/YjzFwtP64V">notre Discord ↗</a>.</p></details>
 <p>Autres solutions : <a href="/guide/troubleshooting/?lang=fr">Dépannage</a>.</p>
 <h2 id="suite">Étape suivante</h2>
-<p>L’addon fonctionne seul en jeu. Pour voir vos personnages et vos donjons dans Discord et sur le site, installez le <a href="/guide/companion/?lang=fr">compagnon</a>, puis <a href="/guide/link-character/?lang=fr">liez votre personnage</a>.</p>
+<p>Voyez à quoi sert chaque page dans la <a href="/guide/addon-window/?lang=fr">visite de la fenêtre de l’addon</a>. L’addon fonctionne seul en jeu. Pour voir vos personnages et vos donjons dans Discord et sur le site, installez le <a href="/guide/companion/?lang=fr">compagnon</a>, puis <a href="/guide/link-character/?lang=fr">liez votre personnage</a>.</p>
 <p class="actions"><a class="button" href="/download/?lang=fr">Récupérer les fichiers</a><a class="button secondary" href="/guide/companion/?lang=fr">Obtenir le compagnon</a></p>

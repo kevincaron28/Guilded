@@ -42,4 +42,6 @@ history with an opposite entry. Never delete saved files to fix a number.
 **Can we use soft reserves instead?** Yes. An officer opens reserves with `/guilded reserve open`; members
 reserve in game, with `/loot reserve` in Discord or in the phone app. See [Raid night](/guide/raid-night/).
 
+New to these words? [Words used in Guilded](/guide/words/) explains each one.
+
 Next: [Raid night](/guide/raid-night/) · [Guide for officers](/guide/officers/) · [Every command](/reference/)

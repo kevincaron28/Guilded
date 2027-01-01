@@ -30,7 +30,7 @@ import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
 import { instanceEnglishName } from "./dungeon-name-table.js";
 import { localDungeonName } from "./dungeon-names.js";
-import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, scoreBasis, type PublicPeriod, type RunScore, type ScoreRow, type ScoreRun } from "./public-score.js";
+import { characterId, characterScores, DEFAULT_OFFICIAL, fullClear, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, scoreBasis, type PublicPeriod, type RunScore, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { breadcrumbs } from "./site-header.js";
 import { EMBLEM_CSS, classEmblem, roleEmblem } from "./class-emblem.js";
 import { guildBanner } from "./guild-banner.js";
@@ -482,6 +482,27 @@ export function dungeonRecords(runs: readonly LeaderRun[], rules: BracketedRules
     rows.set(key, row);
   }
   return [...rows.values()];
+}
+
+/** One row of "Best run per dungeon" on a player's page; `wing` is the dungeon page's own key for a wing. */
+export interface BestRunRow { run: LeaderRun; wing: string | null }
+/**
+ * A character's best run of each dungeon and wing: the run with the most points (the one the score adds up), else the fastest full clear, else
+ * the fastest. An unrated run that stopped early never hides a rated one, however short. A run too short to tell its wing shows only when the
+ * character has no other run of that dungeon. Display only.
+ */
+export function bestRunPerDungeon(runs: readonly LeaderRun[], scoreOf: (run: LeaderRun) => RunScore | null | undefined): BestRunRow[] {
+  const best = new Map<string, BestRunRow & { points: number; full: boolean }>();
+  for (const run of runs) {
+    if (run.challenge) continue;
+    const score = scoreOf(run), route = run.routeKey ?? score?.key ?? "";
+    const row = { run, wing: route.includes(":") ? route.split(":")[1]! : null, points: score?.points ?? -1, full: fullClear(run) };
+    const held = best.get(wingKey(run));
+    if (!held || (row.points - held.points || Number(row.full) - Number(held.full) || held.run.durationSec - run.durationSec || held.run.endedAt.getTime() - run.endedAt.getTime()) > 0) best.set(wingKey(run), row);
+  }
+  const rows = [...best.values()];
+  const noWing = (run: LeaderRun) => localDungeonName(run, "en") === localDungeonName({ instanceId: run.instanceId, dungeonName: run.dungeonName }, "en");
+  return rows.filter((row) => row.points >= 0 || !noWing(row.run) || !rows.some((other) => other !== row && other.run.instanceId === row.run.instanceId)).map(({ run, wing }) => ({ run, wing }));
 }
 
 /**
@@ -1843,11 +1864,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<p class="muted">${t("0 to 100 against the same role in the same dungeon this season, from the game's damage meter. It never changes the score above.", "De 0 à 100 face au même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais le score ci-dessus.")} <a href="${link("/leaderboards/roles/", lang)}">${t("Role boards", "Classements par rôle")}</a></p>`
       : me && running ? ownGradeNote(ctx, runs.filter((run) => !run.challenge && run.endedAt >= (season.from ?? new Date(0))).flatMap((run) => run.players.filter(isMe).map((p) => ({ role: p.role, dungeonKey: run.routeKey ?? String(run.instanceId) })))) : "";
     const cell = (run: LeaderRun) => scoreCell(ctx, run, rulesAt(seasons, run.endedAt), run.players.find(isMe));
-    const best = new Map<number, LeaderRun>();
-    for (const run of runs) {
-      if (run.challenge) continue;
-      const b = best.get(run.instanceId); if (!b || run.durationSec < b.durationSec) best.set(run.instanceId, run);
-    }
+    const best = bestRunPerDungeon(runs, (run) => rateRun(run, rulesAt(seasons, run.endedAt), run.players.find(isMe)).score);
+    const dungeonsPlayed = new Set(best.map((row) => row.run.instanceId)).size;
     // Duel rating of this character on the global ladder (the same key the ladder uses), when the ladder is open.
     let duelPanel = "";
     let duelRank = 0;
@@ -1882,7 +1900,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       }
     }
     if (duelRank >= 1 && duelRank <= 10) badgeList.push({ img: HUB_EMBLEMS.duels, text: t(`Duel ladder #${duelRank}`, `Classement des duels n° ${duelRank}`) });
-    if (best.size >= 5) badgeList.push({ img: HUB_EMBLEMS.dungeons, text: t(`${best.size} dungeons cleared`, `${best.size} donjons terminés`) });
+    if (dungeonsPlayed >= 5) badgeList.push({ img: HUB_EMBLEMS.dungeons, text: t(`${dungeonsPlayed} dungeons cleared`, `${dungeonsPlayed} donjons terminés`) });
     if (runs.length && me) await ensureIndex(ctx);
     const fullName = [me?.displayName, me?.character].find((n) => n?.includes(" ")) ?? me?.displayName ?? me?.character ?? name;
     const armory = me ? armoryCharacterUrl(fullName, lang) : null;
@@ -1929,7 +1947,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + scoreCard + badgeShelf + gearFold + (runs.length ? roles + roleGradesHtml + guidance
         + `<h2>${t("Best run per dungeon", "Meilleur essai par donjon")}</h2>`
         + rankList({ first: "", name: t("Dungeon", "Donjon"), value: t("Score", "Score"), extra: [{ label: t("Time", "Temps") }, { label: t("Date", "Date"), num: false }] },
-          [...best.values()].sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang))).map((run): RankRow => ({ rank: dungeonThumb(run.dungeonName, localDungeonName(run, lang)), main: `<a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${escapeHtml(localDungeonName(run, lang))}</a>`,
+          [...best].sort((a, b) => localDungeonName(a.run, lang).localeCompare(localDungeonName(b.run, lang))).map(({ run, wing }): RankRow => ({ rank: dungeonThumb(run.dungeonName, localDungeonName(run, lang)), main: `<a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), wing, season: "all" })}">${escapeHtml(localDungeonName(run, lang))}</a>`,
             sub: [bossWords(ctx, run), partyLine(ctx, run)].filter(Boolean).join(" · "), phone: `${time(run.durationSec)} · ${date(run.endedAt)}`, value: cell(run), valueClass: "score", extra: [time(run.durationSec), date(run.endedAt)], rowClass: "art" })))
         + duelPanel + pvpPanel
         + `<h2>${t("Recent runs", "Essais récents")}</h2>`
@@ -1946,7 +1964,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const scoreLine = current.map((row) => `${row.points} (${bracketName(ctx, row.bracket)})`).join(", ");
     const shownName = me?.displayName || me?.character || duelSide?.name || name;
     const classWords = [(me?.className ?? duelSide?.className) ? classLabel((me?.className ?? duelSide?.className)!, lang) : null, me?.role ? roleLabel(me.role, lang).toLowerCase() : null].filter(Boolean).join(" ");
-    const topRun = [...best.values()].sort((a, b) => a.durationSec - b.durationSec)[0];
+    const topRun = best.map((row) => row.run).filter(fullClear).sort((a, b) => a.durationSec - b.durationSec)[0];
     const description = scoreLine
       ? t(`${shownName}${classWords ? `, ${classWords}` : ""}: dungeon score ${scoreLine}${topRun ? `, best clear ${localDungeonName(topRun, lang)} in ${time(topRun.durationSec)}` : ""}. WoW Forever leaderboards on Guilded.`,
         `${shownName}${classWords ? `, ${classWords}` : ""} : score de donjon ${scoreLine}${topRun ? `, meilleur essai ${localDungeonName(topRun, lang)} en ${time(topRun.durationSec)}` : ""}. Classements WoW Forever sur Guilded.`)

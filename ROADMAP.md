@@ -110,7 +110,7 @@ State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin
 | --- | --- | --- |
 | 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | Live since 31 December (#2086) |
 | 2 | The same five upgrades on the app's Stats tab and character page (#2094) | Merged 31 December (057097e4, Kevin: "Yes, do both"); live in the iPhone web app at /webapp/, seen there in English |
-| 3 | Send it to Android phones as an update inside app 1.3.1 | **Not sent yet.** The try from the PC stopped before sending (Windows mixes up two file names). Now from GitHub: [how](docs/MOBILE_ANDROID_RELEASE.md#sending-an-update-from-github), on Kevin's yes |
+| 3 | Send it to Android phones as an update inside app 1.3.1 | **Sent 31 December 2026, 9:45 PM** from GitHub on Kevin's yes (run 53077401212, update `01a2cf22-ae6f-71fc-87c4-20907dbfd1d4`, a rehearsal first). Expo serves it to phones on 1.3.1; not yet seen on a real phone. [The way back](docs/MOBILE_ANDROID_RELEASE.md#sending-an-update-from-github) |
 
 **Left from the five upgrades** (seen on the live pages, 31 December 2026):
 

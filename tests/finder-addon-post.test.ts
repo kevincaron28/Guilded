@@ -27,13 +27,11 @@ describe("the addon's post requests on the wire", () => {
         ["p1798000000456"] = { ["dungeon"] = "strat", ["roles"] = {}, ["role"] = "TANK", ["at"] = 1797990000, ["name"] = "Lebowski", ["done"] = true },
         ["p1798000000321"] = { ["dungeon"] = "wsg", ["size"] = 12, ["roles"] = {}, ["role"] = "DPS", ["at"] = 1797999000, ["name"] = "Lebowski" },
         ["p1798000000322"] = { ["dungeon"] = "worldpvp", ["size"] = 400, ["roles"] = {}, ["role"] = "DPS", ["at"] = 1797998000, ["name"] = "Lebowski" },
-        ["p1798000000323"] = { ["dungeon"] = "raid-barrow", ["day"] = "2026-12-26", ["when"] = "20:00 to 23:00", ["loot"] = "SOFT_RES", ["roles"] = {}, ["at"] = 1797997000, ["name"] = "Lebowski" },
         ["bad id!"] = { ["dungeon"] = "brd", ["at"] = 1798000000, ["name"] = "Lebowski" },
         ["p1798000000789"] = { ["dungeon"] = "BRD; DROP", ["at"] = 1798000000, ["name"] = "Lebowski" },
       }, ["exports"] = {} }`, "utf8");
       const posts = parseAddonSnapshot(await readAddonExport(file, "Forever")).groupPosts;
-      expect(posts).toHaveLength(4);
-      expect(posts[3]).toMatchObject({ dungeon: "raid-barrow", day: "2026-12-26", when: "20:00 to 23:00", loot: "SOFT_RES" });
+      expect(posts).toHaveLength(3);
       expect(posts[0]).not.toHaveProperty("size");
       // PvP groups (roadmap AN2) carry how many players; a size out of range is left out, and the bot uses the usual one.
       expect(posts[1]).toMatchObject({ dungeon: "wsg", size: 12 });
@@ -41,6 +39,11 @@ describe("the addon's post requests on the wire", () => {
       expect(posts[2]).not.toHaveProperty("size");
       expect(posts[0]).toMatchObject({ id: "p1798000000123", character: "Lebowski", dungeon: "brd", levels: "55-60", when: "20:00", roles: ["TANK", "HEALER"], role: "DPS", note: "quick run" });
     } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("may name an open raid, with its day and loot", () => {
+    const post = { id: "p0001", character: "Lebowski", dungeon: "raid-barrow", day: "2026-12-26", when: "20:00 to 23:00", loot: "SOFT_RES", at: now.toISOString() };
+    expect(parseAddonSnapshot({ source: "test", exportedAt: now.toISOString(), groupPosts: [post] }).groupPosts[0]).toMatchObject({ dungeon: "raid-barrow", day: "2026-12-26", loot: "SOFT_RES" });
   });
 
   it("are optional: an upload from an older addon has none", () => {

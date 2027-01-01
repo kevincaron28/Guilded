@@ -51,7 +51,7 @@ open raids available for members also to create". `src/commands/finder-raid.ts`.
 - **From the phone** (1 January 2027): Guild > Raids > **Post an open raid**, for every member: the raid, the day, the hours with an optional end,
   the loot and a note. `GET`/`POST /api/v1/me/open-raid` (`src/mobile-v1/open-raid.ts`), with the same rules and the same morning-or-evening
   question. Core raids are not offered there: they stay with the people who run a core, in Discord.
-- **From the addon:** the bot and the companion take an open raid in the group post the addon already sends (`dungeon = "raid-barrow"`, `day`,
+- **From the addon:** the bot takes an open raid in the group post the addon already sends (`dungeon = "raid-barrow"`, `day`,
   `when`, `loot`, `note`; `raidOfPost` in `src/services/finder-addon.ts`). All three places make the raid in `src/services/open-raid-post.ts`.
 
 ## Voice channel and Discord event

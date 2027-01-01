@@ -1,4 +1,5 @@
 import { cleanCharacterName } from "./character-display.js";
+import type { Lang } from "../i18n.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { lockDungeonCalendar } from "./dungeon-calendar-lock.js";
 import { reconcileEvidenceAwards, type EvidenceHistory } from "./dungeon-evidence-awards.js";
@@ -59,29 +60,30 @@ export interface CreditRun {
 }
 
 /** Officer view: who got credit for a run and, for everyone else, why not. */
-export function describeRunCredit(run: CreditRun, points: readonly { memberId: string; amount: number }[]): string {
-  const lines = [`**${run.dungeonName}**: ${run.valid ? run.state : `not counted (${run.invalidReason ?? "invalid"})`}`];
-  if (!run.valid || run.state !== "COMPLETED") lines.push("No one earns points from a run that is not a valid completion.");
+export function describeRunCredit(run: CreditRun, points: readonly { memberId: string; amount: number }[], lang: Lang = "en"): string {
+  const say = (en: string, fr: string) => lang === "fr" ? fr : en, colon = say(":", " :");
+  const lines = [`**${run.dungeonName}**${colon} ${run.valid ? run.state === "COMPLETED" ? say(run.state, "terminé") : run.state : `${say("not counted", "pas compté")} (${run.invalidReason ?? say("invalid", "non valide")})`}`];
+  if (!run.valid || run.state !== "COMPLETED") lines.push(say("No one earns points from a run that is not a valid completion.", "Un donjon qui n'est pas terminé dans les règles ne donne de points à personne."));
   for (const player of run.players) {
     if (!player.memberId) {
       lines.push(player.inGuild
-        ? `• ${cleanCharacterName(player.character)}: guildmate, not linked to a Discord member yet. Counted in the rating by character now; Guild Points and achievements move to their member on the next sync after they link (DM the bot your character's full name, First Last).`
-        : `• ${cleanCharacterName(player.character)}: not linked and not flagged as a guildmate by the addon (outside the guild, or no addon data).`);
+        ? `• ${cleanCharacterName(player.character)}${colon} ${say("guildmate, not linked to a Discord member yet. Counted in the rating by character now; Guild Points and achievements move to their member on the next sync after they link (DM the bot your character's full name, First Last).", "membre de la guilde, pas encore lié à un membre Discord. Compte déjà au classement par personnage; les points de guilde et les hauts faits iront à son membre à la synchro qui suit la liaison (écris au bot en privé le nom complet de ton personnage, prénom et nom).")}`
+        : `• ${cleanCharacterName(player.character)}${colon} ${say("not linked and not flagged as a guildmate by the addon (outside the guild, or no addon data).", "pas lié, et l'addon ne l'a pas vu comme membre de la guilde (hors de la guilde, ou aucune donnée de l'addon).")}`);
       continue;
     }
     const total = points.filter((row) => row.memberId === player.memberId).reduce((sum, row) => sum + row.amount, 0);
-    const who = player.member?.displayName ?? "linked";
+    const who = player.member?.displayName ?? say("linked", "lié");
     lines.push(total
-      ? `• ${cleanCharacterName(player.character)} (${who}): ${total > 0 ? "+" : ""}${total} point(s)`
-      : `• ${cleanCharacterName(player.character)} (${who}): linked, no points from this run (rules: presence under half the run, route not scoring, or the weekly budget for this dungeon was used).`);
+      ? `• ${cleanCharacterName(player.character)} (${who})${colon} ${total > 0 ? "+" : ""}${total} point(s)`
+      : `• ${cleanCharacterName(player.character)} (${who})${colon} ${say("linked, no points from this run (rules: presence under half the run, route not scoring, or the weekly budget for this dungeon was used).", "lié, aucun point pour ce donjon (règles : présent moins de la moitié du temps, parcours sans points, ou part de la semaine déjà utilisée pour ce donjon).")}`);
   }
   return lines.join("\n");
 }
 
 export async function runCredit(database: { dungeonRun: Pick<Prisma.TransactionClient["dungeonRun"], "findFirst">; dungeonPointTransaction: Pick<Prisma.TransactionClient["dungeonPointTransaction"], "findMany"> },
-  guildId: string, runRef: string): Promise<string | null> {
+  guildId: string, runRef: string, lang: Lang = "en"): Promise<string | null> {
   const run = await database.dungeonRun.findFirst({ where: { guildId, runRef }, include: { players: { include: { member: { select: { displayName: true } } } } } });
   if (!run) return null;
   const points = await database.dungeonPointTransaction.findMany({ where: { guildId, runId: run.id }, select: { memberId: true, amount: true } });
-  return describeRunCredit(run, points);
+  return describeRunCredit(run, points, lang);
 }

@@ -19,7 +19,8 @@ const words = {
   title: { en: "OFFICER TOOLS", fr: "OUTILS D'OFFICIER" },
   post: { en: "Post a raid from a template", fr: "Publier un raid depuis un modèle" },
   noTemplates: { en: "No raid template yet. Save one in Discord with /raid-template save.", fr: "Aucun modèle de raid. Enregistres-en un dans Discord avec /raid-template save." },
-  time: { en: "When (optional, e.g. friday 20:00)", fr: "Quand (facultatif, ex. vendredi 20:00)" },
+  time: { en: "When (optional, e.g. friday 20:00 to 23:00)", fr: "Quand (facultatif, ex. vendredi 20:00 à 23:00)" },
+  ends: { en: "Ends (optional), like 23:00", fr: "Fin (facultatif), ex. 23:00" },
   usual: { en: "usual time: {time}", fr: "heure habituelle : {time}" },
   weekly: { en: "weekly", fr: "hebdo" },
   postIt: { en: "Post it", fr: "Publier" },
@@ -65,6 +66,8 @@ export function OfficerTools({ lang, session, onChanged, tonight = null, onPoste
   // The day chip picked: "usual" (the template's own time), a chip's key, or "other" (typed).
   const [day, setDay] = useState<string>("usual");
   const [time, setTime] = useState("");
+  // The end for a day chip (roadmap FR2); "Other" types it in the same line, and the usual time keeps the template's own.
+  const [endsAt, setEndsAt] = useState("");
   const [sheet, setSheet] = useState<AttendanceSheet | null | "none">(null);
   const [busy, setBusy] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -93,10 +96,10 @@ export function OfficerTools({ lang, session, onChanged, tonight = null, onPoste
   const post = () => run(async () => {
     if (!picked || !templates) return;
     const tpl = templates.find((x) => x.id === picked);
-    const chosen = day === "other" ? time.trim() : day === "usual" ? "" : dayChoices(new Date(), clockOf(tpl?.time ?? null)).find((choice) => choice.key === day)?.time ?? "";
+    const chosen = day === "other" ? time.trim() : day === "usual" ? "" : dayChoices(new Date(), clockOf(tpl?.time ?? null)).find((choice) => choice.key === day)?.time.concat(endsAt.trim() ? ` to ${endsAt.trim()}` : "") ?? "";
     const raid = await client().createRaid(session.guildDiscordId, picked, chosen || undefined);
     setNotice(`${w("posted", lang).replace("{title}", raid.title).replace("{when}", raid.at ? formatWhen(raid.at, lang) : "")}${onPosted && raid.id ? ` ${w("postedOpen", lang)}` : ""}`);
-    setPicked(null); setTime(""); setDay("usual");
+    setPicked(null); setTime(""); setEndsAt(""); setDay("usual");
     onChanged?.();
     if (raid.id) onPosted?.(raid.id);
   });
@@ -160,7 +163,8 @@ export function OfficerTools({ lang, session, onChanged, tonight = null, onPoste
                 <Text style={[common.chipText, day === chip.key && common.chipTextOn]}>{chip.label}</Text>
               </Pressable>)}
             </View>
-            {day === "other" ? <TextInput value={time} onChangeText={setTime} placeholder={w("time", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={60} accessibilityLabel={w("time", lang)} /> : null}
+            {day === "other" ? <TextInput value={time} onChangeText={setTime} placeholder={w("time", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={60} accessibilityLabel={w("time", lang)} />
+              : day !== "usual" ? <TextInput value={endsAt} onChangeText={setEndsAt} placeholder={w("ends", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={12} accessibilityLabel={w("ends", lang)} /> : null}
             <Pressable onPress={() => void post()} disabled={busy} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{w("postIt", lang)}</Text></Pressable>
           </View>;
         })() : null}

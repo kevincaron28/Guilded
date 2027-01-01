@@ -126,7 +126,8 @@ export const everyoneHere = (players: readonly AttendancePlayer[]): { memberId: 
 
 /** The template's usual clock ("friday 20:00" -> "20:00", "8pm" -> "8pm"); 20:00 when it has none. */
 export function clockOf(templateTime: string | null): string {
-  const last = (templateTime ?? "").trim().split(/\s+/).pop() ?? "";
+  // A template may hold its end too ("friday 20:00 to 23:00"): the clock is the start's.
+  const last = (templateTime ?? "").trim().replace(/\s*(?:\bto\b|à|-|–).*$/i, "").split(/\s+/).pop() ?? "";
   return /^\d{1,2}(:\d{2}|h\d{0,2}|:\d{2}\s*(am|pm)|(am|pm))$/i.test(last) ? last : "20:00";
 }
 

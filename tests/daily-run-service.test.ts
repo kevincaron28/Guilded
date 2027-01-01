@@ -32,6 +32,8 @@ function fakeDb() {
       }
     },
     dailyDungeonRun: {
+      findFirst: async ({ where }: { where: { day: string; log: { startsWith: string }; member: { discordUserId: { not: string } } } }) =>
+        rows.find((row) => row.day === where.day && row.finished && row.log?.startsWith(where.log.startsWith) && members.find((m) => m.id === row.memberId)!.discordUserId !== where.member.discordUserId.not) ?? null,
       findUnique: async ({ where }: { where: { memberId_day: { memberId: string; day: string } } }) =>
         rows.find((row) => row.memberId === where.memberId_day.memberId && row.day === where.memberId_day.day) ?? null,
       findMany: async ({ where, orderBy }: { where: Record<string, unknown>; orderBy?: unknown }) => {
@@ -56,6 +58,7 @@ function fakeDb() {
 // 2026-12-07 15:00 UTC is Dungeon day 2026-12-07.
 const NOW = new Date("2026-12-07T15:00:00Z");
 const DAY = "2026-12-07";
+const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
 
 afterEach(() => { delete process.env["DAILY_RUN"]; });
 
@@ -92,9 +95,9 @@ describe("Daily Dungeon Run service", () => {
     expect(db.rows[0]).toMatchObject({ log: "3.r...", finished: false, score: 0, hero: "rogue", engineVersion: 3 });
     const done = playUntil(DAY, "rogue");
     const half = playUntil(DAY, "rogue", 60 * 30);
-    expect((await submitDailyRun(db as never, "u1", body(half), () => true, NOW)).status).toBe("ok");
+    expect((await submitDailyRun(db as never, "u1", body(half), () => true, minutes(1))).status).toBe("ok");
     expect(db.rows[0]).toMatchObject({ log: half, finished: false, score: 0, rounds: 60 });
-    const final = await submitDailyRun(db as never, "u1", body(done), () => true, NOW);
+    const final = await submitDailyRun(db as never, "u1", body(done), () => true, minutes(6));
     expect(final.status).toBe("ok");
     const run = replay(dailySeed(DAY), decodeLog(done)!)!;
     expect(db.rows[0]).toMatchObject({ finished: true, score: scoreOf(run), rooms: run.kills, won: run.bossDown });
@@ -106,6 +109,34 @@ describe("Daily Dungeon Run service", () => {
     // The same final log again is a retry; anything else is refused.
     expect((await submitDailyRun(db as never, "u1", body(done), () => true, NOW)).status).toBe("ok");
     expect((await submitDailyRun(db as never, "u1", body(half), () => true, NOW)).status).toBe("conflict");
+  });
+
+  it("refuses a run longer than the time since it started, and keeps what was played", async () => {
+    const db = fakeDb();
+    const send = (log: string | undefined, at: Date, final = false) => submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: LEGACY_ENGINE, hero: "rogue", ...(log ? { log } : {}), final }, () => true, at);
+    await send(undefined, NOW);
+    const minute = playUntil(DAY, "rogue", 60 * 30);
+    expect(await send(minute, new Date(NOW.getTime() + 2_000), true)).toMatchObject({ status: "conflict" });
+    expect(db.rows[0]).toMatchObject({ finished: false, rounds: 0 });
+    expect((await send(minute, minutes(1), true)).status).toBe("ok");
+    // no signal at the start: the first steps arrive late and count from when they were played
+    const late = fakeDb();
+    const first = (log: string, at: Date) => submitDailyRun(late as never, "u1", { guild: GUILD, day: DAY, engineVersion: LEGACY_ENGINE, hero: "rogue", log }, () => true, at);
+    expect((await first(playUntil(DAY, "rogue", 30 * 30), NOW)).status).toBe("ok");
+    expect((await first(minute, new Date(NOW.getTime() + 30_000))).status).toBe("ok");
+  });
+
+  it("counts a run only for the player who played it, and never calls a standing hero a copy", async () => {
+    const db = fakeDb();
+    const send = (user: string, hero: HeroId, log: string) => submitDailyRun(db as never, user, { guild: GUILD, day: DAY, engineVersion: LEGACY_ENGINE, hero, log, final: true }, () => true, NOW);
+    const mine = playUntil(DAY, "rogue");
+    expect((await send("u1", "rogue", mine)).status).toBe("ok");
+    expect(await send("u2", "rogue", mine)).toMatchObject({ status: "conflict" });
+    expect(await send("u2", "rogue", playUntil(DAY, "rogue", 60 * 30))).toMatchObject({ status: "conflict" });
+    expect(db.rows).toHaveLength(1);
+    expect((await send("u2", "rogue", playUntil(DAY, "rogue", 10_800, 23))).status).toBe("ok");
+    const still = fakeDb(), stand = playUntil(DAY, "mage", 60 * 30, 1e9);
+    for (const user of ["u1", "u2"]) expect((await submitDailyRun(still as never, user, { guild: GUILD, day: DAY, engineVersion: LEGACY_ENGINE, hero: "mage", log: stand, final: true }, () => true, NOW)).status).toBe("ok");
   });
 
   it("sends today's best guildmates' runs as ghosts, never my own", async () => {

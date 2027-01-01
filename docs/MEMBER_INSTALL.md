@@ -144,11 +144,10 @@ Leave the companion in the tray while playing. New game data reaches disk on
 `/reload` or logout. Open each crafting profession normally: recipe detection is
 automatic; `/guilded recipes mine` is only a way to inspect the stored result.
 
-**Several WoW accounts on one PC (WoW1, WoW2…).** Each syncs by itself. When the
-companion finds Guilded's data on another account of the same WoW, it asks once in
-the companion window whether that account is yours too: **Yes** adds it;
-**No** (a partner who plays on this PC with their own Discord) is
-remembered and never asked again. Each account then has its own line under **Advanced > WoW accounts**, with a checkbox to change the answer later.
+**Several WoW accounts on one PC (WoW1, WoW2…).** Each syncs by itself. When
+Guilded has saved data on another account of the same WoW, the companion adds it and tells you once. If
+someone else plays on it with their own Discord, press **Not mine**: it stops for good. The **WoW accounts**
+line shows who syncs, and **See accounts** opens the list (**Advanced > WoW accounts**), with a checkbox for each.
 Log in once on a new account and `/reload` so WoW saves its data.
 
 Signing in on another companion adds a device; your other companions stay
@@ -248,12 +247,10 @@ version, qui montre sa progression et redémarre le compagnon; si une mise à jo
 ne se termine pas, le prochain démarrage propose de lancer l'installateur.
 
 **Plusieurs comptes WoW sur un PC (WoW1, WoW2…) :** chacun se synchronise tout
-seul. Quand le compagnon trouve des données Guilded sur un autre compte du même
-WoW, il demande une seule fois, dans sa fenêtre, si ce compte est à
-vous aussi : **Oui** l'ajoute; **Non** (un ou
-une partenaire qui joue sur ce PC avec son propre Discord) est retenu et il ne
-redemande plus. Chaque compte a ensuite sa ligne sous **Avancé → Comptes WoW**, avec une case
-pour changer la réponse plus tard. Connectez-vous une fois sur un nouveau compte et faites `/reload`.
+seul. Quand Guilded a enregistré des données sur un autre compte du même WoW, le compagnon l'ajoute et vous
+le dit une fois. Si quelqu'un d'autre y joue avec son propre Discord, appuyez sur **Pas à moi** : il s'arrête
+pour de bon. La ligne **Comptes WoW** montre qui se synchronise, et **Voir les comptes** ouvre la liste
+(**Avancé → Comptes WoW**), avec une case pour chacun. Connectez-vous une fois sur un nouveau compte et faites `/reload`.
 
 Vous n'avez pas besoin du jeton du bot. Ne partagez jamais un code à usage unique
 de `/character link`.

@@ -33,7 +33,7 @@ The companion works on **Windows only**. There is no Mac or Linux version and no
 
 That's all. The companion **updates itself**: new versions download in the background and install when you quit or restart it, or at once with **Update** in its window.
 
-**Several WoW accounts on this PC?** Each one syncs by itself. When the companion finds Guilded's data on another account (WoW1, WoW2…), it asks once in its window whether that account is yours too: **Yes** adds it, **No** leaves it alone for good (for a partner who plays on the same PC with their own Discord). Every account then gets its own line under **Advanced → WoW accounts**, with a checkbox to change the answer later. Log in once on a new account and type `/reload` so WoW saves its data.
+**Several WoW accounts on this PC?** Each one syncs by itself. When Guilded has saved data on another account (WoW1, WoW2…), the companion adds it and tells you once. Someone else plays on it, with their own Discord? Press **Not mine** and it stops for good. The **WoW accounts** line in the window shows who syncs, and **See accounts** opens the list with a checkbox for each. Log in once on a new account and type `/reload` so WoW saves its data.
 
 **Already have Guilded Companion from the Microsoft Store (listed there as Guild Sync Companion)?** This installer replaces it and keeps your settings and Discord link, so you only have one. Prefer the Store? [Get it from Microsoft Store](https://apps.microsoft.com/detail/9N680XX3QFL9) instead: it is Store-signed and the Store updates it (to update right away, choose **Open Microsoft Store** in the companion window).
 

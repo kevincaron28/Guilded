@@ -1,13 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createProfileEngine, planProfiles } from "../companion/profile-engine.mjs";
-import { accountFiles, accountName, accountRows, answerAccount, MAX_ACCOUNTS, newAccounts, switchAccount } from "../companion/wow-accounts.mjs";
+import { accountFiles, accountLabel, accountName, accountRows, addFoundAccounts, announcedAccount, answerAccount, MAX_ACCOUNTS, newAccounts, settleAccount, switchAccount } from "../companion/wow-accounts.mjs";
 
-// docs/plans/MULTI_ACCOUNT.md, step 1 (owner decisions, 7 November 2026): sync every WoW account
-// folder found, but add a second one only after the member says once that it is theirs too.
+// docs/plans/MULTI_ACCOUNT.md: sync every WoW account folder found. Since 1 January 2027 a further one
+// is added by itself and said once, with a Not mine button.
 const require = createRequire(import.meta.url);
 const detect = require("../companion-app/detect-wow.cjs");
 
@@ -45,15 +45,15 @@ describe("which accounts sync", () => {
   });
 });
 
-describe("asking once", () => {
-  it("asks about another account of the same install that holds Guilded's data", () => {
+describe("which accounts are new", () => {
+  it("finds another account of the same install that holds Guilded's data", () => {
     const entries = [entry(wow1), entry(wow2), entry(wow3, { hasDatabase: false }), entry(file("WOW4"), { exists: false }), entry("C:/Other/WTF/Account/X/SavedVariables/Guilded.lua")];
     expect(newAccounts({ watchFile: wow1 }, entries)).toEqual([{ path: wow2, account: "WOW2" }]);
     expect(newAccounts({ watchFile: wow1, wowEnabled: false }, entries)).toEqual([]);
     expect(newAccounts({}, entries)).toEqual([]);
   });
 
-  it("yes adds it; no is remembered and never asked again", () => {
+  it("yes adds it; no is remembered and never added by itself", () => {
     const yes = answerAccount({ watchFile: wow1 }, wow2, true);
     expect(yes["watchFiles"]).toEqual([wow2]);
     expect(newAccounts(yes, [entry(wow1), entry(wow2)])).toEqual([]);
@@ -63,6 +63,37 @@ describe("asking once", () => {
     expect(newAccounts(no, [entry(wow1), entry(wow2)])).toEqual([]);
     // Answering about the first account again changes nothing.
     expect(answerAccount({ watchFile: wow1 }, wow1, false)).toEqual({ watchFile: wow1 });
+  });
+});
+
+describe("adding by itself", () => {
+  it("adds every new account, announces each once, and OK keeps it", () => {
+    const { config, added } = addFoundAccounts({ watchFile: wow1 }, [entry(wow1), entry(wow2), entry(wow3)]);
+    expect(added.map((a) => a.account)).toEqual(["WOW2", "WOW3"]);
+    expect(accountFiles(config)).toEqual([wow1, wow2, wow3]);
+    expect(announcedAccount(config)).toEqual({ path: wow2, account: "WOW2" });
+    const ok = settleAccount(config, wow2, true);
+    expect(announcedAccount(ok)?.account).toBe("WOW3");
+    expect(accountFiles(ok)).toEqual([wow1, wow2, wow3]);
+    // A second look adds nothing and changes nothing.
+    expect(addFoundAccounts(ok, [entry(wow1), entry(wow2), entry(wow3)])).toEqual({ config: ok, added: [] });
+  });
+
+  it("Not mine stops it for good; an earlier no is respected", () => {
+    const entries = [entry(wow1), entry(wow2)];
+    const no = settleAccount(addFoundAccounts({ watchFile: wow1 }, entries).config, wow2, false);
+    expect(accountFiles(no)).toEqual([wow1]);
+    expect(announcedAccount(no)).toBeNull();
+    expect(addFoundAccounts(no, entries).added).toEqual([]);
+    expect(addFoundAccounts({ watchFile: wow1, accountsDeclined: [wow2] }, entries).added).toEqual([]);
+  });
+
+  it("stops at the limit, and never announces an account that no longer syncs", () => {
+    const many = Array.from({ length: 12 }, (_, index) => entry(file(`WOW${index + 1}`)));
+    expect(accountFiles(addFoundAccounts({ watchFile: wow1 }, many).config)).toHaveLength(MAX_ACCOUNTS);
+    expect(addFoundAccounts({ watchFile: wow1 }, many).added).toHaveLength(MAX_ACCOUNTS - 1);
+    expect(announcedAccount({ watchFile: wow1, accountsNew: [wow2] })).toBeNull();
+    expect(announcedAccount({ watchFile: wow1, watchFiles: [wow2], accountsNew: [wow2], wowEnabled: false })).toBeNull();
   });
 });
 
@@ -90,7 +121,7 @@ describe("setup and Repair no longer stop at several accounts", () => {
   const dirs: string[] = [];
   afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-  it("start with the newest account; the others are asked about", () => {
+  it("start with the newest account; the others are added", () => {
     const root = mkdtempSync(join(tmpdir(), "qg-multi-")); dirs.push(root);
     for (const name of ["WOW1", "WOW2"]) {
       const folder = join(root, "World of Warcraft", "_forever_", "WTF", "Account", name, "SavedVariables");
@@ -106,17 +137,18 @@ describe("setup and Repair no longer stop at several accounts", () => {
     expect(others[0]!.account).not.toBe(first.account);
   });
 
-  it("the main process asks, answers from its own found file, and packages the module", () => {
+  it("the main process adds accounts, answers from its own added file, and packages the module", () => {
     const main = readFileSync("companion-app/main.cjs", "utf8");
     expect(main).toContain('registerIpc("account-yes", () => answerOtherAccount(true));');
     expect(main).toContain('registerIpc("account-no", () => answerOtherAccount(false));');
-    expect(main).toContain("otherAccount: otherAccount ? { account: otherAccount.account } : null");
+    expect(main).toContain("otherAccount: otherAccount()");
+    expect(main).toContain("engineModules.addFoundAccounts(config, foundAccounts)");
     expect(main).toContain("pick: (entries) => pickPrimaryAccount(");
     const security = readFileSync("companion-app/ipc-security.cjs", "utf8");
     expect(security).toContain('"account-no"');
     expect(security).toContain('"account-yes"');
     expect(readFileSync("companion-app/package.json", "utf8")).toContain('"wow-accounts.mjs"');
-    // The window asks through the status model's needs-you line, with Yes and No.
+    // The window says it through the status model's needs-you line, with OK and Not mine.
     expect(readFileSync("companion/main-status.mjs", "utf8")).toContain('"new-wow-account"');
   });
 });
@@ -145,5 +177,27 @@ describe("per-account status and switches (step 2)", () => {
     expect(rows[1]!.text[0]).toBe("{0}: waiting for WoW to save Guilded's data. Log in on that account and type /reload once.");
     expect(accountRows({ ...two, wowEnabled: false })).toEqual([]);
     expect(accountRows(two, [{ file: wow2, error: "Missing folder" }])[1]!.text).toEqual(["{0}: {1}", "WOW2", "Missing folder"]);
+  });
+
+  it("names accounts by their characters, and lists one that has no Guilded data yet", () => {
+    const rows = accountRows({ watchFile: wow1 }, [], [
+      entry(wow1, { characters: ["Lebowski Banker", "Lebowski Haze"] }),
+      entry(wow2, { exists: false, hasDatabase: false, characters: ["Guldal Foecrusher"] }),
+      entry(wow3, { exists: false, hasDatabase: false, characters: [] })
+    ]);
+    expect(rows.map((row) => [accountLabel(row), row.on, row.waiting])).toEqual([["Lebowski Banker +1", true, false], ["Guldal Foecrusher", false, true]]);
+    expect(rows[1]!.text[0]).toContain("no Guilded data yet");
+    expect(accountLabel({ account: "WOW9", characters: [] })).toBe("WOW9");
+  });
+
+  it("reads an account's characters from its folders, last played first", () => {
+    const root = mkdtempSync(join(tmpdir(), "qg-chars-"));
+    try {
+      const old = join(root, "91", "Lebowski-Haze"), recent = join(root, "91", "Lebowski-Banker");
+      for (const dir of [old, recent, join(root, "SavedVariables")]) mkdirSync(dir, { recursive: true });
+      utimesSync(old, 1000, 1000);
+      expect(detect.charactersIn(root, "_forever_")).toEqual(["Lebowski Banker", "Lebowski Haze"]);
+      expect(detect.charactersIn(join(root, "missing"), "_forever_")).toEqual([]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

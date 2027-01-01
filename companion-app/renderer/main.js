@@ -40,11 +40,13 @@ function render() {
   const status = window.guildedMainStatus({
     config: snapshot.config, state: snapshot.state || {}, problems: snapshot.problems || [], savedFile: snapshot.savedFile,
     addonAction: snapshot.addonAction, wowRunning: snapshot.addonAction?.blocked === 'wow-running', update: snapshot.update, updateNotice: snapshot.updateNotice,
-    otherAccount: snapshot.otherAccount && streaming().ids ? { ...snapshot.otherAccount, account: HIDDEN } : snapshot.otherAccount, me: shownMe()
+    otherAccount: snapshot.otherAccount && streaming().ids ? { account: HIDDEN } : snapshot.otherAccount, me: shownMe(),
+    accounts: (snapshot.accountRows || []).map((row) => (streaming().ids ? { ...row, account: HIDDEN, characters: [] } : row))
   });
   const stream = streaming();
   $('streamerNote').hidden = !stream.on;
   $('streamerNote').textContent = stream.on ? T('Streamer mode is on in the Guilded addon: your Discord name and account details are hidden here.') : '';
+  $('line-accounts').hidden = !status.lines.some((entry) => entry.id === 'accounts');
   for (const entry of status.lines) {
     const row = $('line-' + entry.id);
     row.dataset.tone = entry.tone;
@@ -111,7 +113,7 @@ function renderAccounts() {
     const [key, ...values] = row.text;
     // "{0}: {1}" is an account and its error: the error is the part to translate.
     const shown = values.map((value, index) => (value && typeof value === 'object' && value.ago ? ago(value.ago) : key === '{0}: {1}' && index === 1 ? M(value) : index === 0 && streaming().ids ? HIDDEN : value));
-    return { file: row.file, on: row.on, first: row.first, text: T(key, ...shown) };
+    return { file: row.file, on: row.on, first: row.first, waiting: row.waiting, text: T(key, ...shown), names: streaming().ids ? '' : (row.characters || []).join(', ') };
   });
   const wanted = items.length ? JSON.stringify(items) : '';
   // Redrawn only when something changed, so a state update never takes the focus from a switch.
@@ -119,6 +121,9 @@ function renderAccounts() {
   $('accountList').dataset.rows = wanted;
   $('accountList').replaceChildren(...items.map((row) => {
     const item = element('li'), label = element('label', undefined, 'check'), box = element('input');
+    if (row.names) item.append(element('strong', row.names));
+    // Nothing to switch yet: it is added by itself once Guilded has saved on it.
+    if (row.waiting) { item.append(element('span', row.text, 'note')); return item; }
     box.type = 'checkbox'; box.checked = row.on; box.disabled = row.first;
     box.onchange = async () => {
       box.disabled = true;
@@ -266,12 +271,13 @@ async function run(action, value) {
       case 'sync-now': startSyncNote(T('Syncing now.')); await api.uploadNow(); return;
       case 'toggle-tracking': await api.toggleTracking(); return;
       case 'problems': showAdvanced(true, 'problemsSection'); return;
+      case 'accounts': showAdvanced(true, 'accountsSection'); return;
       case 'choose-server': showAdvanced(true, 'serverRow'); return;
       case 'storage': await api.openStorageSettings(); return;
       case 'switch-folder': { const answer = await api.switchLiveFolder(); if (answer?.path) say(T('Switched. Now watching {0}', answer.path)); return; }
       case 'account-yes': case 'account-no': {
         const answer = action === 'account-yes' ? await api.accountYes() : await api.accountNo();
-        if (answer?.account) say(action === 'account-yes' ? T('{0} syncs too from now on.', answer.account) : T('{0} will not sync. You will not be asked again.', answer.account), answer.ok !== false);
+        if (answer?.account && action === 'account-no') say(T('{0} no longer syncs here. If its characters already show as yours, press "This isn\'t my character" in Discord.', streaming().ids ? HIDDEN : answer.account), answer.ok !== false);
         return;
       }
       case 'copy-officer-message': {

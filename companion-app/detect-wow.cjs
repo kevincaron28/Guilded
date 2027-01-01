@@ -184,6 +184,21 @@ function pickerStart(watchFile, detected = [], installs = []) {
 // (_forever_), WTF, WTF\Account, one account folder or anything inside it, or a folder that holds
 // the install. Other WoW versions are left out; the beta client only when anything else is found.
 // Same entries as detectSavedVariables, ranked the same way.
+// The characters of an account folder (…\Account\X\<realm>\<character>), last played first. WoW
+// Forever names the folder "First-Last".
+function charactersIn(account, game) {
+  const found = [];
+  for (const realm of subdirs(account)) {
+    if (path.basename(realm).toLowerCase() === "savedvariables") continue;
+    for (const dir of subdirs(realm)) {
+      const name = path.basename(dir);
+      if (name.toLowerCase() === "savedvariables") continue;
+      found.push({ name: /forever/i.test(game) ? name.replaceAll("-", " ") : name, playedMs: Math.max(modifiedMs(dir), modifiedMs(path.join(dir, "SavedVariables"))) });
+    }
+  }
+  return [...new Set(found.sort((a, b) => b.playedMs - a.playedMs || a.name.localeCompare(b.name)).map((entry) => entry.name))];
+}
+
 function accountsUnder(folder, names = ["Guilded.lua"], isOtherEdition = () => false) {
   const parts = String(folder ?? "").split(/[\\/]/).filter((part, index) => part !== "" || index === 0);
   const wtfIndex = parts.findIndex((part, index) => index > 0 && part.toLowerCase() === "wtf");
@@ -210,4 +225,4 @@ function accountsUnder(folder, names = ["Guilded.lua"], isOtherEdition = () => f
   return rankSavedVariables(playable.length ? playable : unique.filter((item) => !isOtherEdition(item.game)));
 }
 
-module.exports = { hasDatabase, wowInstalls, battleNetInstallPaths, searchWow, detectSavedVariables, detectOtherEditionSavedVariables, rankSavedVariables, pickSavedVariables, pickPrimaryAccount, installRootOf, pickerStart, accountsUnder };
+module.exports = { hasDatabase, wowInstalls, battleNetInstallPaths, searchWow, detectSavedVariables, detectOtherEditionSavedVariables, rankSavedVariables, pickSavedVariables, pickPrimaryAccount, installRootOf, pickerStart, accountsUnder, charactersIn };

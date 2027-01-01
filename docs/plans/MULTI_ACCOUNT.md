@@ -7,6 +7,13 @@ companion and several Battle.net accounts can link them all".
 second account folder appears, ask once whether it belongs to the same person, and remember the
 answer; 3) up to 5 Battle.net accounts per member; 4) companion part first.
 
+**Changed (owner request, 1 January 2027):** decision 2 no longer asks. A further account with Guilded's
+data is added by itself; the window and one Windows notification say so, with a **Not mine** button that
+stops it for good. Accounts already answered "no" stay off. The window has a **WoW accounts** line as soon
+as there are two, showing characters instead of folder names, and lists accounts that have characters but
+no Guilded data yet. A character already linked to another member is not taken by this: equal proof waits
+for an officer (`contestCharacter`).
+
 **Built:** step 1 (`companion/wow-accounts.mjs`: one engine per account, the "Is WOW2 yours too?"
 question under the Sync status card, Repair and setup start with the newest account instead of
 stopping). Standings stay in the install's `Interface\AddOns` folder, which every account of that

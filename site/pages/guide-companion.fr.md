@@ -52,9 +52,11 @@ le Store.
 
 ## Plusieurs comptes WoW sur un même PC
 
-Quand il trouve les données de Guilded sur un autre compte, il demande si ce compte est à vous :
-**Oui** le synchronise aussi, **Non** le laisse de côté (pour une personne qui partage votre PC). Vous
-pouvez changer la réponse dans **Avancé → Comptes WoW**.
+Quand Guilded a enregistré des données sur un autre compte, le compagnon l’ajoute et vous le dit une
+fois. Si quelqu’un d’autre y joue, appuyez sur **Pas à moi** : il s’arrête pour de bon. À partir de deux
+comptes, la ligne **Comptes WoW** montre leurs personnages, et **Voir les comptes** ouvre la liste, avec
+une case pour chacun. Un compte sans données Guilded y est aussi : connectez-vous dessus et tapez
+`/reload` une fois.
 
 ## Ensuite
 

@@ -8,6 +8,8 @@
 // Text is an English key plus values, translated by the window (locales/fr.json). Buttons carry an
 // action name the window maps to an existing IPC call. Pure ESM, shared by the window bundle and tests.
 
+import { accountLabel } from "./wow-accounts.mjs";
+
 /** Tone of each line, worst first. */
 const RANK = { bad: 3, warn: 2, busy: 1, ok: 0 };
 
@@ -97,6 +99,15 @@ function accountLine({ config, state, problems, me = null }) {
   return line("account", "warn", ["Not signed in"], null, { action: "sign-in", label: "Sign in with Discord" });
 }
 
+/** Several WoW accounts on this PC: how many sync and who they are. No line with a single account. */
+function accountsLine(accounts) {
+  if (!Array.isArray(accounts) || accounts.length < 2) return [];
+  const on = accounts.filter((row) => row.on);
+  const failed = on.find((row) => row.error);
+  const text = failed ? ["{0} has a problem", accountLabel(failed)] : on.length === accounts.length ? ["{0} accounts, all synced here", on.length] : ["{0} of {1} accounts synced here", on.length, accounts.length];
+  return [line("accounts", failed ? "warn" : "ok", text, ["{0}", accounts.map(accountLabel).join(" · ")], { action: "accounts", label: "See accounts" })];
+}
+
 /** The one thing that needs the member, most urgent first; null when nothing does. */
 /** "14:05", or "Nov 20, 14:05" when the time is not today: the clock time of a retry, in this PC's time zone. */
 export function retryClock(iso, now = Date.now()) {
@@ -134,7 +145,6 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
       ? item("parked-record-damaged", "bad", ["A saved list of runs for other guilds is damaged."], ["Those runs are not sent until it is fixed. Restart the companion; if this stays, tell your officer."], [])
       : item("parked-record-damaged", "warn", ["A saved list of runs for other guilds was damaged and has been reset."], ["Some runs of other guilds may be sent again. A copy was kept next to it as a .bad file."], []);
   }
-  if (otherAccount?.account) return item("new-wow-account", "warn", ["New WoW account found: is it yours?"], ["{0}", otherAccount.account], [{ action: "account-yes", label: "Yes" }, { action: "account-no", label: "No" }]);
   if (state.device?.status === "choose") return item("choose-server", "warn", ["Choose your guild's Discord server."], ["Several servers set up your guild {0}.", state.device.guild?.name ?? ""], [{ action: "choose-server", label: "Choose server" }]);
   if (state.device?.status === "no-guild" && state.device.guild?.name) {
     return item("guild-not-set-up", "warn", ["Your guild {0} isn't set up on Discord yet.", state.device.guild.name], ["Ask an officer to run /setup on your guild's Discord."], [{ action: "copy-officer-message", label: "Copy a message for your officer" }]);
@@ -147,6 +157,8 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
     if (outdated?.data.unfinished) return item("companion-update", "warn", ["The update did not finish."], ["Version {0}", outdated.data.latest ?? ""], [{ action: "install-update", label: "Try again" }]);
     return item("companion-update", "warn", ["A new version is out."], ["Version {0}", outdated?.data.latest ?? update?.version ?? ""], [{ action: outdated?.data.store ? "open-store" : "install-update", label: "Update" }]);
   }
+  // Already added and syncing: news with a way out, so it comes after everything that needs an answer.
+  if (otherAccount?.account) return item("new-wow-account", "ok", ["WoW account added: {0}", accountLabel(otherAccount)], ["It syncs by itself from now on. If someone else plays on it, press Not mine."], [{ action: "account-yes", label: "OK" }, { action: "account-no", label: "Not mine" }]);
   return null;
 }
 
@@ -154,7 +166,8 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
  * @param {{
  *   config?: Record<string, any>, state?: Record<string, any>, problems?: { id: string, data?: Record<string, any> }[],
  *   savedFile?: Record<string, any> | null, addonAction?: { action?: string } | null, wowRunning?: boolean,
- *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { account?: string } | null,
+ *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { account?: string, characters?: string[] } | null,
+ *   accounts?: Record<string, any>[],
  *   me?: { account?: { displayName?: string | null, username?: string } } | null
  * }} [input]
  */
@@ -163,7 +176,7 @@ export function mainStatus(input = {}) {
   const state = input.state ?? {};
   const problems = (input.problems ?? []).map((problem) => ({ id: problem.id, data: problem.data ?? {} }));
   const shared = { config, state, problems, savedFile: input.savedFile ?? null, addonAction: input.addonAction ?? null, wowRunning: input.wowRunning === true, me: input.me ?? null };
-  const lines = [wowLine(shared), addonLine(shared), syncLine(shared), accountLine(shared)];
+  const lines = [wowLine(shared), addonLine(shared), syncLine(shared), accountLine(shared), ...accountsLine(input.accounts)];
   const needs = needsYou({ ...shared, update: input.update ?? null, otherAccount: input.otherAccount ?? null, updateNotice: input.updateNotice ?? null, now: input.now ?? Date.now() });
   const worst = [...lines.map((entry) => entry.tone), needs?.tone ?? "ok"].reduce((a, b) => (RANK[b] > RANK[a] ? b : a), "ok");
   const linked = Boolean(config.companionCredential);
@@ -172,7 +185,7 @@ export function mainStatus(input = {}) {
     lines,
     needsYou: needs,
     // The window opens by itself when something needs the member (redo plan §5, decision 3).
-    openWindow: Boolean(needs) || lines.some((entry) => entry.tone === "bad"),
+    openWindow: Boolean(needs && needs.tone !== "ok") || lines.some((entry) => entry.tone === "bad"),
     tone: worst,
     syncNow: { enabled: (linked || device) && Boolean(config.watchFile) && state.syncPhase !== "uploading", busy: state.syncPhase === "uploading" }
   };

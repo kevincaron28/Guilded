@@ -49,9 +49,10 @@ The companion updates itself: a new version installs when you quit or restart it
 
 ## Several WoW accounts on one PC
 
-When it finds Guilded’s data on another account, it asks whether that account is yours: **Yes** syncs
-it too, **No** leaves it alone (for someone who shares your PC). Change the answer later under
-**Advanced → WoW accounts**.
+When Guilded has saved data on another account, the companion adds it and tells you once. If someone
+else plays on it, press **Not mine**: it stops for good. With two accounts or more, the **WoW accounts**
+line shows their characters, and **See accounts** opens the list, with a checkbox for each. An account
+without Guilded data yet is listed too: log in on it and type `/reload` once.
 
 ## Next
 

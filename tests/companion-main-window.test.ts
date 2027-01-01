@@ -76,7 +76,7 @@ describe("tray and automatic opening (redo C3)", () => {
 });
 
 describe("autoOpenDecision", () => {
-  const needy = mainStatus({ config: { companionCredential: "c", watchFile: "x" }, savedFile: { addon: { status: "ok" } }, otherAccount: { account: "A" } });
+  const needy = mainStatus({ config: { companionCredential: "c", watchFile: "x" }, savedFile: { addon: { status: "ok" } }, problems: [{ id: "disk-space-low", data: { freeMb: 1 } }] });
   const noWow = mainStatus({ config: { companionCredential: "c" }, problems: [{ id: "saved-file-missing", data: { chosen: false } }] });
   const quiet = mainStatus({ config: { companionCredential: "c", watchFile: "x" }, savedFile: { addon: { status: "ok" } } });
   const empty = { key: "", openedAt: 0 };

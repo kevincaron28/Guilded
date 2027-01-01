@@ -10,6 +10,7 @@ import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { GAME_FONT, HAS_GAME_FONT, TITLE } from "../play/font";
+import { GameOpening } from "./GameOpening";
 import { useFonts } from "expo-font";
 import { GameSignIn } from "./GameSignIn";
 import { WorldPage } from "./WorldPage";
@@ -93,7 +94,9 @@ const MENU_ART = {
   season: require("../../assets/play/banners/season-frost.jpg"),
   codex: require("../../assets/play/banners/codex.jpg")
 };
-const TITLE_FACE = require("../../assets/play/fonts/trash-pull-title.ttf");
+const TITLE_FACE = require("../../assets/play/fonts/TrashPullTitle.ttf");
+/** The longest the first page waits for the title letters. */
+const FONT_WAIT_MS = 1500;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export function GameApp({ origin }: { origin: string }) {
@@ -115,6 +118,8 @@ export function GameApp({ origin }: { origin: string }) {
   // the hero shown on the home (the one last played until the arrows pick another)
   const [homeHero, setHomeHero] = useState<HeroId | null>(null);
   const [fontIn, fontError] = useFonts(HAS_GAME_FONT ? { [GAME_FONT]: TITLE_FACE } : {});
+  const [fontLate, setFontLate] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setFontLate(true), FONT_WAIT_MS); return () => clearTimeout(timer); }, []);
   useEffect(() => { void loadPrefs(); }, []);
   // in a browser a drag must move the hero, never mark the words on the screen
   useEffect(() => {
@@ -257,8 +262,9 @@ export function GameApp({ origin }: { origin: string }) {
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} onExit={() => setPage("home")} />;
   else body = <Home wearGift={wearGift} opened={opened} dropOpened={() => { if (opened) void seeOpened(opened.id); setOpened(null); }} openFestival={(id) => { setFestival(id); setPage("festival"); }} whatsNew={whatsNew} dropWhatsNew={dropWhatsNew} onGifts={() => setSheet({ given: null })} gift={streakGift} dropGift={() => setStreakGift(null)} lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} homeHero={homeHero} setHomeHero={setHomeHero} fights={page === "fights"} nav={nav} />;
 
-  // the title letters come from the app itself, so this takes a frame or two; a font that fails to load never stops the game
-  if (!fontIn && !fontError) return <View style={styles.frame} />;
+  // the title letters are built into the Android app (app.config.js), so they are there at once; anywhere else this takes a frame or
+  // two. A font that fails or comes late never stops the game: up to 1.3.5 it waited behind an update's download, on a dark page.
+  if (!fontIn && !fontError && !fontLate) return <GameOpening />;
   // the painted screens reach the edges of the phone and keep clear of its bars themselves
   const full = PAINTED.has(page) || page.startsWith("event:");
   return (

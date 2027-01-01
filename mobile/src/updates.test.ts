@@ -53,6 +53,14 @@ describe("launch updates", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(ota.reloadAsync).not.toHaveBeenCalled();
   });
+  it("lets the game start sooner than the Guilded app", async () => {
+    vi.useFakeTimers();
+    ota.checkForUpdateAsync.mockReturnValue(new Promise(() => {}));
+    const { prepareLaunchUpdate } = await import("./updates");
+    const launch = prepareLaunchUpdate(4_000);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(await launch).toBe("unavailable");
+  });
   it.each(["development", "unconfigured"])("skips %s launches", async (mode) => {
     if (mode === "development") vi.stubGlobal("__DEV__", true);
     else ota.isEnabled = false;

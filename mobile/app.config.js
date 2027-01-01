@@ -34,6 +34,9 @@ function gameVariant(config) {
       if (name === 'expo-notifications') return [name, { ...plugin[1], icon: './assets/game/notification-icon.png', color: '#7b3fe0', enableRemoteNotifications: false }];
       return plugin;
     });
+  // The title letters are part of the Android app, so the first page never waits for them (1.3.6): loaded at run time, they stood in
+  // line behind the files of an update, and the game stayed dark. The file's name is the font's name (src/play/font.ts GAME_FONT).
+  plugins.push(['expo-font', { android: { fonts: ['./assets/play/fonts/TrashPullTitle.ttf'] } }]);
   // Google Play Games Services (11 December 2026, owner): sign-in, achievements, leaderboards and Recall, once the game has
   // its Play Games project (game-play-games.js). modules/play-games builds its real side only for APP_VARIANT=game.
   const playGames = Boolean(PLAY_GAMES_PROJECT_ID);

@@ -37,6 +37,22 @@ describe("body layout", () => {
     expect(cut.report.some((r) => /^\+\d+/.test(r.text))).toBe(false);
   });
 
+  // 1 January 2027: the website's run card said "Party · 5 players" and drew three of them, for every party of four or five.
+  it("continues a lone list in a second panel when it is marked to wrap, and counts what still does not fit", async () => {
+    const names = (report: { text: string }[]) => report.map((r) => r.text).filter((t) => /^Player \d+$/.test(t));
+    const party = (n: number) => Array.from({ length: n }, (_, i) => row(`Player ${i}`, "Druid", "DPS"));
+    const draw = async (n: number, strip = "Season 2") => renderBodyCard(await base({ tiles: [{ value: "1", label: "x" }], strip, sections: [{ title: "Party", rows: party(n), moreLabel: "more", wrap: true }] }));
+    for (const n of [1, 3, 4, 5, 6, 10]) {
+      const card = await draw(n);
+      expect(names(card.report), `${n} players`).toHaveLength(n);
+      expect(card.report.some((r) => /^\+\d/.test(r.text))).toBe(false);
+      assertCardRules(card.report);
+      expect(await dims(card.png)).toEqual({ width: 1200, height: 630 });
+    }
+    const raid = await draw(15), shown = names(raid.report).length;
+    expect(raid.report.some((r) => r.text === `+${15 - shown} more`)).toBe(true);
+  }, 20_000);
+
   it("is 1200 x 630 when it is not cut to its content (the website's share images)", async () => {
     const card = await renderBodyCard(await base({ sections: [{ rows: [row("A")] }] }));
     expect(await dims(card.png)).toEqual({ width: 1200, height: 630 });

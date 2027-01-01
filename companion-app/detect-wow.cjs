@@ -152,11 +152,29 @@ function pickSavedVariables(existing) {
   return null;
 }
 
-// Several accounts with Guilded's data and none clearly the one (docs/plans/MULTI_ACCOUNT.md): start
-// with the most recently saved live account; the companion then asks about the others one by one
-// ("Is WOW2 yours too?") instead of stopping.
-function pickPrimaryAccount(existing) {
-  return pickSavedVariables(existing) || rankSavedVariables(existing).find((entry) => entry.exists && entry.hasDatabase === true && !/beta/i.test(entry.game)) || null;
+// The accounts to choose between at first setup (docs/plans/MULTI_ACCOUNT.md): those of the live game that
+// were played or hold Guilded's data, one per account name (an old copy of the install is not another
+// account), last saved first. An empty account folder is not one.
+function accountsToChoose(entries) {
+  const live = entries.filter((entry) => !/beta/i.test(entry.game));
+  const forever = live.filter((entry) => /forever/i.test(entry.game));
+  const used = rankSavedVariables(forever.length ? forever : live)
+    .map((entry) => ({ ...entry, characters: charactersIn(path.dirname(path.dirname(entry.path)), entry.game) }))
+    .filter((entry) => entry.hasDatabase === true || entry.characters.length > 0);
+  return [...new Map(used.toReversed().map((entry) => [entry.account.toLowerCase(), entry])).values()].reverse();
+}
+
+// The account to use without asking, or null. With several, never a guess: the most recent one may be someone
+// else's on a shared PC, and its characters would be claimed. `current`: the file watched so far, whose account
+// is found again when the install moved.
+function pickOwnAccount(entries, current = null) {
+  const choices = accountsToChoose(entries);
+  if (choices.length > 1) {
+    const name = current ? path.basename(path.dirname(path.dirname(current))).toLowerCase() : null;
+    return choices.find((entry) => entry.account.toLowerCase() === name) ?? null;
+  }
+  const existing = entries.filter((entry) => entry.exists);
+  return choices[0] ?? (pickSavedVariables(existing) || (existing.length === 0 ? pickSavedVariables(entries.filter((entry) => !/beta/i.test(entry.game))) : null));
 }
 
 // Folder picker (8.5, track F3). The install folder of a saved file (…\World of Warcraft for
@@ -184,6 +202,21 @@ function pickerStart(watchFile, detected = [], installs = []) {
 // (_forever_), WTF, WTF\Account, one account folder or anything inside it, or a folder that holds
 // the install. Other WoW versions are left out; the beta client only when anything else is found.
 // Same entries as detectSavedVariables, ranked the same way.
+// The characters of an account folder (…\Account\X\<realm>\<character>), last played first. WoW
+// Forever names the folder "First-Last".
+function charactersIn(account, game) {
+  const found = [];
+  for (const realm of subdirs(account)) {
+    if (path.basename(realm).toLowerCase() === "savedvariables") continue;
+    for (const dir of subdirs(realm)) {
+      const name = path.basename(dir);
+      if (name.toLowerCase() === "savedvariables") continue;
+      found.push({ name: /forever/i.test(game) ? name.replaceAll("-", " ") : name, playedMs: Math.max(modifiedMs(dir), modifiedMs(path.join(dir, "SavedVariables"))) });
+    }
+  }
+  return [...new Set(found.sort((a, b) => b.playedMs - a.playedMs || a.name.localeCompare(b.name)).map((entry) => entry.name))];
+}
+
 function accountsUnder(folder, names = ["Guilded.lua"], isOtherEdition = () => false) {
   const parts = String(folder ?? "").split(/[\\/]/).filter((part, index) => part !== "" || index === 0);
   const wtfIndex = parts.findIndex((part, index) => index > 0 && part.toLowerCase() === "wtf");
@@ -210,4 +243,4 @@ function accountsUnder(folder, names = ["Guilded.lua"], isOtherEdition = () => f
   return rankSavedVariables(playable.length ? playable : unique.filter((item) => !isOtherEdition(item.game)));
 }
 
-module.exports = { hasDatabase, wowInstalls, battleNetInstallPaths, searchWow, detectSavedVariables, detectOtherEditionSavedVariables, rankSavedVariables, pickSavedVariables, pickPrimaryAccount, installRootOf, pickerStart, accountsUnder };
+module.exports = { hasDatabase, wowInstalls, battleNetInstallPaths, searchWow, detectSavedVariables, detectOtherEditionSavedVariables, rankSavedVariables, pickSavedVariables, accountsToChoose, pickOwnAccount, installRootOf, pickerStart, accountsUnder, charactersIn };

@@ -6,7 +6,7 @@ Guilded enregistre vos donjons dans WoW Forever : temps, boss, morts et composit
 donne un score de donjon et peut vous placer, avec votre groupe et votre guilde, dans les
 [classements](/leaderboards/?lang=fr) publics. Rien à taper : jouez le donjon.
 
-<figure><a href="/images/discord/dungeon-run-fr.webp"><img src="/images/discord/dungeon-run-fr.webp" alt="Une carte de donjon Guilded : temps, score, dernier boss, morts et les cinq joueurs (exemple, données fictives)" width="1200" height="630" loading="lazy"></a><figcaption>Un essai terminé, tel que le bot le publie dans le Discord d’une guilde (exemple, données fictives).</figcaption></figure>
+<figure><a href="/images/discord/dungeon-run-fr.webp"><img src="/images/discord/dungeon-run-fr.webp" alt="Une carte de donjon Guilded : temps, score, dernier boss, morts et les cinq joueurs (exemple, données fictives)" width="1200" height="630" loading="lazy"></a><figcaption>Un essai terminé, tel que le bot le publie dans le Discord d’une guilde (exemple, données fictives). Le « +41 » en vert est ce que l’essai ajoute au score de saison d’un joueur, pas le score de l’essai.</figcaption></figure>
 
 ## Enregistrer un essai
 

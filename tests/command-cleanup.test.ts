@@ -28,10 +28,11 @@ describe("merged commands", () => {
   });
 
   it("tells officers in /setup system status how many posts stopped, in both languages", () => {
-    const line = stoppedDeliveriesLine(2);
-    expect(line).toContain("2 post(s) stopped");
-    expect(line).toContain("2 publication(s) arrêtée(s)");
-    expect(line.length).toBeLessThan(300);
+    // In the server's language (31 December 2026), not both in one line.
+    expect(stoppedDeliveriesLine(2, "en")).toContain("2 post(s) stopped");
+    expect(stoppedDeliveriesLine(2, "en")).not.toContain("publication");
+    expect(stoppedDeliveriesLine(2, "fr")).toContain("2 publication(s) arrêtée(s)");
+    expect(stoppedDeliveriesLine(2, "fr")).not.toContain("stopped");
   });
 
   it("puts the member profile under /character", () => {

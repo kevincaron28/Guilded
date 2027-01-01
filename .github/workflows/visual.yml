@@ -1,5 +1,5 @@
 name: Website visual regression
-# Preview branch only (claude/site-clarity-preview, never merged): a look at the live site, 1798772861.
+# Preview branch only (claude/site-clarity-preview, never merged): a look at the live site, 1798781901.
 on:
   push:
     branches: [claude/site-clarity-preview]
@@ -23,7 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx tsx scripts/preview-party.ts
+      - run: node scripts/live-check.mjs
       - name: Keep the pictures on this branch
         if: always()
         run: |

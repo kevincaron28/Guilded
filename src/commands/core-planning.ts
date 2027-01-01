@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, type ButtonInteraction, type MessageComponentInteraction, type ModalSubmitInteraction, MessageFlags } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, type ButtonInteraction, type ChatInputCommandInteraction, type MessageComponentInteraction, type ModalSubmitInteraction, MessageFlags } from "discord.js";
 import { prisma } from "../database.js";
 import { CORE_RAID_SIZES, coreComposition, planningOptions } from "../services/core-planning.js";
 import { eveningSchedule, parseWeeklySchedule, shownSchedule, weeklyOccurrences, weeklyScheduleText, type WeeklySlot } from "../services/core-weekly-time.js";
@@ -66,6 +66,24 @@ export async function editCoreComposition(i: ButtonInteraction, guildId: string,
   }
 }
 
+const shownSlots = (rows: WeeklySlot[], lang: "en" | "fr") => { const text = weeklyScheduleText(rows); return shownSchedule({ schedule: text, weeklySchedule: text }, lang) ?? text; };
+
+/** "7:00" is 7 in the morning on a 24-hour clock, but most raids are in the evening: ask, unless "am" was typed. Gives back the
+ *  schedule to save (what was typed when nothing is unclear), or null when nobody answered. The private answer is already open. */
+export async function askHalfDay(reply: Pick<ModalSubmitInteraction | ChatInputCommandInteraction, "editReply" | "fetchReply">, userId: string, key: string, input: string, lang: "en" | "fr"): Promise<string | null> {
+  const evening = eveningSchedule(input);
+  if (!evening) return input;
+  const morningId = `morning:${key}`, eveningId = `evening:${key}`;
+  await reply.editReply({ content: tx(lang, "Morning or evening?"), components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(eveningId).setLabel(`🌙 ${shownSlots(evening, lang)}`.slice(0, 80)).setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(morningId).setLabel(`☀️ ${shownSlots(parseWeeklySchedule(input), lang)}`.slice(0, 80)).setStyle(ButtonStyle.Secondary))] });
+  const asked = await reply.fetchReply();
+  const half = await asked.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === userId && [morningId, eveningId].includes(c.customId) }).catch(() => null);
+  if (!half) return null;
+  await half.deferUpdate();
+  return half.customId === eveningId ? weeklyScheduleText(evening) : input;
+}
+
 export async function editCoreSchedule(i: ButtonInteraction, guildId: string, coreId: string): Promise<string | null> {
   if (!await checkCoreAccess(i, coreId)) return null;
   await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -96,7 +114,7 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
     return tx(lang, "Automatic creation stopped.");
   }
   const first = slots[0];
-  const shown = (rows: WeeklySlot[]) => { const text = weeklyScheduleText(rows); return shownSchedule({ schedule: text, weeklySchedule: text }, lang) ?? text; };
+  const shown = (rows: WeeklySlot[]) => shownSlots(rows, lang);
   // The saved time as the box takes it back: "20:00 to 23:00", "20h00 à 23h00". A morning says "am", so it is not asked about again.
   const clock = first ? shown([first]).replace(/^\S+ /, "").replace(/^\S+/, time => first.hour >= 1 && first.hour <= 11 ? `${time}am` : time) : lang === "fr" ? "20h" : "8 pm";
   const differentTimes = slots.some(slot => slot.hour !== first?.hour || slot.minute !== first?.minute || slot.length !== first?.length);
@@ -136,19 +154,10 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
     }
   }
   try {
-    // "7:00" is 7 in the morning on a 24-hour clock, but most raids are in the evening: ask, unless "am" was typed.
-    const evening = eveningSchedule(input);
-    if (evening) {
-      const morningId = `morning:${i.id}`, eveningId = `evening:${i.id}`;
-      await submitted.editReply({ content: tx(lang, "Morning or evening?"), components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId(eveningId).setLabel(`🌙 ${shown(evening)}`.slice(0, 80)).setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId(morningId).setLabel(`☀️ ${shown(parsed)}`.slice(0, 80)).setStyle(ButtonStyle.Secondary))] });
-      const asked = await submitted.fetchReply();
-      const half = await asked.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && [morningId, eveningId].includes(c.customId) }).catch(() => null);
-      if (!half) { await submitted.editReply({ content: tx(lang, "Schedule unchanged (expired)."), components: [] }); return null; }
-      await half.deferUpdate();
-      if (half.customId === eveningId) { parsed = evening; input = weeklyScheduleText(evening); }
-    }
+    const kept = await askHalfDay(submitted, i.user.id, i.id, input, lang);
+    if (kept === null) { await submitted.editReply({ content: tx(lang, "Schedule unchanged (expired)."), components: [] }); return null; }
+    input = kept;
+    parsed = parseWeeklySchedule(input);
     const occurrences = weeklyOccurrences(parsed, timezone, new Date(), planning);
     const confirmId = `confirm:${i.id}`;
     await submitted.editReply({ content: [`**${shown(parsed)}** (${timezone})`, tx(lang, "Start: {start} · window: {days} days.", { start: planning.weeklyStartDate ?? tx(lang, "now"), days: planning.weeklyHorizonDays }), tx(lang, "{count} dates to prepare now (existing dates are reused).", { count: occurrences.length }), ...occurrences.slice(0, 6).map(row => `<t:${Math.floor(row.scheduledAt.getTime() / 1000)}:F>${discordEnd(row.plannedEndAt, lang)}`), tx(lang, "Raids already posted stay unchanged."),

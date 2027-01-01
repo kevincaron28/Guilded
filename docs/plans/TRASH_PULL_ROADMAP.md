@@ -70,6 +70,15 @@ Measured: two classes are offered 79% the same cards. Design, numbers, what othe
 - [x] The fault with held class cards in dungeons: fixed.
 - [ ] The second wave: about twenty more class cards, after the first has been played (his yes).
 
+## Kevin's yes to five drafts (1 January 2027)
+
+Asked whether "the five Trash Pull parts merge after January 7", Kevin answered "Yes, all of that" on 1 January 2027 at 12:20 PM (Toronto).
+
+- **Covers:** merging #2149, #2152, #2154, #2155 and #2158, after 1.3.5 is public. Nothing merges before that.
+- **Does not cover, each needs its own yes:** merging the shop (#2146), 1.3.6 (#2096, #2121) or the War Banner (#2102), the bot update that carries these changes, sending any version to Google, the privacy page and Data safety form, and opening the race (`TRASH_PULL_RACE=on`).
+- **Order:** #2149 first, on its own. Then the shop (#2146), on its own yes, because the rest is built on it. Then #2152, #2154, #2155, #2158, one after the other: each is built on the one before.
+- **Before each merge:** bring the branch up to date with its base, point it at main once its base is merged, and wait for every check to pass.
+
 ## What is left in the five older plans (sorted 1 January 2027)
 
 Read against main: the roadmap, the online plan, the polish review, "Can Trash Pull be a competitive game?" and the standalone plan. Nearly all of them is in 1.3.5.

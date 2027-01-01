@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy, ROLE_GRADES_BETA } from "../src/services/role-grades.js";
+import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy, ROLE_GRADES_BETA, classShare, comparedWith, ROLE_GRADE_RULES } from "../src/services/role-grades.js";
 import { gradeLine, runCardsOf } from "../src/services/dungeon-card.js";
-import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote, betaNote } from "../src/services/role-board-web.js";
+import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote, betaNote, comparedText } from "../src/services/role-board-web.js";
+import { canDispel, interruptBy } from "../src/services/class-abilities.js";
 import { roleBoardEmbed } from "../src/commands/role-board.js";
 import { readFileSync } from "node:fs";
 
@@ -71,16 +72,17 @@ describe("gradeRuns", () => {
     const runs = Array.from({ length: 20 }, (_, i) => run(`r${i}`, i));
     const grades = gradeRuns(runs);
     expect(grades.get(gradeKey("r19", "Dr19"))?.grade).toBeGreaterThan(grades.get(gradeKey("r0", "Dr0"))!.grade);
-    expect(grades.get(gradeKey("r19", "Dr19"))).toEqual({ grade: 80 + 20 * 0.5, of: 20 });
+    expect(grades.get(gradeKey("r19", "Dr19"))).toEqual({ grade: 80 + 20 * 0.5, of: 60, classOf: 20 });
     expect(grades.get(gradeKey("r19", "Hr19"))!.grade).toBeGreaterThan(grades.get(gradeKey("r0", "Hr0"))!.grade);
     expect(grades.has(gradeKey("r5", "Tr5"))).toBe(true);
   });
   it("compares DPS within their class when 20 runs allow it, else the whole role", () => {
     const runs = Array.from({ length: 20 }, (_, i) => run(`r${i}`, i));
     // 60 DPS rows: mages (20) are graded against mages; rogues and hunters only have 20 each too.
-    expect(gradeRuns(runs).get(gradeKey("r3", "Dr3"))!.of).toBe(20);
+    expect(gradeRuns(runs).get(gradeKey("r3", "Dr3"))).toMatchObject({ of: 60, classOf: 20 });
     const mixed = Array.from({ length: 20 }, (_, i) => run(`r${i}`, i, { className: i % 2 ? "MAGE" : "WARLOCK" }));
-    expect(gradeRuns(mixed).get(gradeKey("r3", "Dr3"))!.of).toBe(60);
+    expect(gradeRuns(mixed).get(gradeKey("r3", "Dr3"))).toMatchObject({ of: 60, classOf: 10 });
+    expect(comparedWith(10)).toBe("role");
   });
   it("takes 5 per own death and never goes below 0", () => {
     const runs = Array.from({ length: 20 }, (_, i) => run(`r${i}`, i, { deaths: i === 19 ? 2 : 0 }));
@@ -217,13 +219,13 @@ describe("(10.0) grades on the website's character and run pages", () => {
       dungeonRunPlayer: { findMany: async (args: { where: unknown }) => { where = args.where; return [{ character: "Kev", roleGrade: 88 }, { character: "kev", roleGrade: 12 }, { character: "Amy", roleGrade: 62, roleGradeOf: 14 }]; } }
     };
     const grades = await publicRunGrades(db as never, { instanceId: 389, endedAt: new Date("2026-12-12T10:00:00Z") });
-    expect([...grades]).toEqual([["kev", 88], ["amy", { early: 62 }]]);
+    expect([...grades]).toEqual([["kev", { grade: 88 }], ["amy", { grade: { early: 62 } }]]);
     expect(where).toMatchObject({ run: { instanceId: 389, guildId: { in: ["g1"] } } });
     // The same player's next Scarlet wing ended six minutes later on the same map: this run's grade is the one that finished with it.
     const twoWings = { guildSettings: { findMany: async () => [{ guildId: "g1" }] }, dungeonRunPlayer: { findMany: async () => [
-      { character: "Kev", roleGrade: 40, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }, { character: "Kev", roleGrade: 90, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:00:02Z") } },
+      { character: "Kev", roleGrade: 40, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }, { character: "Kev", roleGrade: 90, roleGradeOf: 30, roleGradeClassOf: 15, run: { endedAt: new Date("2026-12-12T10:00:02Z") } },
       { character: "Late", roleGrade: 70, roleGradeOf: 30, run: { endedAt: new Date("2026-12-12T10:06:00Z") } }] } };
-    expect([...await publicRunGrades(twoWings as never, { instanceId: 189, endedAt: new Date("2026-12-12T10:00:00Z") })]).toEqual([["kev", 90]]);
+    expect([...await publicRunGrades(twoWings as never, { instanceId: 189, endedAt: new Date("2026-12-12T10:00:00Z") })]).toEqual([["kev", { grade: 90, compared: "mixed" }]]);
     expect((await publicRunGrades({ guildSettings: { findMany: async () => [] } } as never, { instanceId: 1, endedAt: new Date() })).size).toBe(0);
   });
 });
@@ -369,6 +371,109 @@ describe("one clear, one run in the grades (27 December 2026)", () => {
     const gradeOf = (id: string) => writes.find((w) => w.ids.includes(id));
     for (let i = 0; i < 12; i += 1) expect(gradeOf(`c${i}-0-1`)?.grade).toBe(gradeOf(`c${i}-1-1`)?.grade); // both copies of a healer's clear
     expect(gradeOf("c0-0-1")?.of).toBe(12); // an early grade against 12 clears
+  });
+});
+
+describe("(31 December 2026) class in the role grades", () => {
+  /** One run with a tank and a healer of any class; the numbers are for a 1,200-second meter. */
+  const party = (ref: string, tank: Partial<GradePlayer>, healer: Partial<GradePlayer>, over: Partial<GradeRun> = {}): GradeRun => ({ runRef: ref, dungeonKey: "329:service", durationSec: 1800, meterSec: 1200, ...over, players: [
+    player({ character: `T${ref}`, class: "WARRIOR", role: "TANK", level: 60, meterTaken: 300_000, ...tank }),
+    player({ character: `H${ref}`, class: "PRIEST", role: "HEALER", level: 60, meterHealing: 400_000, meterTaken: 50_000, ...healer }),
+    player({ character: `D${ref}`, role: "DPS", level: 60, meterDamage: 400_000, meterTaken: 50_000 })] });
+  const many = (count: number, prefix: string, tank: (i: number) => Partial<GradePlayer>, healer: (i: number) => Partial<GradePlayer>) => Array.from({ length: count }, (_, i) => party(`${prefix}${i}`, tank(i), healer(i)));
+
+  it("the class counts from nothing at 10 runs to everything at 20", () => {
+    expect([0, 10, 11, 15, 20, 45].map((runs) => classShare(runs))).toEqual([0, 0, 0.1, 0.5, 1, 1]);
+    expect([0, 10, 11, 19, 20].map(comparedWith)).toEqual(["role", "role", "mixed", "mixed", "class"]);
+    expect(comparedWith(null)).toBeUndefined();
+  });
+  it("knows who has an interrupt or a dispel in WoW Forever", () => {
+    expect(["WARRIOR", "ROGUE", "MAGE", "SHAMAN"].map((name) => interruptBy(name, 60))).toEqual(["class", "class", "class", "class"]);
+    expect(["DRUID", "PRIEST", "WARLOCK"].map((name) => interruptBy(name, 60))).toEqual(["some", "some", "some"]); // a talent, or the felhunter
+    expect(["PALADIN", "HUNTER"].map((name) => interruptBy(name, 60))).toEqual(["none", "none"]);
+    expect([interruptBy("MAGE", 23), interruptBy("MAGE", 24), interruptBy("MAGE", null), interruptBy("DRUID", 19), interruptBy("Chasseur", 60), interruptBy(null, 60)]).toEqual(["none", "class", "class", "none", "none", "some"]);
+    expect(["PRIEST", "PALADIN", "DRUID", "SHAMAN"].map((name) => canDispel(name, 60))).toEqual([true, true, true, true]);
+    expect([canDispel("PRIEST", 13), canDispel("PALADIN", 8)]).toEqual([false, true]);
+  });
+  it("leaves the interrupt part out for a class without one, instead of ranking it last", () => {
+    const r = party("a", { class: "PALADIN" }, {});
+    expect(gradeMetrics(r, r.players[0]!)).not.toHaveProperty("interrupts");
+    // 20 warriors who interrupt and 5 paladins, otherwise equal: the paladins used to lose the whole interrupt part.
+    const runs = [...many(20, "w", (i) => ({ meterInterrupts: 5 + i }), () => ({})), ...many(5, "p", () => ({ class: "PALADIN" }), () => ({}))];
+    const grades = gradeRuns(runs);
+    expect(grades.get(gradeKey("p0", "Tp0"))).toEqual({ grade: 50, of: 25, classOf: 5 });
+    expect(grades.get(gradeKey("w0", "Tw0"))!.grade).toBe(45); // the fewest interrupts of the 20 who can
+    expect(grades.get(gradeKey("w19", "Tw19"))!.grade).toBe(55);
+  });
+  it("an interrupt only some players of the class have can raise their grade, never lower it", () => {
+    // Warlocks without the felhunter are no longer last on interrupts: with 20 rogues who do interrupt, and equal damage, they stay in the middle.
+    const dps = (ref: string, over: Partial<GradePlayer>): GradeRun => ({ runRef: ref, dungeonKey: "329:service", durationSec: 1800, meterSec: 1200, players: [player({ character: ref, role: "DPS", level: 60, meterDamage: 400_000, ...over })] });
+    const rogues = Array.from({ length: 20 }, (_, i) => dps(`r${i}`, { class: "ROGUE", meterInterrupts: 5 + i }));
+    const grade = (className: string, meterInterrupts: number) => gradeRuns([...rogues, dps("x", { class: className, meterInterrupts })]).get(gradeKey("x", "x"))!.grade;
+    expect(["WARLOCK", "DRUID", "PRIEST", "PALADIN"].map((name) => grade(name, 0))).toEqual([50, 50, 50, 50]);
+    expect(grade("WARRIOR", 0)).toBe(40); // has one and never used it
+    expect(["WARLOCK", "DRUID", "PRIEST"].map((name) => grade(name, 1))).toEqual([50, 50, 50]); // one interrupt is few, and costs nothing
+    expect(["WARLOCK", "DRUID", "PRIEST"].map((name) => grade(name, 30))).toEqual([60, 60, 60]); // the most of the group
+  });
+  it("interrupts weigh less while few of the group can do them", () => {
+    const spread = (warriors: number) => { const grades = gradeRuns([...many(20, "p", () => ({ class: "PALADIN" }), () => ({})), ...many(warriors, "w", (i) => ({ meterInterrupts: i }), () => ({}))]);
+      return grades.get(gradeKey(`w${warriors - 1}`, `Tw${warriors - 1}`))!.grade - grades.get(gradeKey("w0", "Tw0"))!.grade; };
+    expect([2, 10, 20].map(spread)).toEqual([2, 6, 10]);
+  });
+  it("compares healers with their own class once 20 of its runs compare", () => {
+    // Druids heal for less than priests here; the best druid is the best of their class.
+    const runs = [...many(20, "p", () => ({}), (i) => ({ meterHealing: 600_000 + i * 1000 })), ...many(20, "d", () => ({}), (i) => ({ class: "DRUID", meterHealing: 300_000 + i * 1000 }))];
+    const grades = gradeRuns(runs);
+    expect(grades.get(gradeKey("d19", "Hd19"))).toEqual({ grade: 25 + 30 + 10, of: 40, classOf: 20 });
+    expect(grades.get(gradeKey("p0", "Hp0"))).toEqual({ grade: 25 + 0 + 10, of: 40, classOf: 20 });
+  });
+  it("never jumps by more than a few points when one more run of a class arrives", () => {
+    const grade = (druids: number) => gradeRuns([...many(25, "p", () => ({}), (i) => ({ meterHealing: 600_000 + i * 1000 })), ...many(druids, "d", () => ({}), (i) => ({ class: "DRUID", meterHealing: 300_000 - i * 1000 }))]).get(gradeKey("d0", "Hd0"))!.grade;
+    const steps = Array.from({ length: 16 }, (_, i) => grade(8 + i));
+    expect(steps.at(-1)! - steps[0]!).toBeGreaterThanOrEqual(15); // from among all healers to the best druid
+    for (let i = 1; i < steps.length; i += 1) expect(Math.abs(steps[i]! - steps[i - 1]!)).toBeLessThanOrEqual(3);
+  });
+  it("clear time and the party's deaths stay with the whole role", () => {
+    // Every paladin tank is in the slower half: their time part must not be forgiven by comparing them with paladins only.
+    const runs = [...Array.from({ length: 20 }, (_, i) => party(`w${i}`, {}, {}, { durationSec: 1500 })), ...Array.from({ length: 20 }, (_, i) => party(`p${i}`, { class: "PALADIN" }, {}, { durationSec: 2400 }))];
+    const grades = gradeRuns(runs);
+    expect(grades.get(gradeKey("w3", "Tw3"))!.grade).toBeGreaterThan(grades.get(gradeKey("p3", "Tp3"))!.grade);
+  });
+  it("one spelling per class, and an unknown class is compared with the role", () => {
+    const runs = many(20, "a", () => ({}), (i) => ({ class: i % 2 ? "Druide" : "DRUID" }));
+    expect(gradeRuns(runs).get(gradeKey("a0", "Ha0"))!.classOf).toBe(20);
+    expect(gradeRuns(many(20, "a", () => ({}), () => ({ class: null }))).get(gradeKey("a0", "Ha0"))!.classOf).toBe(0);
+  });
+  it("says who each player is compared with on the board, in both languages, and in roles.json", async () => {
+    const graded = (roleGrade: number, instanceId: number, roleGradeClassOf: number | null) => ({ character: "Kev", class: "PALADIN", guild: "Quebec Gold", roleGrade, roleGradeClassOf, run: { runRef: `k${instanceId}`, guildId: "g1", instanceId, startedAt: new Date("2026-12-10"), durationSec: 1800, competitionData: null } });
+    const db = (rows: unknown[]) => ({ officialSeason: { findFirst: async () => ({ startsAt: new Date("2026-12-09") }) }, guildSettings: { findMany: async () => [{ guildId: "g1", publicDungeonRunsSince: null }] }, dungeonRunPlayer: { findMany: async () => rows } }) as never;
+    const at = { now: new Date("2026-12-31") };
+    const board = await loadRoleBoard(db([graded(80, 230, 20), graded(70, 289, 20), graded(60, 1583, 4)]), "TANK", at);
+    expect(board.rows[0]!.compared).toEqual({ class: 2, mixed: 0, role: 1 });
+    const en = roleBoardBody(board, { t: (text) => text, lang: "en" }), fr = roleBoardBody(board, { t: (_en, text) => text, lang: "fr" });
+    expect(en).toContain("Compared with");
+    expect(en).toContain("Own class in 2 of 3");
+    expect(en).toContain("3 dungeons · vs own class in 2 of 3");
+    expect(fr).toContain("Sa classe dans 2 sur 3");
+    expect(fr).not.toMatch(/\b(?:vous|votre|vos)\b/i); // the French leaderboards say "tu"
+    expect(roleBoardJson(board)).toMatchObject({ rules: { version: 4, classFrom: ROLE_GRADE_RULES.classFrom, classFull: ROLE_GRADE_RULES.classFull }, players: [{ compared: { class: 2, mixed: 0, role: 1 } }] });
+    // A grade from before version 4 does not know it, and then the row says nothing.
+    const old = await loadRoleBoard(db([graded(80, 230, null), graded(70, 289, 20), graded(60, 1583, 4)]), "TANK", at);
+    expect(old.rows[0]).not.toHaveProperty("compared");
+    const t = (text: string) => text;
+    expect([comparedText({ class: 0, mixed: 0, role: 3 }, "TANK", t), comparedText({ class: 0, mixed: 0, role: 3 }, "HEALER", t), comparedText({ class: 0, mixed: 2, role: 1 }, "DPS", t), comparedText({ class: 1, mixed: 0, role: 0 }, "DPS", t), comparedText(undefined, "DPS", t)])
+      .toEqual(["All tanks", "All healers", "Class and role in 2 of 3", "Own class", ""]);
+  });
+  it("stores how many runs of the class compared, and rewrites a grade that does not have it yet", async () => {
+    const rows = many(12, "s", () => ({}), () => ({})).map((row, i) => ({ ...row, instanceId: 329, competitionData: { players: row.players.map((p) => ({ name: p.character, level: 60 })) }, reporters: 1, endedAt: new Date(Date.UTC(2026, 11, 20, i)),
+      players: row.players.map((p, j) => ({ ...p, id: `${row.runRef}-${j}`, roleGrade: 50, roleGradeOf: 12, roleGradeClassOf: null })) }));
+    const writes: Record<string, unknown>[] = [];
+    const db = { officialSeason: { findFirst: async () => ({ startsAt: new Date("2026-12-09") }) }, dungeonRun: { findMany: async () => rows },
+      dungeonRunPlayer: { updateMany: async (args: { data: Record<string, unknown> }) => { writes.push(args.data); return { count: 1 }; } } } as never;
+    clearGradeProgress();
+    await regradeRoleGrades(db, new Date("2026-12-31"));
+    expect(writes.length).toBeGreaterThan(0);
+    for (const data of writes) expect(data).toMatchObject({ roleGradeOf: 12, roleGradeClassOf: 12 });
   });
 });
 

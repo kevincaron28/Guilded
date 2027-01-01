@@ -139,8 +139,8 @@ describe("leaderboard and personal pages", () => {
       async guildRuns(guildId) { return guildId === "g1" ? runs : []; },
       async guildRoster(guildId) { return guildId === "g1" ? ["kev", "amy"] : []; },
       async guildStats(ids) { return ids.map((guildId) => ({ guildId, faction: "ALLIANCE", realm: "Doomhowl", members: 12, linked: 9, levelled: 8, at60: 3, levelSum: 400, duels: 7 })); },
-      async characterGrades(character) { return character.toLowerCase() === "kev" ? [{ role: "TANK", grade: 87.5, best: 96, dungeons: 3, runs: 4 }] : []; },
-      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", 91]] : []); },
+      async characterGrades(character) { return character.toLowerCase() === "kev" ? [{ role: "TANK", grade: 87.5, best: 96, dungeons: 3, runs: 4, compared: { class: 2, mixed: 0, role: 1 } }] : []; },
+      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", { grade: 91, compared: "class" as const }]] : []); },
       ...more
     };
     const personal = memoryPersonalStore();
@@ -196,10 +196,13 @@ describe("leaderboard and personal pages", () => {
       const character = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
       expect(character).toContain("Role grades");
       expect(character).toContain("color:#a335ee\">87.5<");
+      expect(character).toContain("Tank: Own class in 2 of 3");
       expect(character).toContain("/leaderboards/roles/");
       expect((await request("GET", "/leaderboards/character/Kev-Doomhowl?lang=fr")).body).toContain("Notes par rôle");
       const graded = (await request("GET", "/leaderboards/run/b")).body;
       expect(graded).toContain("color:#a335ee\">91<");
+      expect(graded).toContain("Own class: Kev");
+      expect((await request("GET", "/leaderboards/run/b?lang=fr")).body).toContain("Sa classe : Kev");
       expect((await request("GET", "/leaderboards/run/a")).body).not.toContain(">Grade<");
     });
   });

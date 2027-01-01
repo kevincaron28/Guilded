@@ -17,8 +17,14 @@ const cased = (word: string, upper: boolean) => { const first = word.charAt(0); 
 /** "Nø øubt": the game starts every word of a name with a capital, so one word with it and one without is a cut spelling, never a character's own name (a name typed all in small letters is). */
 const looksCut = (name: string) => { const words = name.trim().normalize("NFC").split(/\s+/); return words.some((word) => cased(word, true)) && words.some((word) => cased(word, false)); };
 
-/** `linked`: names of linked characters. `reported`: names an addon sent without a linked member behind them; anyone can send those, so they only mend a spelling that is visibly cut. */
-export function lostLetterBook(linked: Iterable<string | null | undefined>, hidden: HiddenIdentity = NOBODY_HIDDEN, reported: Iterable<string | null | undefined> = []): LostLetterBook {
+/**
+ * `linked`: names of linked characters. `reported`: names an addon sent without a linked member behind them; anyone can send those, so they only
+ * mend a spelling that is visibly cut. `rosters`: names on a server's guild roster, used only as proof: once a linked character or a roster holds
+ * the visibly cut "Nø øubt", the shorter "Nø Ubt" a second pass leaves (the addon gives it its capital back, so it looks whole) is mended too.
+ */
+export function lostLetterBook(linked: Iterable<string | null | undefined>, hidden: HiddenIdentity = NOBODY_HIDDEN, reported: Iterable<string | null | undefined> = [], rosters: Iterable<string | null | undefined> = []): LostLetterBook {
+  const known = [...linked], seenCut = new Set<string>();
+  for (const names of [known, rosters]) for (const name of names) if (name && looksCut(name)) seenCut.add(key(name));
   const real = new Map<string, { name: string; linked: boolean }>();
   const learn = (names: Iterable<string | null | undefined>, isLinked: boolean) => {
     for (const name of names) {
@@ -27,21 +33,37 @@ export function lostLetterBook(linked: Iterable<string | null | undefined>, hidd
       if (text && !looksCut(text) && (isLinked || !real.has(key(text)))) real.set(key(text), { name: text, linked: isLinked });
     }
   };
-  learn(linked, true);
+  learn(known, true);
   learn(reported, false);
-  const found = new Map<string, { name: string; linked: boolean } | null>();
+  const found = new Map<string, { name: string; sure: boolean } | null>();
   for (const [own, entry] of real) {
     if (isHiddenPlayer(hidden, entry.name, "")) continue;
+    let sure = entry.linked;
     for (let last = own, next = cut(own); next !== last && next.split(" ").every(Boolean); last = next, next = cut(next)) {
       // A spelling that is somebody's real name, or that two names would be cut into, says nothing.
-      if (!real.has(next)) found.set(next, found.has(next) && found.get(next)?.name !== entry.name ? null : entry);
+      if (!real.has(next)) found.set(next, found.has(next) && found.get(next)?.name !== entry.name ? null : { name: entry.name, sure });
+      if (seenCut.has(next)) sure = true;
     }
   }
-  return { restore: (name) => { const hit = found.get(key(name)); return hit && (hit.linked || looksCut(name)) ? hit.name : name; } };
+  return { restore: (name) => { const hit = found.get(key(name)); return hit && (hit.sure || looksCut(name)) ? hit.name : name; } };
 }
 
+/** Rows of one list with their names whole. A name the list already shows is never shown twice: that row keeps its stored spelling. */
+export function withWholeNames<T extends { name: string }>(rows: T[], book: LostLetterBook): T[] {
+  const shown = new Set(rows.map((row) => key(row.name)));
+  return rows.map((row) => {
+    const name = book.restore(row.name);
+    if (name === row.name || shown.has(key(name))) return row;
+    shown.add(key(name));
+    return { ...row, name };
+  });
+}
+
+/** A run's players as a page lists and counts them: without a second spelling of somebody already in the party (withLostLetters marks it). */
+export const shownParty = <T extends { repeat?: boolean }>(players: T[]): T[] => (players.some((p) => p.repeat) ? players.filter((p) => !p.repeat) : players);
+
 type NameTable = { findMany: (args: never) => Promise<{ name: string; displayName?: string | null }[]> };
-type NameDb = { character?: NameTable; deviceCharacter?: NameTable };
+type NameDb = { character?: NameTable; deviceCharacter?: NameTable; guildRosterEntry?: NameTable };
 const TTL_MS = 10 * 60_000;
 const books = new WeakMap<object, Map<string, { at: number; value: Promise<LostLetterBook> }>>();
 let generation = 0;
@@ -55,12 +77,14 @@ export function loadLostLetters(db: NameDb, edition: string, hidden?: () => Prom
   if (hit && now - hit.at < TTL_MS) return hit.value;
   const value = (async () => {
     const select = { name: true, displayName: true }, names = (rows: { name: string; displayName?: string | null }[]) => rows.flatMap((row) => [row.name, row.displayName]);
-    const [linked, reported, hiding] = await Promise.all([
+    const [linked, reported, rosters, hiding] = await Promise.all([
       db.character?.findMany({ where: { gameEdition: edition }, select, take: 50_000 } as never) ?? [],
       db.deviceCharacter?.findMany({ where: { gameEdition: edition, device: { revokedAt: null } }, select, take: 50_000 } as never) ?? [],
+      // Proof only: without it the book is as good as before.
+      (async () => (await db.guildRosterEntry?.findMany({ where: { gameEdition: edition, inGuild: true }, select: { name: true }, take: 50_000 } as never)) ?? [])().catch(() => []),
       hidden?.() ?? NOBODY_HIDDEN
     ]);
-    return lostLetterBook(names(linked), hiding, names(reported));
+    return lostLetterBook(names(linked), hiding, names(reported), names(rosters));
   })().catch((): LostLetterBook => { own.delete(id); return { restore: (name) => name }; });
   for (const old of own.keys()) if (!old.startsWith(`${generation}:`)) own.delete(old);
   own.set(id, { at: now, value });

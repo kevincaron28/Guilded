@@ -1,5 +1,5 @@
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
-import { isHiddenPlayer, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-privacy.js";
+import { cutFirstLetters as cut, isHiddenPlayer, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-privacy.js";
 
 /**
  * Names whose first letter the addon cut off (31 December 2026). Up to 10.4.0 its `capitalized()` (Util.lua) takes a name's first BYTE, and a
@@ -14,8 +14,6 @@ export interface LostLetterBook {
 }
 
 const key = (name: string) => name.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ");
-/** One pass of the addon's cut over a name: every word that starts with a letter outside ASCII loses it. */
-const cut = (name: string) => name.split(" ").map((word) => (word.charCodeAt(0) > 127 ? [...word].slice(1).join("") : word)).join(" ");
 
 const cased = (word: string, upper: boolean) => { const first = word.charAt(0); return first.toLowerCase() !== first.toUpperCase() && first === (upper ? first.toUpperCase() : first.toLowerCase()); };
 /** "Nø øubt": the game starts every word of a name with a capital, so one word with it and one without is a cut spelling, never a character's own name (a name typed all in small letters is). */

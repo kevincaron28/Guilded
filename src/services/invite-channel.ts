@@ -170,6 +170,8 @@ async function recordUnanswered(client: Client, database: Database, typedMessage
 /** Posts older than this with no request were missed (the bot was restarting); newer ones may still be on their way in. */
 const RESCUE_MIN_AGE_MS = 2 * 60_000;
 const RESCUE_MAX_AGE_MS = 24 * 3_600_000;
+/** Invite channels that are deleted (10003) or closed to the bot (50001), with the code: said once, not with an error every hour. */
+const unreadable = new Map<string, number>();
 
 /**
  * Members' posts in the invite channel the bot never read, because it was restarting or the database failed: Discord does not
@@ -181,6 +183,7 @@ export async function rescueMissedPosts(client: Client, database: Database, now 
   let found = 0;
   for (const server of servers) {
     if (!server.inviteChannelId?.trim() || !hostedPilot.allows(server.guild.discordId)) continue;
+    if (unreadable.get(server.inviteChannelId) === 10003) continue; // a deleted channel never comes back; a new one has another id
     try {
       const channel = await client.channels.fetch(server.inviteChannelId);
       if (!channel?.isTextBased() || !("messages" in channel)) continue;
@@ -193,7 +196,13 @@ export async function rescueMissedPosts(client: Client, database: Database, now 
         const outcome = await handleInviteMessage(message as Message, database);
         if (outcome === "recorded" || outcome === "asked") found++;
       }
-    } catch (error) { console.warn(`Missed invite posts: channel ${server.inviteChannelId} not read`, error); }
+      unreadable.delete(server.inviteChannelId);
+    } catch (error) {
+      const code = Number((error as { code?: unknown } | null)?.code);
+      if (code !== 10003 && code !== 50001) { console.warn(`Missed invite posts: channel ${server.inviteChannelId} not read`, error); continue; }
+      if (unreadable.get(server.inviteChannelId) !== code) console.warn(`Missed invite posts: channel ${server.inviteChannelId} ${code === 10003 ? "no longer exists" : "can't be read by the bot"}, so it is left out.`);
+      unreadable.set(server.inviteChannelId, code);
+    }
   }
   if (found) console.log(`Invite channel: ${found} missed post${found === 1 ? "" : "s"} picked up.`);
   return found;

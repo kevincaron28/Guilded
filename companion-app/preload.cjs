@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld("companion", {
   discordStatusGet: () => ipcRenderer.invoke("discord-status-get"),
   setDiscordStatus: (on) => ipcRenderer.invoke("set-discord-status", on),
   setServerRaidStatus: (on) => ipcRenderer.invoke("set-server-raid-status", on),
+  inviteHelperGet: () => ipcRenderer.invoke("invite-helper-get"),
+  setInviteHelper: (on) => ipcRenderer.invoke("set-invite-helper", on),
   removeData: () => ipcRenderer.invoke("remove-data"),
   toggleTracking: () => ipcRenderer.invoke("toggle-tracking"),
   openConnections: () => ipcRenderer.invoke("open-connections"),

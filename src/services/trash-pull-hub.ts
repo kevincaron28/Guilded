@@ -91,7 +91,7 @@ export class TrashPullHub {
     };
   }
 
-  /** Every ~66 ms: the relay's steps; once a second presence; every PASS_MS a matchmaking pass. */
+  /** Every ~33 ms: the relay's steps; once a second presence; every PASS_MS a matchmaking pass. */
   tick(): void {
     this.relay.tick();
     const now = this.now();

@@ -114,7 +114,7 @@ export class CoopRelay {
     };
   }
 
-  /** Called on a timer (every ~66 ms): sends each running room the steps that are due, and drops idle rooms. */
+  /** Called on a timer (every ~33 ms, one step of a fight): sends each running room the steps that are due, and drops idle rooms. */
   tick(): void {
     const now = this.now();
     for (const room of [...this.rooms.values()]) {

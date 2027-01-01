@@ -106,6 +106,8 @@ const STEP_TITLES = [
   "Step 7 of 7 — EPGP, time & language", "All done"
 ];
 const LAST_STEP = 7;
+/** A step as its screen is headed ("Step 5 of 7 — Welcome message"), for the commands that change the same setting (settings.ts). */
+export const setupStepName = (step: number, lang: Lang): string => tx(lang, STEP_TITLES[step] ?? "");
 // The checklist's "use an existing channel for…" choice, until the channel is picked (per guild).
 const pendingField = new Map<string, ChannelField>();
 // "Retire an old channel": picking (true) until a channel is chosen and archived; then confirming (retirePlan).

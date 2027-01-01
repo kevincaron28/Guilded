@@ -188,14 +188,39 @@ for (const french of [false, true]) for (const full of [false, true]) {
     const pick = opened.components.flatMap((row) => row.components).find((part) => part.options);
     assert.equal(Boolean(pick), full && Boolean(subject.pick), `${subject.key}: the list to pick from`);
     if (pick) assert.ok(((await answer(opened, pick.custom_id, [pick.options![0]!.value])) as { components: unknown[] }).components.length, `${subject.key}: nothing opened for the pick`);
-    for (const tool of subject.tools) {
+    for (const tool of [...subject.tools, ...(subject.forms ?? [])]) {
       const before = typed.replies.length + typed.modals.length;
       await answer(opened, `opanel:${guildId}:${tool.key}`);
-      assert.ok(typed.replies.length + typed.modals.length > before, `${tool.path} did not answer`);
-      assert.deepEqual(typed.open, [], `${tool.path} answers where everyone can read`);
-      if (process.env["SHOW"]) console.log(`[${french ? "fr" : "en"}${full ? " full" : ""}] ${tool.path} →`, JSON.stringify((typed.last as { content?: string }).content ?? "").slice(0, 300));
+      assert.ok(typed.replies.length + typed.modals.length > before, `${subject.key}: ${tool.key} did not answer`);
+      assert.deepEqual(typed.open, [], `${subject.key}: ${tool.key} answers where everyone can read`);
+      if (process.env["SHOW"]) console.log(`[${french ? "fr" : "en"}${full ? " full" : ""}] ${tool.key} →`, JSON.stringify((typed.last as { content?: string }).content ?? "").slice(0, 300));
     }
     await answer(opened, `opanel:${guildId}:home`);
+  }
+  // The buttons with a form or a list do the real thing: a raid is made, a raid's EP waits for a yes, and a point entry is undone once.
+  if (full) {
+    const id = (key: string) => `opanel:${guildId}:${key}`;
+    const open = async (subject: string, key: string) => answer(await answer(home, id(`go-${subject}`), undefined, false), id(key));
+    const text = () => (typed.last as { content: string }).content;
+    await open("raids", "newraid");
+    await handleOfficerPanel(typed.submit(id("send-newraid"), { title: "Officer form raid", time: "friday 8pm" }, { preset: ["group20"] }) as never);
+    const made = await prisma.raid.findFirstOrThrow({ where: { guildId, title: "Officer form raid" } });
+    assert.equal(made.status, "PLANNED");
+    assert.ok(made.tankLimit && made.healerLimit && made.dpsLimit, "the seats of the picked size are not set");
+    assert.match(text(), french ? /Raid \*\*Officer form raid\*\* créé/ : /Created raid \*\*Officer form raid\*\*/);
+
+    await prisma.raid.update({ where: { id: made.id }, data: { status: "COMPLETED", scheduledAt: new Date(Date.now() - 3_600_000) } });
+    const member = await prisma.member.findFirstOrThrow({ where: { guildId } });
+    await prisma.raidAttendance.create({ data: { raidId: made.id, memberId: member.id, status: "PRESENT", recordedBy: "test" } });
+    await answer(await open("points", "raidep"), id("pick-raidep"), [made.id]);
+    assert.ok(JSON.stringify(typed.last).includes(`epaward:approve:${made.id}`), "the raid's EP is not waiting for a yes");
+    assert.equal(await prisma.epgpTransaction.count({ where: { guildId } }), 0, "EP was written before the yes");
+
+    const entry = await prisma.epgpTransaction.create({ data: { guildId, memberId: member.id, epAmount: 50, type: "EP_AWARD", reason: "Wrong player", createdBy: "test" } });
+    await answer(await open("points", "undo"), id("pick-undo"), [entry.id]);
+    await handleOfficerPanel(typed.submit(id(`send-undo-${entry.id}`), { reason: "Typed by mistake" }) as never);
+    assert.match(text(), /EP -50/);
+    assert.equal((await prisma.epgpTransaction.aggregate({ where: { guildId }, _sum: { epAmount: true } }))._sum.epAmount, 0);
   }
   assert.deepEqual(typed.refusals, []); assert.deepEqual(screen.refusals, []);
 }

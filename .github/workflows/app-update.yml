@@ -10,40 +10,8 @@ name: Guilded app update without the store
 #   back       sends the store version's own code to the channel production again.
 # It can only change code in mobile/src. Packages, permissions, icons and native code need a store build.
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        type: choice
-        options:
-          - check
-          - rehearsal
-          - live
-          - back
-        default: check
-      store_version:
-        description: The version the phones have, for example 1.3.1 (the update reaches no other)
-        type: string
-        required: true
-      store_commit:
-        description: The full commit that store build was made from
-        type: string
-        required: true
-      change_from:
-        description: The full commit just before the change
-        type: string
-        required: true
-      change_to:
-        description: The full commit with the change, already merged to main
-        type: string
-        required: true
-      files:
-        description: How many files of mobile/src the change touches (it stops when the count differs)
-        type: string
-        required: true
-      replace:
-        description: This version already had an update, and this one takes its place
-        type: boolean
-        default: false
+  push:
+    branches: [claude/app-update-trial]
 permissions:
   contents: read
 concurrency:
@@ -51,20 +19,19 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       # Guilded's own Expo project, as in mobile/app.json. Never Trash Pull's.
       PROJECT_ID: ddda073f-f6bb-4e04-8a78-7ac343e03864
       EAS_CLI: eas-cli@27.11.0
-      MODE: ${{ inputs.mode }}
-      STORE_VERSION: ${{ inputs.store_version }}
-      STORE_COMMIT: ${{ inputs.store_commit }}
-      CHANGE_FROM: ${{ inputs.change_from }}
-      CHANGE_TO: ${{ inputs.change_to }}
-      FILES: ${{ inputs.files }}
-      REPLACE: ${{ inputs.replace }}
+      MODE: check
+      STORE_VERSION: 1.3.1
+      STORE_COMMIT: e4ce96ce40d7d518bf3093ab67226c5462c0d6e0
+      CHANGE_FROM: 698a51637203b2e6d3814420eb8d99356c4fc020
+      CHANGE_TO: 811f56251d6174c12bb54254b68a9fbf11c6f9ef
+      FILES: '25'
+      REPLACE: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,42 +102,3 @@ jobs:
             if [ "$MODE" = "back" ]; then echo "- The store version's own code, nothing added"; else echo "- Plus $FILES files of ${CHANGE_FROM:0:8}..${CHANGE_TO:0:8}"; fi
             echo "- Code: $(( bundle / 1024 )) KB before compression"
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Send it
-        if: inputs.mode != 'check'
-        working-directory: mobile
-        env:
-          RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          EXPO_TOKEN=$(printf '%s' "$RAW_EXPO_TOKEN" | tr -d '\r\n\t ')
-          if [ -z "$EXPO_TOKEN" ]; then echo "::error::The EXPO_TOKEN repository secret is not set."; exit 1; fi
-          echo "::add-mask::$EXPO_TOKEN"
-          export EXPO_TOKEN
-          channel=production
-          if [ "$MODE" = "rehearsal" ]; then channel=app-rehearsal; fi
-          if [ "$MODE" != "back" ]; then
-            npx --yes "$EAS_CLI" update:list --branch production --limit 50 --json --non-interactive > "$RUNNER_TEMP/updates.json"
-            node -e '
-              const page = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).currentPage;
-              const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
-              if (!Array.isArray(page)) fail("Expo did not answer with the list of updates.");
-              const same = page.filter((u) => u.runtimeVersion === process.env.STORE_VERSION);
-              console.log(`${page.length} updates listed, ${same.length} for ${process.env.STORE_VERSION}`);
-              if (same.length && process.env.REPLACE !== "true") fail(`${process.env.STORE_VERSION} already has an update: ${same[0].message}`);
-            ' "$RUNNER_TEMP/updates.json"
-          fi
-          npx --yes "$EAS_CLI" update --channel "$channel" --environment production --platform android --non-interactive \
-            --message "Guilded $STORE_VERSION $MODE ${CHANGE_TO:0:8}" 2>&1 | tee "$RUNNER_TEMP/send.log"
-          id=$(sed -nE 's/^Android update ID +([0-9a-f-]{36}).*$/\1/p' "$RUNNER_TEMP/send.log" | head -1)
-          [ -n "$id" ] || { echo "::error::Expo gave no update id. Look at the project on expo.dev before sending again."; exit 1; }
-          echo "- Sent to the channel \`$channel\`: update \`$id\`" >> "$GITHUB_STEP_SUMMARY"
-          # Ask as a phone with this version does.
-          for attempt in 1 2 3 4 5 6; do
-            curl -sS --max-time 30 "https://u.expo.dev/$PROJECT_ID" -H 'expo-protocol-version: 1' -H 'expo-platform: android' \
-              -H "expo-runtime-version: $STORE_VERSION" -H "expo-channel-name: $channel" -H 'accept: multipart/mixed' > "$RUNNER_TEMP/served.txt" || true
-            if grep -qF "\"$id\"" "$RUNNER_TEMP/served.txt"; then
-              echo "- Expo serves it to phones on $STORE_VERSION" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
-            fi
-            sleep 10
-          done
-          echo "::error::Sent, but Expo does not serve it to phones on $STORE_VERSION yet. Look at it on expo.dev; don't send it twice."; exit 1

@@ -14,14 +14,12 @@
 <li data-guide><a href="/guide/companion/"><img class="guide-icon" src="/images/web/guide-companion.webp" alt="" width="48" height="48" loading="lazy">Compagnon<small>Application Windows facultative.</small></a></li>
 <li data-guide><a href="/guide/link-character/"><img class="guide-icon" src="/images/web/guide-link.webp" alt="" width="48" height="48" loading="lazy">Lier votre personnage<small>Relier votre Discord et vos personnages.</small></a></li>
 <li data-guide><a href="/guide/dungeons/"><img class="guide-icon" src="/images/web/guide-dungeons.webp" alt="" width="48" height="48" loading="lazy">Donjons et scores<small>Comment les essais sont comptés et notés.</small></a></li>
-<li data-guide><a href="/guide/addon-window/"><img class="guide-icon" src="/images/web/guide-dungeons.webp" alt="" width="48" height="48" loading="lazy">Visite de la fenêtre de l’addon<small>À quoi sert chaque page en jeu.</small></a></li>
 <li data-guide><a href="/guide/officers/"><img class="guide-icon" src="/images/web/guide-officers.webp" alt="" width="48" height="48" loading="lazy">Officiers<small>Gérer votre guilde avec Guilded.</small></a></li>
 <li data-guide><a href="/guide/raid-night/"><img class="guide-icon" src="/images/web/guide-officers.webp" alt="" width="48" height="48" loading="lazy">Soirée de raid<small>Inscriptions, réservations, présences et butin.</small></a></li>
 <li data-guide><a href="/guide/epgp/"><img class="guide-icon" src="/images/web/guide-epgp.webp" alt="" width="48" height="48" loading="lazy">EP/GP et butin<small>Classements, règles et butin.</small></a></li>
 <li data-guide><a href="/guide/discord-bot/"><img class="guide-icon" src="/images/web/guide-discord.webp" alt="" width="48" height="48" loading="lazy">Ajouter le bot Discord<small>Facultatif, pour votre serveur.</small></a></li>
 <li data-guide><a href="/guide/self-host/"><img class="guide-icon" src="/images/web/guide-selfhost.webp" alt="" width="48" height="48" loading="lazy">Héberger votre bot<small>Pour les plus techniques.</small></a></li>
 <li data-guide><a href="/guide/troubleshooting/"><img class="guide-icon" src="/images/web/guide-troubleshooting.webp" alt="" width="48" height="48" loading="lazy">Dépannage<small>Quand quelque chose ne marche pas.</small></a></li>
-<li data-guide><a href="/guide/words/"><img class="guide-icon" src="/images/web/guide-epgp.webp" alt="" width="48" height="48" loading="lazy">Les mots de Guilded<small>Compagnon, synchronisation, core, EP/GP, simplement.</small></a></li>
 </ul>
 <p>Vous cherchez le jeu lui-même plutôt que Guilded ? Lisez nos <a href="/articles/">articles pour les joueurs de WoW Forever</a> : les raids, tous les donjons, les rôles en groupe et la gestion d’une guilde.</p>
 <p data-guide-empty hidden>Aucune page correspondante. La liste complète reste sur cette page quand le champ est vide.</p>

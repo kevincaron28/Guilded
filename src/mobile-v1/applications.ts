@@ -1,6 +1,8 @@
 import type { Client } from "discord.js";
 import type { MobileRoute, MobileRouteContext } from "./types.js";
 import { applicationsFor, applyFormFor, decideApplication, submitApplication, type ReviewScope } from "../services/mobile-applications.js";
+import { guildHealthFor } from "../services/mobile-reports.js";
+import { hasGuildRole } from "./officer.js";
 import { withGuildScope } from "../services/guild-scope.js";
 import { hasCorePermission, hasPermission } from "../permissions.js";
 import { DEFAULT_TRIAL_DAYS } from "../services/raid-core.js";
@@ -132,4 +134,15 @@ async function dmDecisionNote(client: Client, guildName: string | null, applicat
     .catch(() => undefined);
 }
 
-export const routes: MobileRoute[] = [getForm, getApplications, apply, decide];
+export const routes: MobileRoute[] = [
+  {
+    // Officers: who is inactive and how the guild is doing.
+    method: "GET", path: "/api/v1/me/guild-health",
+    async handle(context) {
+      const guild = context.url.searchParams.get("guild") ?? "";
+      if (!GUILD_ID.test(guild) || !context.allows(guild) || !await hasGuildRole(context, guild, ["officer"])) { context.fail(403, "This page is for the guild's officers."); return; }
+      const answer = await guildHealthFor(context.prisma, guild);
+      if (answer) context.ok(answer); else context.fail(404, "That guild is unknown.");
+    }
+  },
+  getForm, getApplications, apply, decide];

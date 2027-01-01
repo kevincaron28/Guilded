@@ -41,6 +41,9 @@ updates:
       # Same for Reanimated and Worklets (SDK 58: 4.7.1 and 0.13.0; #1562 offered 4.8.1 and 0.14.1, outside that set).
       - dependency-name: react-native-reanimated
       - dependency-name: react-native-worklets
+      # And these two (#2058 offered 2.2.1 and 0.22.0; `expo install --check` wants 2.2.0 and ^0.21.4).
+      - dependency-name: '@react-native-async-storage/async-storage'
+      - dependency-name: react-native-web
   - package-ecosystem: github-actions
     directory: /
     schedule:

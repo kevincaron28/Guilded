@@ -25,6 +25,10 @@
 -- before off-spec, then whoever has the fewest +1 in this raid, and players still level roll 100.
 -- The officer awards; a main-spec win is recorded as a +1, an off-spec win is not.
 --
+-- A fourth kind, "roll" (rolls in chat: /guilded rolls <item>), needs no addon on the raiders' side: /roll is main spec, /roll 99
+-- off-spec, and the officer's addon reads them from the chat. Same order as msos (main spec, then the fewest +1), then the highest
+-- roll; exactly level players roll again. Only the first roll of a player counts, and only from the officer's own group.
+--
 -- Council votes: when a loot council closes, the officers in the group get the answers and vote
 -- (/guilded council vote <player or number>, or the Loot page). The host sees the count per
 -- player; the host still awards.
@@ -37,6 +41,7 @@ local PREFIX = "GuildedLC"
 -- A saved session that ran out more than this long ago is dropped at login, not resumed.
 local STALE_SESSION_SECONDS = 10 * 60
 local DEFAULT_SECONDS = 60
+local ROLL_SECONDS = 30
 local MAX_GP = 100000
 
 local council = { current = nil, incoming = nil }
@@ -58,8 +63,11 @@ local TIERS = {
 local KIND_TIERS = {
   council = { "bis", "up", "os", "pass" },
   priority = { "want", "os", "pass" },
-  msos = { "want", "os", "pass" }
+  msos = { "want", "os", "pass" },
+  roll = { "want", "os", "pass" }
 }
+-- The kinds without a price that rank by main spec and +1, and are awarded by the officer.
+local function byPlusOne(session) return session.kind == "msos" or session.kind == "roll" end
 local WORDS = {
   bis = "bis", upgrade = "up", up = "up", os = "os", offspec = "os", ["off-spec"] = "os", pass = "pass",
   want = "want", need = "want", yes = "want", ["+"] = "want"
@@ -221,7 +229,7 @@ local function rankedResponses(session)
     if r.tier ~= "pass" then
       table.insert(list, {
         name = name, tier = r.tier, at = r.at, gear = r.gear, pr = prFor(name),
-        plus = session.kind == "msos" and plusOnesFor(name) or nil,
+        plus = byPlusOne(session) and plusOnesFor(name) or nil, roll = r.roll,
         wish = wishlisted(name, session.item), votes = votes[name] or 0,
         belowMin = minEp > 0 and epFor(name) < minEp,
         reserved = ns.reserve and ns.reserve.isReserved and ns.reserve.isReserved(name, session.item) or false
@@ -239,12 +247,13 @@ local function rankedResponses(session)
       if a.pr ~= b.pr then return a.pr > b.pr end
       return a.at < b.at
     end
-    if session.kind == "msos" then
+    if byPlusOne(session) then
       local ra, rb = TIERS[a.tier].rank, TIERS[b.tier].rank
       if ra ~= rb then return ra < rb end
       if a.plus ~= b.plus then return a.plus < b.plus end
       local wa, wb = session.eligibleWinner == a.name, session.eligibleWinner == b.name
       if wa ~= wb then return wa end
+      if (a.roll or 0) ~= (b.roll or 0) then return (a.roll or 0) > (b.roll or 0) end
       return a.at < b.at
     end
     -- Someone who soft-reserved the item comes before everyone else.
@@ -283,7 +292,7 @@ local function startPriorityRoll(session)
   if not (session.tiePlayers and ns.lootRoll and ns.lootRoll.start) then return end
   session.rollStarted = ns.lootRoll.start(session.tiePlayers, nil, function(winner)
     if council.current == session then session.eligibleWinner = winner; changed() end
-  end, session.kind == "msos" and string.format(L("%s: %s /roll 100. Ties roll again."), session.item, table.concat(session.tiePlayers, ", "))
+  end, byPlusOne(session) and string.format(L("%s: %s /roll 100. Ties roll again."), session.item, table.concat(session.tiePlayers, ", "))
     or L("EPGP tie: eligible players /roll 100. Ties roll again.")) or session.rollStarted
 end
 
@@ -293,18 +302,25 @@ local function closeSession(id)
   session.open = false
   sendAddon("CLOSE|" .. session.id, session.channel)
   local ranked = rankedResponses(session)
-  if #ranked == 0 then
+  if #ranked == 0 and session.hidden then
+    ns.message(L("Guilded could not read the rolls. Award by name: /guilded council award <player>."))
+  elseif #ranked == 0 then
     announce(string.format(L("Nobody wants %s."), session.item))
     council.current = nil
-  elseif session.kind == "msos" then
+  elseif byPlusOne(session) then
     local first, level = ranked[1], {}
     for _, row in ipairs(ranked) do
-      if row.tier == first.tier and row.plus == first.plus then table.insert(level, row.name) end
+      if row.tier == first.tier and row.plus == first.plus and row.roll == first.roll then table.insert(level, row.name) end
     end
     if #level > 1 then
       session.tiePlayers = level
       startPriorityRoll(session)
       if not session.rollStarted then ns.message(L("The roll could not start. Name the winner: /guilded council award <player>.")) end
+    elseif session.kind == "roll" then
+      -- Said to the group: most of them only see the rolls go by, not the +1.
+      session.eligibleWinner = first.name
+      announce(string.format(L("%s: %s is first (%s, +%d, rolled %d)."), session.item, first.name, council.answerText(session, first), first.plus, first.roll or 0))
+      ns.message(L("Award it with the button, or name somebody else: /guilded council award <player>."))
     else
       session.eligibleWinner = first.name
       ns.message(string.format(L("%s is first in line (%s, +%d). Award it with /guilded council award."), first.name, council.answerText(session, first), first.plus))
@@ -366,7 +382,7 @@ end
 -- An officer's vote (host side): one vote per officer, the latest counts.
 function council.addVote(officer, id, candidate)
   local session = council.current
-  if not (session and session.id == id and session.kind ~= "priority" and session.kind ~= "msos" and officer and candidate) then return false end
+  if not (session and session.id == id and session.kind ~= "priority" and not byPlusOne(session) and officer and candidate) then return false end
   if not session.responses[candidate] or session.responses[candidate].tier == "pass" then return false end
   session.votes = session.votes or {}
   session.votes[officer] = candidate
@@ -379,6 +395,8 @@ local function openSession(args, opts)
   opts = opts or {}
   if not ns.isOfficer() then ns.message(L("Only officers can run the loot council.")); return end
   if council.current then ns.message(string.format(L("The council is already looking at %s. Award or cancel it first."), council.current.item)); return end
+  -- A roll-off still running would read the same /roll as this one.
+  if opts.kind == "roll" and ns.lootRoll and ns.lootRoll.session then ns.message(L("Finish the pending loot roll or use /guilded lootroll cancel.")); return end
   local channel = groupChannel()
   if not channel then ns.message(L("Be in a raid or party to run the loot council (or start a test raid: /guilded sim start).")); return end
   local last = #args
@@ -388,7 +406,7 @@ local function openSession(args, opts)
     last = last - 1
   end
   local item = table.concat(args, " ", 1, last)
-  if item == "" then ns.message(L("Usage:") .. " /guilded council start <item or shift-click link> [seconds]"); return end
+  if item == "" then ns.message(L("Usage:") .. (opts.kind == "roll" and " /guilded rolls <item or shift-click link> [seconds]" or " /guilded council start <item or shift-click link> [seconds]")); return end
   local id = string.format("%d%03d", time(), math.random(0, 999))
   council.current = {
     id = id, item = item, seconds = seconds, endsAt = clock() + seconds,
@@ -413,6 +431,9 @@ local function openSession(args, opts)
     sendAddon(string.format("OPENP|%s|%d|0|%s", id, seconds, item), channel)
     sendAddon("MSOS|" .. id, channel)
     announce(string.format(L("%s: main spec before off-spec, then the fewest +1. Answer in the Guilded popup, or whisper me want, os or pass (%ds)."), item, seconds))
+  elseif opts.kind == "roll" then
+    -- Nothing for the raiders' addons: everybody answers in chat, the same way.
+    announce(string.format(L("%s: /roll for main spec, /roll 99 for off-spec. The fewest +1 goes first (%ds)."), item, seconds))
   else
     sendAddon(string.format("OPEN|%s|%d|%s", id, seconds, item), channel)
     announce(string.format(L("Loot council on %s: answer in the Guilded popup, or whisper me bis, upgrade, os or pass (%ds)."), item, seconds))
@@ -439,6 +460,17 @@ local function addResponse(name, tier, gear, replyTo, reply)
 end
 council.addResponse = addResponse
 
+-- A /roll seen in chat: 1-100 is main spec, 1-99 off-spec, anything else is somebody playing. Returns true when it counted.
+function council.addRoll(name, value, low, high)
+  local session = council.current
+  if not (session and session.kind == "roll" and session.open and name and value) then return false end
+  if low ~= 1 or (high ~= 100 and high ~= 99) or value < 1 or value > high or session.responses[name] then return false end
+  if session.channel ~= "TEST" and not ns.util.inMyGroup(name) then return false end
+  session.responses[name] = { tier = high == 100 and "want" or "os", at = clock(), roll = value }
+  changed()
+  return true
+end
+
 awardSession = function(args)
   local session = council.current
   if not session then ns.message(kindNow() == "council" and L("No loot council to award.") or L("No item is open for answers.")); return end
@@ -452,7 +484,10 @@ awardSession = function(args)
     if name and name ~= session.eligibleWinner then ns.message(L("Award the highest-priority player or the visible roll winner.")); return end
     name = session.eligibleWinner
   end
-  if session.kind == "msos" and not name then
+  if byPlusOne(session) and not name then
+    if session.hidden and not session.tiePlayers and not session.eligibleWinner then
+      ns.message(L("Guilded could not read the rolls. Award by name: /guilded council award <player>.")); return
+    end
     if not session.eligibleWinner then
       ns.message(L("The roll is not finished. Wait for it, or name the winner: /guilded council award <player>.")); return
     end
@@ -478,7 +513,7 @@ awardSession = function(args)
     if tonumber(args[2]) then session.pricing.source = "officer" end
     ns.lootAwardQuote = session.pricing
   end
-  if session.kind == "msos" then
+  if byPlusOne(session) then
     gp = 0
     -- Only somebody who asked for it as main spec gets a +1: not the enchanter or the bank it was handed to.
     ns.lootAwardResponse = offspecAnswer and "offspec" or (answer and answer.tier == "want" and "main") or "other"
@@ -492,7 +527,7 @@ awardSession = function(args)
   sendAddon(string.format("AWARD|%s|%s", session.id, name), session.channel)
   if session.kind == "priority" and not uncharged then
     announce(string.format(L("%s goes to %s for %d GP."), session.item, name, gp) .. (offspecWin and (" " .. L("(off-spec)")) or ""))
-  elseif session.kind == "msos" then
+  elseif byPlusOne(session) then
     announce(string.format(L("%s goes to %s."), session.item, name) .. " " ..
       (offspecAnswer and L("(off-spec)") or mainWin and string.format(L("%s is now at +%d."), name, plusOnesFor(name)) or L("(no +1)")))
   else
@@ -534,7 +569,7 @@ function council.restore()
   session.responses = type(session.responses) == "table" and session.responses or {}
   session.endsAt = clock() + math.max(0, left)
   council.current = session
-  if (session.pricing or session.kind == "msos") and not session.open and not session.eligibleWinner then startPriorityRoll(session) end
+  if (session.pricing or byPlusOne(session)) and not session.open and not session.eligibleWinner then startPriorityRoll(session) end
   if session.open and C_Timer and C_Timer.After then
     C_Timer.After(math.max(5, left), function() closeSession(session.id) end)
   end
@@ -547,6 +582,7 @@ end
 function council.notes(r)
   local extra = {}
   if r.plus then table.insert(extra, string.format("+%d", r.plus)) end
+  if r.roll then table.insert(extra, 1, string.format(L("rolled %d"), r.roll)) end
   if r.reserved then table.insert(extra, L("reserved")) end
   if r.belowMin then table.insert(extra, L("below min EP")) end
   if r.votes > 0 then table.insert(extra, string.format(L(r.votes == 1 and "%d vote" or "%d votes"), r.votes)) end
@@ -555,7 +591,7 @@ function council.notes(r)
   return extra
 end
 function council.answerText(session, r)
-  if session.kind == "msos" then return L(r.tier == "os" and "off-spec" or "main spec") end
+  if byPlusOne(session) then return L(r.tier == "os" and "off-spec" or "main spec") end
   return session.kind == "priority" and L(r.tier == "os" and "off-spec" or "wants it") or L(TIERS[r.tier].label)
 end
 -- The item, its price, the time left and how many passed, on one line.
@@ -565,7 +601,7 @@ function council.headText()
   local left = math.max(0, math.floor(session.endsAt - clock()))
   local passes = passCount(session)
   return string.format("%s%s - %s", "|cffffd100" .. plainItem(session.item) .. "|r",
-    session.kind == "priority" and string.format(L(" (%d GP, priority)"), session.price or 0) or session.kind == "msos" and " (MS > OS, +1)" or "",
+    session.kind == "priority" and string.format(L(" (%d GP, priority)"), session.price or 0) or session.kind == "msos" and " (MS > OS, +1)" or session.kind == "roll" and L(" (rolls in chat)") or "",
     session.open and string.format(L("%ds left"), left) or L("closed, waiting for Award")) ..
     (passes > 0 and ("  |cff999999" .. string.format(L("%d passed."), passes) .. "|r") or "")
 end
@@ -579,7 +615,7 @@ function council.statusText(limit)
   for i = 1, math.min(limit or 10, #ranked) do
     local r = ranked[i]
     local extra = council.notes(r)
-    table.insert(lines, string.format("%d. %s  %s%s%s", i, r.name, council.answerText(session, r), session.kind == "msos" and "" or string.format("  (PR %.2f)", r.pr),
+    table.insert(lines, string.format("%d. %s  %s%s%s", i, r.name, council.answerText(session, r), byPlusOne(session) and "" or string.format("  (PR %.2f)", r.pr),
       #extra > 0 and ("  - " .. table.concat(extra, ", ")) or ""))
   end
   if #ranked == 0 then table.insert(lines, L("No answers yet.")) end
@@ -596,11 +632,21 @@ function council.startMainOff(item, seconds)
   openSession({ item, tostring(seconds or DEFAULT_SECONDS) }, { kind = "msos" })
 end
 
+-- Rolls in chat for any item, whatever the core's loot rule (called by Loot.lua when nobody reserved it, and by /guilded rolls).
+function council.startRolls(item, seconds)
+  openSession({ item, tostring(seconds or ROLL_SECONDS) }, { kind = "roll" })
+end
+
 -- /guilded sim council: fake raiders answer the open item (test raids).
 ns.simulateCouncil = function()
   local session = council.current
   if not session or not session.open then ns.message(L("Open the loot council first (/guilded council start ...).")); return end
   local names = ns.SIM_NAMES or {}
+  if session.kind == "roll" then
+    for i, value in ipairs({ 57, 88, 91 }) do if names[i] then council.addRoll(names[i], value, 1, i == 3 and 99 or 100) end end
+    ns.message(L("Added fake answers. Close or wait for the timer, then Award."))
+    return
+  end
   local pick = { "bis", "up", "os", "up", "pass" }
   if session.kind == "priority" or session.kind == "msos" then pick = { "want", "os", "pass", "want", "want" } end
   for i = 1, math.min(#pick, #names) do
@@ -766,6 +812,12 @@ ns.commandHandlers["council"] = function(args)
   end
 end
 ns.commandHandlers["lc"] = ns.commandHandlers["council"]
+-- /guilded rolls <item> [seconds]
+ns.commandHandlers["rolls"] = function(args)
+  if #args >= 2 and tonumber(args[#args]) then openSession(args, { kind = "roll" }) return end
+  if args[1] then args[#args + 1] = tostring(ROLL_SECONDS) end
+  openSession(args, { kind = "roll" })
+end
 
 -- Officer side of a vote: the list from the host (council.voting), a name or a number from it.
 function council.vote(choice)
@@ -792,11 +844,26 @@ function council.vote(choice)
 end
 ns.commandHelp = ns.commandHelp or {}
 table.insert(ns.commandHelp, { officer = true, text = "/guilded council start <item> [seconds] | close | award [player] [GP] | cancel | status - loot council answers" })
+table.insert(ns.commandHelp, { officer = true, text = "/guilded rolls <item> [seconds] - everybody types /roll (main spec) or /roll 99 (off-spec) and Guilded lists them, the fewest +1 first" })
 
 local function onEvent(_, event, ...)
   if event == "PLAYER_LOGIN" then
     ns.comm.register(PREFIX)
     council.restore()
+  elseif event == "CHAT_MSG_SYSTEM" then
+    local session = council.current
+    if not (session and session.kind == "roll" and session.open) then return end
+    local text = ...
+    if ns.isSecret(text) then
+      -- In some raid fights the game keeps chat from addons: say it once, the officer reads the rolls and awards by name.
+      if not session.hidden then
+        session.hidden = true
+        ns.message(L("The game hides chat from addons right now, so Guilded may miss rolls. Read them yourself before you award."))
+        changed()
+      end
+      return
+    end
+    if ns.parseRoll then council.addRoll(ns.parseRoll(text)) end
   elseif event == "CHAT_MSG_WHISPER" then
     -- Players without the addon answer by whispering one word.
     if not council.current or not council.current.open then return end
@@ -887,6 +954,7 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_WHISPER")
+frame:RegisterEvent("CHAT_MSG_SYSTEM")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:SetScript("OnEvent", function(...)
   if ns.moduleActive and not ns.moduleActive("council") then return end -- /guilded modules

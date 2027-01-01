@@ -276,5 +276,15 @@ scene("page-council-rows", page("Council", function() NS.getSettings().lootMode 
 for name, mode in pairs({ ["page-loot-plus1"] = "MS_OS_PLUS1", ["page-loot-priority"] = "PRIORITY" }) do
   scene(name, page("Council", function() NS.council.current = nil; NS.getSettings().lootMode = mode; NS.onLootChange(); NS.windowState().selectTabByName("Loot") end))
 end
+-- Rolls in chat (/roll main spec, /roll 99 off-spec), read by the officer's addon: on the Council page, and on the Reserves page for an item
+-- nobody reserved.
+local function chatRolls(mode, tab)
+  return page(tab, function() if NS.council.current then NS.commandHandlers["council"]({ "cancel" }) end
+    NS.getSettings().lootMode = mode; NS.commandHandlers["rolls"]({ "Lionheart", "Helm", "30" })
+    for _, r in ipairs({ { "Oona Brackenfoot", 88, 100 }, { "Alder Ashwood", 61, 100 }, { "Petit Voleur", 94, 99 }, { "Thorga Wolfheart", 17, 100 } }) do NS.council.addRoll(r[1], r[2], 1, r[3]) end
+    NS.onLootChange(); NS.windowState().selectTabByName(tab) end)
+end
+scene("page-council-rolls", chatRolls("COUNCIL", "Council"))
+scene("page-reserves-rolls", chatRolls("RESERVE", "Reserves"))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end

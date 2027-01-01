@@ -946,10 +946,18 @@ local function buildReservePage(page)
     local text = itemText()
     if text then run("reserve remove " .. text) end
   end), page, 94, -46)
-  at(newButton(page, "Who reserved it", 120, function()
+  local who = at(newButton(page, "Who reserved it", 120, function()
     local text = itemText()
     if text then run("reserve who " .. text) end
   end), page, 188, -46)
+
+  -- An item nobody reserved: everybody types /roll. Beside the last button, wherever its translated width ends.
+  local rolls = forModule("reserve", at(newButton(page, "Rolls in chat", 120, function()
+    local text = itemText()
+    if text then run("rolls " .. text) end
+  end), page, 314, -46), true)
+  if rolls.ClearAllPoints then rolls:ClearAllPoints(); rolls:SetPoint("LEFT", who, "RIGHT", 6, 0) end
+  tip(rolls, "Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first.")
 
   forModule("reserve", at(newLabel(page, "Per player", "GameFontNormalSmall"), page, 0, -84), true)
   ui.reserveLimitBox = forModule("reserve", at(newEdit(page, 30, true), page, 66, -80), true)
@@ -970,6 +978,10 @@ local function buildReservePage(page)
     if text and name then run("reserve award " .. name .. " " .. text) ui.reserveItemBox:SetText("") end
   end), page, 176, -110), true)
 
+  -- The rolls of an open item take the place of the reserve list until it is awarded.
+  ui.reserveRows = ns.lootAnswers.build(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, run = run },
+    { awarded = function() ui.reserveItemBox:SetText("") end })
+  at(ui.reserveRows.frame, page, 0, -146)
   ui.reserveStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 0, -146)
   ui.reserveStatus:SetWidth(PAGE_WIDTH)
 end
@@ -993,6 +1005,13 @@ local function buildCouncilPage(page)
     x = x + 54
   end
   ui.councilSecondsButtons[60]:LockHighlight()
+  -- Any item, any raider, addon or not: they /roll in chat and the rolls land in the rows below.
+  local rolls = at(newButton(page, "Rolls in chat", 120, function()
+    local text = ui.councilItemBox:GetText()
+    if text == "" then ns.message(L("Put the item in the Item box first (shift-click it).")) return end
+    run("rolls " .. text .. " " .. ui.councilSeconds)
+  end), page, x + 12, -48)
+  tip(rolls, "Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first.")
 
   local function kind() return ns.council and ns.council.kindNow and ns.council.kindNow() or "council" end
   local open = at(newButton(page, "Open council", 110, function()
@@ -1023,6 +1042,7 @@ local function buildCouncilPage(page)
     { gp = function() return ui.councilGpBox:GetText() end, awarded = function() ui.councilItemBox:SetText("") end })
   at(ui.councilRows.frame, page, 0, -168)
   local whisper = at(newLabel(page, "Members without the addon whisper you: bis, upgrade, os or pass.", "GameFontDisableSmall"), page, 0, -322)
+  whisper:SetWidth(PAGE_WIDTH - 8); whisper:SetJustifyH("LEFT")
   -- (31 Dec 2026, game check of 10.4.0) A core on MS > OS +1 or on set prices uses this page too, and read "loot council" and a GP box
   -- on it. The words, the box and what the first button opens follow the core's own way.
   local shown
@@ -1033,9 +1053,10 @@ local function buildCouncilPage(page)
     local council = now == "council"
     open:SetText(L(council and "Open council" or "Open item"))
     top:SetText(L(council and "Award top pick" or "Award first in line"))
-    awardFor:SetText(L(council and "Award for" or now == "msos" and "Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."
+    awardFor:SetText(L(council and "Award for" or (now == "msos" or now == "roll") and "Main spec first, then the fewest +1 in this raid, then a roll. A main spec win counts +1."
       or "Every item has its set price. The highest PR that wants it gets it and pays that price."))
-    whisper:SetText(L(council and "Members without the addon whisper you: bis, upgrade, os or pass." or "Members without the addon whisper you: want, os or pass."))
+    whisper:SetText(L(council and "Members without the addon whisper you: bis, upgrade, os or pass."
+      or now == "roll" and "Everybody types /roll for main spec or /roll 99 for off-spec. Guilded lists the rolls, the fewest +1 first." or "Members without the addon whisper you: want, os or pass."))
     if council then gpLabel:Show(); ui.councilGpBox:Show() else gpLabel:Hide(); ui.councilGpBox:Hide() end
     fitButton(open); fitButton(top); settleRows(page)
   end
@@ -2589,6 +2610,11 @@ refresh = function()
   end
   if ui.reserveStatus then
     ui.reserveStatus:SetText(moduleOn("reserve") and ns.reserve and ns.reserve.statusText and ns.reserve.statusText(14) or "")
+  end
+  if ui.reserveRows then
+    ui.reserveRows.draw()
+    local open = moduleOn("council") and ns.council and ns.council.current ~= nil
+    if open then ui.reserveRows.frame:Show(); ui.reserveStatus:Hide() else ui.reserveRows.frame:Hide(); ui.reserveStatus:Show() end
   end
 
   if officer then

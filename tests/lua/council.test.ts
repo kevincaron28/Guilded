@@ -345,6 +345,70 @@ describe("Council.lua EPGP priority", () => {
   });
 });
 
+describe("Council.lua rolls in chat", () => {
+  // Bob already won a main-spec item in this raid. The real roll reader is Core.lua's (loot-roll.test.ts covers it).
+  function rolls(channel: "RAID" | "TEST" = "RAID") {
+    const s = withCouncil(channel);
+    s.run(`PLUS = { Bob = 1 }; NS.loot = { plusOnes = function(name) return PLUS[name] or 0 end }; NS.getDb = function() return nil end
+      NS.isSecret = function(text) return text == "SECRET" end
+      NS.parseRoll = function(text) local who, v, lo, hi = string.match(text, "^(%S+) rolls (%d+) %((%d+)%-(%d+)%)$"); return who, tonumber(v), tonumber(lo), tonumber(hi) end
+      STARTED = {}; NS.lootRoll = { start = function(players, _, onWinner) STARTED[#STARTED + 1] = table.concat(players, ","); DONE = onWinner; return true end }
+      NS.runCommand = function(line) RAN[#RAN + 1] = line .. "|" .. tostring(NS.lootAwardResponse) end
+      NS.commandHandlers["rolls"]({ "Big", "Sword" })`);
+    return s;
+  }
+  const roll = (s: LuaSession, name: string, value: number, high = 100) => s.run(`fire_event("CHAT_MSG_SYSTEM", "${name} rolls ${value} (1-${high})")`);
+
+  it("asks in chat only, for 30 seconds unless told otherwise", () => {
+    const s = rolls();
+    expect(s.run("return #SENT .. SENT[1]")).toBe("1CHAT:RAID:nil:[Guilded] Big Sword: /roll for main spec, /roll 99 for off-spec. The fewest +1 goes first (30s).");
+    council(s, "cancel");
+    s.run(`NS.commandHandlers["rolls"]({ "Sword", "45" })`);
+    expect(s.run("return NS.council.current.item .. NS.council.current.seconds")).toBe("Sword45");
+  });
+
+  it("lists main spec first, then the fewest +1, then the highest roll, and keeps the first roll of each player", () => {
+    const s = rolls();
+    roll(s, "Dee", 98, 99); roll(s, "Bob", 100); roll(s, "Ann", 12); roll(s, "Cy", 60); roll(s, "Ann", 99);
+    roll(s, "Stranger", 100); roll(s, "Ann", 7, 10); // not in the raid; not a loot roll
+    expect(order(s)).toBe("Cy:want,Ann:want,Bob:want,Dee:os");
+    expect(s.run("return NS.council.statusText()")).toContain("1. Cy  main spec  - rolled 60, +0");
+    council(s, "close");
+    expect(s.run("return SENT[#SENT]")).toContain("Big Sword: Cy is first (main spec, +0, rolled 60).");
+    roll(s, "Dee", 100); // too late
+    council(s, "award");
+    expect(s.run(`return table.concat(RAN, ";")`)).toBe("loot Cy Big Sword 0|main");
+  });
+
+  it("rolls again only between players who are exactly level", () => {
+    const s = rolls();
+    roll(s, "Ann", 60); roll(s, "Cy", 60); roll(s, "Dee", 59);
+    council(s, "close");
+    expect(s.run("return STARTED[1]")).toMatch(/^(Ann,Cy|Cy,Ann)$/);
+    council(s, "award");
+    expect(s.run("return #RAN")).toBe("0");
+    s.run(`DONE("Ann")`);
+    council(s, "award");
+    expect(s.run("return RAN[1]")).toBe("loot Ann Big Sword 0|main");
+  });
+
+  it("says once when the game hides the chat, and then waits for a name instead of closing the item", () => {
+    const s = rolls();
+    s.run(`fire_event("CHAT_MSG_SYSTEM", "SECRET"); fire_event("CHAT_MSG_SYSTEM", "SECRET")`);
+    expect(s.chat().filter((line) => line.includes("hides chat from addons"))).toHaveLength(1);
+    council(s, "close"); council(s, "award");
+    expect(s.run("return #RAN .. tostring(NS.council.current ~= nil)")).toBe("0true");
+    council(s, "award Cy");
+    expect(s.run("return RAN[1]")).toBe("loot Cy Big Sword 0|other");
+  });
+
+  it("does not open while a roll-off runs: one /roll must not count twice", () => {
+    const s = withCouncil("RAID");
+    s.run(`NS.lootRoll = { session = {} }; NS.commandHandlers["rolls"]({ "Sword" })`);
+    expect(s.run("return tostring(NS.council.current)")).toBe("nil");
+  });
+});
+
 describe("Council.lua MS > OS rolls, +1", () => {
   // Bob already won a main-spec item in this raid, Cy an off-spec one.
   function msos() {

@@ -425,7 +425,12 @@ function loot.drop(args)
     if #holders > 0 then
       call("reserve", { "roll", item })
     else
-      -- No reservers: an ordinary free roll; the officer awards it with /guilded reserve award.
+      -- No reservers: everybody may roll in chat, and Guilded lists the rolls (Council.lua, "roll").
+      if ns.council and ns.council.startRolls and moduleOn("council") then
+        ns.message(string.format(L("Nobody reserved %s: everybody can roll for it."), item))
+        ns.council.startRolls(item, seconds)
+        return
+      end
       ns.message(string.format(L("Nobody reserved %s: free roll. Everyone who wants it types /roll, then award it with /guilded reserve award <player> <item>."), item))
     end
   else

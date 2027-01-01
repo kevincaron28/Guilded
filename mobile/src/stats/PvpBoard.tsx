@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { ApiError, getJsonBounded } from "../api";
 import { cacheKey } from "../cache";
 import { classLabel, t, type Lang } from "../i18n";
 import { CharacterPage } from "../me/CharacterPage";
 import { parsePvp, type PvpBoards } from "../players";
 import { classColor } from "../publicApi";
-import { Card, EmptyState, LastUpdated, RetryCard, Row, Screen, SegmentedTabs, StatTile, colors, usePullToRefresh } from "../ui";
+import { Card, EmptyState, LastUpdated, RetryCard, Row, Screen, colors, usePullToRefresh } from "../ui";
 import { common } from "../ui/common";
+import { BoardBar, Choices } from "./BoardBar";
+import { SearchBox, boardStyles } from "./Rankings";
 import { useCachedResource } from "../useCachedResource";
 import { useFavourites } from "../useFavourites";
 import { isFavourite } from "../players";
@@ -16,20 +18,19 @@ import { firstRows, FIRST_ROWS, isFollowed, isMyGuild } from "../boardView";
 import { mapRate, searchPvp, worldLine } from "../pvpView";
 
 // Stats > PvP (December 2026; it opened the website's PvP page before): open-world kills and deaths and battleground results across
-// guilds, this week or all time, from /leaderboards/pvp.json. Tap a player for their numbers.
+// guilds, this week or all time, from /leaderboards/pvp.json. Tap a player for their numbers. The ranking starts under one row of pickers.
 
 const words = {
-  title: { en: "PvP", fr: "PvP" },
   intro: { en: "Open-world kills and battleground results reported by Guilded's addon, across guilds.", fr: "Les éliminations en monde ouvert et les champs de bataille envoyés par l'addon Guilded, toutes guildes confondues." },
   week: { en: "This week", fr: "Cette semaine" }, all: { en: "All time", fr: "Depuis le début" },
   world: { en: "WORLD PVP", fr: "JCJ SAUVAGE" }, bg: { en: "BATTLEGROUNDS", fr: "CHAMPS DE BATAILLE" }, maps: { en: "BY MAP", fr: "PAR CARTE" },
-  kills: { en: "kills", fr: "victimes" }, deaths: { en: "deaths", fr: "morts" }, games: { en: "games", fr: "parties" }, wins: { en: "wins", fr: "victoires" },
+  kills: { en: "kills", fr: "victimes" }, deaths: { en: "deaths", fr: "morts" }, death: { en: "death", fr: "mort" }, games: { en: "games", fr: "parties" }, wins: { en: "wins", fr: "victoires" },
   noWorld: { en: "No open-world kill reported yet.", fr: "Aucune élimination en monde ouvert pour l'instant." },
   noBg: { en: "No battleground reported yet.", fr: "Aucun champ de bataille pour l'instant." },
   closed: { en: "PvP boards are not open yet.", fr: "Les classements PvP ne sont pas encore ouverts." },
   failed: { en: "The PvP boards are unavailable right now.", fr: "Les classements PvP sont indisponibles pour le moment." },
   back: { en: "PvP", fr: "PvP" },
-  search: { en: "Search a name or a guild", fr: "Cherche un nom ou une guilde" }, noMatch: { en: "No one matches.", fr: "Personne ne correspond." },
+  filters: { en: "Filters", fr: "Filtres" }, search: { en: "Search a name or a guild", fr: "Cherche un nom ou une guilde" }, noMatch: { en: "No one matches.", fr: "Personne ne correspond." },
   showAll: { en: "Show all {n}", fr: "Tout afficher ({n})" }, followed: { en: "followed", fr: "suivi" }, myGuild: { en: "your guild", fr: "ta guilde" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
@@ -59,30 +60,25 @@ export function PvpBoard({ origin, lang, session }: { origin: string; lang: Lang
   const shownName = (p: { name: string }) => isFollowed(p.name, favourites.list) ? `★ ${p.name}` : p.name;
   const more = (total: number, all: boolean, open: () => void) => !all && total > FIRST_ROWS
     ? <Pressable onPress={open} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: colors.gold }}>{w("showAll", lang).replace("{n}", String(total))}</Text></Pressable> : null;
-  return <ScrollView contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 40 }} refreshControl={refreshControl}>
-    <Text style={common.title}>{w("title", lang)}</Text>
-    <Text style={common.muted}>{w("intro", lang)}</Text>
-    <SegmentedTabs options={[{ value: "week" as const, label: w("week", lang) }, { value: "all" as const, label: w("all", lang) }]} value={period} onChange={setPeriod} />
-    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
+  return <ScrollView contentContainerStyle={{ padding: 24, gap: 12, paddingBottom: 36 }} refreshControl={refreshControl}>
+    <BoardBar picks={[
+      { key: "period", label: w(period, lang), on: period !== "week", body: (close) => <Choices<"week" | "all"> options={[{ value: "week", label: w("week", lang) }, { value: "all", label: w("all", lang) }]} value={period} onPick={(value) => { setPeriod(value); close(); }} /> },
+      pvp && { key: "filters", label: w("filters", lang), on: Boolean(query.trim()), body: () => <SearchBox value={query} onChange={setQuery} label={w("search", lang)} /> }
+    ]} />
     {!feed.data && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />
       : !feed.data ? <ActivityIndicator color={colors.gold} />
       : !pvp ? <EmptyState art="duel" message={w("closed", lang)} />
       : <>
-        <TextInput value={query} onChangeText={setQuery} placeholder={w("search", lang)} placeholderTextColor={colors.muted}
-          style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.text, paddingHorizontal: 12, minHeight: 44 }}
-          accessibilityLabel={w("search", lang)} autoCorrect={false} autoCapitalize="none" maxLength={40} clearButtonMode="while-editing" />
         <Card>
-          <Text style={common.label}>{w("world", lang)}</Text>
-          <View style={{ flexDirection: "row", gap: 32 }}><StatTile value={pvp.world.kills} label={w("kills", lang)} /><StatTile value={pvp.world.deaths} label={w("deaths", lang)} /></View>
+          <Text style={boardStyles.label}>{[w("world", lang), `${pvp.world.kills} ${w("kills", lang)}`, `${pvp.world.deaths} ${w("deaths", lang)}`].join(" · ").toUpperCase()}</Text>
           {(() => { const rows = searchPvp(pvp.world.players.map((p, i) => ({ ...p, place: i + 1 })), query); const all = allWorld || Boolean(query.trim());
             return pvp.world.players.length === 0 ? <Text style={common.muted}>{w("noWorld", lang)}</Text> : rows.length === 0 ? <Text style={common.muted}>{w("noMatch", lang)}</Text> : <>
               {firstRows(rows, all).map((p) => <View key={`${p.name}-${p.place}`} style={marked(p) ? mineStyle : null}><Row
-                leading={<Text style={[common.body, { width: 28 }]}>{p.place}</Text>} name={shownName(p)} nameColor={classColor(p.className)} sub={`${sub(p)} · ${p.deaths} ${w("deaths", lang)} · ${worldLine(p, lang)}`} score={p.kills} onPress={() => setPicked(p)} /></View>)}
+                leading={<Text style={[common.body, { width: 28 }]}>{p.place}</Text>} name={shownName(p)} nameColor={classColor(p.className)} sub={`${sub(p)} · ${p.deaths} ${w(p.deaths === 1 ? "death" : "deaths", lang)} · ${worldLine(p, lang)}`} score={p.kills} onPress={() => setPicked(p)} /></View>)}
               {more(rows.length, all, () => setAllWorld(true))}</>; })()}
         </Card>
         <Card>
-          <Text style={common.label}>{w("bg", lang)}</Text>
-          <StatTile value={pvp.battlegrounds.games} label={w("games", lang)} />
+          <Text style={boardStyles.label}>{`${w("bg", lang)} · ${pvp.battlegrounds.games} ${w("games", lang)}`.toUpperCase()}</Text>
           {(() => { const rows = searchPvp(pvp.battlegrounds.players.map((p, i) => ({ ...p, place: i + 1 })), query); const all = allBg || Boolean(query.trim());
             return pvp.battlegrounds.players.length === 0 ? <Text style={common.muted}>{w("noBg", lang)}</Text> : rows.length === 0 ? <Text style={common.muted}>{w("noMatch", lang)}</Text> : <>
               {firstRows(rows, all).map((p) => <View key={`${p.name}-${p.place}`} style={marked(p) ? mineStyle : null}><Row
@@ -98,6 +94,8 @@ export function PvpBoard({ origin, lang, session }: { origin: string; lang: Lang
           </> : null}
         </Card>
       </>}
+    <Text style={common.muted}>{w("intro", lang)}</Text>
+    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
   </ScrollView>;
 }
 

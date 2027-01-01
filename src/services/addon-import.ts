@@ -29,7 +29,7 @@ import { excludeHistoryBeforeReset } from "./import-reset.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
 import { mergeSignupJobs, planSignupAnswers } from "./signup-answers.js";
 import { planSupplyAnswers } from "./raid-supplies.js";
-import { enqueueGroupPosts, planGroupAnswers, planGroupPosts } from "./finder-addon.js";
+import { enqueueGroupAnswers, enqueueGroupPosts, planGroupAnswers, planGroupPosts } from "./finder-addon.js";
 import { queueCharacterDisplayRefresh } from "./character-display-refresh.js";
 import { assertSnapshotEdition, gameEditionOf } from "./game-edition.js";
 import { characterKey } from "../../companion/character-identity.mjs";
@@ -511,11 +511,12 @@ export function createAddonImportService(database: PrismaClient) {
           planSignupAnswers(snapshot.signupAnswers.filter(answer => findCharacter(own, answer.character, answer.realm)), linkedNames, snapshot.personal === true),
           snapshot.personal ? [] : planSignupAnswers(snapshot.relayedAnswers ?? [], linkedNames, true));
         // (23 Dec 2026) Group finder answers given in game (Groups page), same rule: own characters only, applied after this commits.
-        const groupJobs = planGroupAnswers((snapshot.groupAnswers ?? []).filter(answer => findCharacter(own, answer.character, answer.realm)),
-          characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })));
+        // (31 Dec 2026) Plus those guildmates gave in game that an officer's addon heard, under the name the game delivered them from.
+        const groupJobs = planGroupAnswers([...(snapshot.groupAnswers ?? []).filter(answer => findCharacter(own, answer.character, answer.realm)),
+          ...(snapshot.personal ? [] : snapshot.relayedGroupAnswers ?? [])], linkedNames);
         // (23 Dec 2026) New groups posted in game (Guild groups page "Post a group"): own characters only, one job per request, posted after this commits.
-        const groupPostJobs = planGroupPosts((snapshot.groupPosts ?? []).filter(post => findCharacter(own, post.character, post.realm)),
-          characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })));
+        const groupPostJobs = planGroupPosts([...(snapshot.groupPosts ?? []).filter(post => findCharacter(own, post.character, post.realm)),
+          ...(snapshot.personal ? [] : snapshot.relayedGroupPosts ?? [])], linkedNames);
 
         // (24 Dec 2026) Raid supplies promised in game (Modules/RaidSupplies.lua): own characters only, applied after this commits.
         const supplyJobs = planSupplyAnswers((snapshot.supplyAnswers ?? []).filter(answer => findCharacter(own, answer.character, answer.realm)),
@@ -588,7 +589,7 @@ export function createAddonImportService(database: PrismaClient) {
           await queueCharacterDisplayRefresh(tx, guildId, [...ids]);
         }
         if (signupJobs.length) await enqueueDiscordJob(tx, guildId, `signup-answers:${imported.id}`, "SIGNUP_ANSWERS", { answers: JSON.parse(JSON.stringify(signupJobs)) });
-        if (groupJobs.length) await enqueueDiscordJob(tx, guildId, `group-answers:${imported.id}`, "GROUP_ANSWERS", { answers: JSON.parse(JSON.stringify(groupJobs)) });
+        if (groupJobs.length) await enqueueGroupAnswers(tx, guildId, groupJobs);
         if (supplyJobs.length) await enqueueDiscordJob(tx, guildId, `supply-answers:${imported.id}`, "SUPPLY_ANSWERS", { answers: JSON.parse(JSON.stringify(supplyJobs)) });
         if (groupPostJobs.length) await enqueueGroupPosts(tx, guildId, groupPostJobs);
         if (calendarPlan.matches.length) await enqueueDiscordJob(tx, guildId, `calendar:${imported.id}`, "CALENDAR", { plan: JSON.parse(JSON.stringify(calendarPlan)) });

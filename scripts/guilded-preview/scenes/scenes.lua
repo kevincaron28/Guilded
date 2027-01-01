@@ -162,6 +162,12 @@ scene("page-crafting-advanced", page("Crafting", function() press("Advanced") en
 -- The Post a group form, from the list each time.
 local function postForm(after) return page("Guild groups", function() NS.groupFinder.view.mode = "list"; NS.groupFinder.refreshView(); press("Post a group"); if after then after() end end) end
 scene("page-guild-groups-post", postForm())
+-- A join and a post that are not on Discord yet, on a PC without the companion.
+scene("page-guild-groups-waiting", page("Guild groups", function()
+  NS.raidSignup.hasApp = function() return false end
+  NS.groupFinder.answer(NS.groupFinder.groups()[1], "JOIN", "TANK"); NS.groupFinder.answer(NS.groupFinder.groups()[2], "LEAVE")
+  NS.groupFinder.post({ dungeon = "brd", role = "TANK" }); NS.groupFinder.refreshView()
+end))
 scene("page-guild-groups-post-pvp", postForm(function() press("Battleground"); press("Next") end))
 scene("page-guild-groups-post-world-pvp", postForm(function() press("World PvP") end))
 scene("window-roster-admin", popup(function() NS.openRosterAdmin() end))

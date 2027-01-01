@@ -39,8 +39,8 @@ describe("GroupFinder.lua: posting a new group", () => {
     expect(s.run(`${onlyPost.replace("return id, post", "")} return string.format("%s %s %s %s %s %s %s %d %s", string.sub(id, 1, 1), post.dungeon, post.levels, post.when, table.concat(post.roles, ","), post.role, post.note, post.at - NOW, post.name)`))
       .toBe("p brd 55-60 20:00 TANK,HEALER DPS quick run 0 Lebowski");
     expect(s.run(`return tostring(string.match((next(DB.groupPosts)), "^[%w_-]+$") ~= nil and #(next(DB.groupPosts)) >= 4)`)).toBe("true");
-    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Blackrock Depths: reaches Discord with the next companion upload.");
-    expect(s.run(`return NS.groupFinder.postText(NS.groupFinder.posts()[1])`)).toBe("Posting Blackrock Depths: reaches Discord with the next companion upload.");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Blackrock Depths. Not on Discord yet: it goes there after your next /reload or logout.");
+    expect(s.run(`return NS.groupFinder.postText(NS.groupFinder.posts()[1])`)).toBe("Posting Blackrock Depths. Not on Discord yet: it goes there after your next /reload or logout.");
     expect(s.run(`return NS.groupFinder.role()`)).toBe("DPS");
   });
 
@@ -52,7 +52,7 @@ describe("GroupFinder.lua: posting a new group", () => {
     expect(s.run(`return CHAT[#CHAT]`)).toBe("Levels: one level or a range, like 60 or 55-60.");
     expect(s.run(`return tostring(DB.groupPosts)`)).toBe("nil");
     expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "other", note = "Onyxia attunement", role = "TANK" })))`)).toBe("true");
-    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Onyxia attunement: reaches Discord with the next companion upload.");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Onyxia attunement. Not on Discord yet: it goes there after your next /reload or logout.");
     expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "strat" })))`)).toBe("false");
     expect(s.run(`return CHAT[#CHAT]`)).toBe("Your last group is still on its way to Discord: wait for the bot's answer.");
   });
@@ -73,7 +73,7 @@ describe("GroupFinder.lua: posting a new group", () => {
       "posted: Posted on Discord: Blackrock Depths, Need Tank. It shows in this list after the next companion refresh.",
       "refused: Not posted: You already have open groups: close one in Discord before posting another.",
       "refused: Not posted: The bot's own words.",
-      "pending: Posting Zul'Farrak: reaches Discord with the next companion upload."
+      "pending: Posting Zul'Farrak. Not on Discord yet: it goes there after your next /reload or logout."
     ]);
     expect(s.run(`return tostring(DB.groupPosts.p1.done) .. tostring(DB.groupPosts.p2.done) .. tostring(DB.groupPosts.p4.done)`)).toBe("truetruenil");
     // A waiting answer still blocks a second post.
@@ -117,7 +117,7 @@ describe("GroupFinder.lua: posting a new group", () => {
     const post = `${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.size .. " " .. post.role .. " " .. tostring(post.note)`;
     expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "av", role = "HEALER" })))`)).toBe("true");
     expect(s.run(post)).toBe("av 40 HEALER nil");
-    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Alterac Valley: reaches Discord with the next companion upload.");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Posting Alterac Valley. Not on Discord yet: it goes there after your next /reload or logout.");
     s.run(`DB.groupPosts = nil`);
     expect(s.run(`return tostring((NS.groupFinder.post({ dungeon = "worldpvp", size = "8", note = "Hillsbrad", role = "DPS" })))`)).toBe("true");
     expect(s.run(post)).toBe("worldpvp 8 DPS Hillsbrad");
@@ -185,7 +185,7 @@ describe("GroupFinder.lua: posting a new group", () => {
     expect(s.run(`${onlyPost.replace("return id, post", "")} return post.dungeon .. " " .. post.levels .. " " .. table.concat(post.roles, ",") .. " " .. post.role .. " " .. post.note`))
       .toBe("scholo 58-60 HEALER TANK full clear");
     expect(s.run(`return NS.groupFinder.view.mode`)).toBe("list");
-    expect(s.run(`return NS.groupFinder.view.myPost.value`)).toBe("Posting Scholomance: reaches Discord with the next companion upload.");
+    expect(s.run(`return NS.groupFinder.view.myPost.value`)).toBe("Posting Scholomance. Not on Discord yet: it goes there after your next /reload or logout.");
     // PvP on the same form: the battleground's usual size follows the pick until the player types another.
     s.run(`DB.groupPosts = nil; BUTTONS["Post a group"].scripts.OnClick(); local f = NS.groupFinder.view.form; f.levels:SetText(""); f.checks.HEALER.checked = false; BUTTONS["Battleground"].scripts.OnClick()`);
     const shown = `local f = NS.groupFinder.view.form; return f.dungeonText.value .. " " .. f.size.value`;

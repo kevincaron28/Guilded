@@ -725,12 +725,13 @@ function M.freshText(entry)
   return (age <= FRESH and GREEN or AMBER) .. string.format(L("Discord list: %s"), M.agoText(age)) .. "|r"
 end
 
--- How an answer given here gets to Discord, in one sentence.
+-- How an answer given here gets to Discord, and when: it is never there yet (31 Dec 2026).
 function M.routeText(entry)
-  if M.hasApp() then return L("It reaches Discord with the next companion upload.") end
-  if type(entry) == "table" and entry.coreOnly then return L("Your core sees it when they are online, and an officer's Guilded app takes it to Discord.") end
-  return L("Online guildmates see it now, and an officer's Guilded app takes it to Discord.")
+  if M.hasApp() then return L("Not on Discord yet: it goes there after your next /reload or logout.") end
+  if type(entry) == "table" and entry.coreOnly then return L("Your core sees it when they are online.") .. " " .. M.officerRoute() end
+  return L("Online guildmates see it now.") .. " " .. M.officerRoute()
 end
+function M.officerRoute() return L("Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.") end
 -- Tells the online guildmates who may know this raid (SignupSync.lua).
 function M.shareAnswer(entry) if ns.signupSync and ns.signupSync.share then pcall(ns.signupSync.share, entry.raidId) end end
 

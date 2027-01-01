@@ -49,11 +49,14 @@ describe("a click the companion has not seen yet", () => {
     first.run(`NOW = ${NOW + 3600}`);
     let db = first.run(SAVE);
     const second = load(NOW + 3601, NOW + 1800, db);
-    expect(second.run(SHOW)).toBe(clicked);
+    // The save took the click along: it is on its way, not waiting for a /reload any more.
+    const saved = clicked.replace("Not on Discord yet: it goes there after your next /reload or logout.", "On its way to Discord.");
+    expect(saved).not.toBe(clicked);
+    expect(second.run(SHOW)).toBe(saved);
     // Another /reload with the same list: the first save counts, so nothing changes.
     second.run(`NOW = ${NOW + 3700}`);
     db = second.run(SAVE);
-    expect(load(NOW + 3701, NOW + 1800, db).run(SHOW)).toBe(clicked);
+    expect(load(NOW + 3701, NOW + 1800, db).run(SHOW)).toBe(saved);
     // A list written after that first save is the truth again (here the bot did not take the click), also when a later /reload saved it again.
     expect(load(NOW + 3701, NOW + 3650, db).run(SHOW)).toBe(NONE);
   });

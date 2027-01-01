@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -434,6 +435,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).
@@ -1256,6 +1258,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 31 Dec 2026: when a click or a post gets to Discord, in words (Modules/GroupFinder.lua, RaidSignup.lua)
   -- The event window's choices (31 Dec 2026)
   -- A raid's hours when it has a planned end (31 December 2026)
   -- 31 Dec 2026: the list beside the game's calendar event (Modules/RaidSignup.lua).

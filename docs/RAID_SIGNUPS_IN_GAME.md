@@ -66,13 +66,41 @@ private core raid, an answer from a member's own companion or passed on by an of
 A member's own companion now also delivers that member's clicks: before, the bot dropped them. "Can't come" from a core player who never signed up is
 kept, so the core stops waiting for them.
 
+## The group finder goes the same way
+
+Clicks (Tank, Healer, DPS, Leave) and new posts on the addon's Groups page, `addon/Guilded/Modules/GroupFinder.lua`.
+
+- Before, the bot left them out of every upload but an officer's (`personalSnapshot`), so a regular member's click or post never reached Discord.
+  Now a member's own companion delivers that member's, and only that member's.
+- A player without the app: the click or post goes to the online officers, and an officer's companion takes it to Discord
+  (`relayedGroupAnswers`, `relayedGroupPosts`, taken from an officer's upload only). The list of open groups reaches that player with the raids an
+  officer shares in game (`OfficerBridge.lua`).
+- Nobody can press or post for somebody else: the name is the one the game gives with the message, and it must be a linked character. A post keeps
+  the rules of Discord and the phone (levels, at most three open groups).
+- No doubles: one group per post, and each click is applied once however many uploads bring it (`enqueueGroupAnswers`). A Join that arrives after a
+  later Leave is dropped, also when the seat itself is gone.
+- The page and the chat line say it is not on Discord yet, and what it waits for. Without the app no refusal comes back; after six hours the page
+  says to look on Discord before posting again. "Forget it" takes a waiting post back from the officers too.
+
+## Two-player check
+
+Needs the new addon on both PCs: PC 1 on an officer with the Guilded app, PC 2 on a regular member. Steps 1 to 6 need nothing else; open spots and
+"late" show once the bot and the app are updated too.
+
+1. **Raid page, both PCs:** Raids, then Raid sign-up. The names and roles match Discord.
+2. **A click:** PC 2 presses Coming on a guild raid. PC 1 shows the name within seconds, without /reload.
+3. **Core raid, the one that matters most:** PC 2 on a character outside the core and its sign-up list. PC 1 answers the core's raid. PC 2 shows nothing of it: not on the
+   raid page, not in the calendar, not in chat.
+4. **Core player without the app:** PC 2 on a core character, with no Guilded app on that PC for two weeks. The core's raid appears within two minutes of login.
+5. **Calendar, both PCs:** open the raid's event. The sign-up list stands beside the game's window, also for the player who made the event.
+6. **Group finder:** PC 2 joins an open group and posts one. Both say "Not on Discord yet".
+7. **After the bot and the Guilded app on PC 1 are updated:** PC 1 does /reload. Discord shows PC 2's raid answer, the seat and one new group. A second /reload adds nothing.
+
 ## Still to see in the game
 
-- Two players in one guild: one clicks, the other sees it without /reload. The same for a core raid, with a third player outside the core who must see nothing.
-- A core player without the app gets the core's raid about a minute after login.
+- The two-player check above.
 - Reading a newer list without /reload, from small addon folders the companion rewrites (load on demand). Other addons disagree on whether WoW Forever
   allows it, so nothing here depends on it.
-
 - The page itself on WoW Forever: long names, French, a 40-player raid, window scales 80% to 120%.
 - The panel beside the game's own event window, on WoW Forever's calendar: its place beside the window, a 40-player raid on a small screen, and
   the event's maker seeing it beside Guilded's choices.

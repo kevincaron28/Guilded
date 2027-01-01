@@ -266,7 +266,7 @@ describe("RaidSignup.lua I'll be late", () => {
   it("tells a player without the Guilded app how the answer gets to Discord", () => {
     const s = withSignup(`NS.syncNow = { companionSeenAge = function() return nil end }`);
     s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "ACCEPTED", "DPS")`);
-    expect(s.run(`return CHAT[#CHAT]`)).toBe("Signed up for Molten Core as DPS. Online guildmates see it now, and an officer's Guilded app takes it to Discord.");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Signed up for Molten Core as DPS. Online guildmates see it now. Not on Discord yet: it goes there after an officer with the Guilded app does /reload or logs out.");
   });
 });
 

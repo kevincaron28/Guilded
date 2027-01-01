@@ -16,6 +16,10 @@
 --   Q1                 an officer with the app is here: whose answer has not reached Discord yet? (GUILD)
 --   C1|stamp           no app here: does anyone hold core raids for me, newer than this? (GUILD)
 --   O1|stamp           I do (WHISPER)      G1    please send them (WHISPER)
+-- The guild group finder's clicks and posts (GroupFinder.lua) go the same way, for the guild's own groups, which every member may see.
+-- Only an officer's addon with the app keeps them; the bot makes one group of one post and applies each click once, however many officers bring it.
+--   F1|group|J or L|T,H or D|unix time            I join or leave this group (GUILD)
+--   P1|post|place|size|levels|when|THD|role|unix time|note   please post this group for me (GUILD)      N1|post   no, forget it (GUILD)
 --   L1|stamp|part|parts|text               the raids that list the asker, in OfficerBridge.lua's data format (WHISPER)
 local _, ns = ...
 local S = {}
@@ -25,6 +29,8 @@ local PREFIX = "GuildedSignup"
 local MAX_AGE, FUTURE = 30 * 86400, 600
 local MAX_RAIDS, MAX_NAMES = 20, 80
 local LOGIN_SHARE, LOGIN_ASK, ASK_EVERY = 45, 60, 20 * 60
+-- The bot refuses a post older than six hours and the group finder drops a click after two days.
+local GROUP_AGE, POST_AGE, MAX_GROUPS, MAX_POSTS = 2 * 86400, 6 * 3600, 40, 30
 local QUESTION_GAP, CHUNK, MAX_PARTS, OFFER_WAIT = 120, 180, 40, 12
 -- A core list nobody renewed for two days is dropped: a player who left the core must not keep seeing its raids.
 local HANDED_SECONDS = 2 * 86400
@@ -170,7 +176,8 @@ local function onAnswer(text, channel, sender)
   end
   local who = short(sender)
   local held = list[who]
-  if held and (tonumber(held.at) or 0) >= at then return end
+  -- Two clicks in one second carry the same time: the message that came last is the later one.
+  if held and (tonumber(held.at) or 0) > at then return end
   if not held then
     local count = 0
     for _ in pairs(list) do count = count + 1 end
@@ -196,7 +203,92 @@ function S.prune()
     end
     if not left then d.sharedAnswers[id] = nil end
   end
+  for id, list in pairs(type(d.sharedGroupAnswers) == "table" and d.sharedGroupAnswers or {}) do
+    local left = false
+    for name, click in pairs(type(list) == "table" and list or {}) do
+      if type(click) ~= "table" or (tonumber(click.at) or 0) < now() - GROUP_AGE then list[name] = nil else left = true end
+    end
+    if not left then d.sharedGroupAnswers[id] = nil end
+  end
+  for name, post in pairs(type(d.sharedGroupPosts) == "table" and d.sharedGroupPosts or {}) do
+    if type(post) ~= "table" or (tonumber(post.at) or 0) < now() - POST_AGE then d.sharedGroupPosts[name] = nil end
+  end
   if type(d.coreHandover) == "table" and (tonumber(d.coreHandover.at) or 0) < now() - HANDED_SECONDS then d.coreHandover = nil end
+end
+
+-- ---- the group finder -----------------------------------------------------------------------------------------------------------
+
+-- Tells the online officers what I pressed for one group.
+function S.shareGroup(id)
+  local d = db()
+  local click = d and type(d.groupAnswers) == "table" and d.groupAnswers[id]
+  if not active() or type(click) ~= "table" or not sameName(click.name, me()) or not string.match(id, "^[%w_%-]+$") or #id > 80 then return false end
+  if click.action ~= "JOIN" and click.action ~= "LEAVE" then return false end
+  return send(string.format("F1|%s|%s|%s|%d", id, click.action == "JOIN" and "J" or "L", ROLE[click.role] or "D", math.floor(tonumber(click.at) or 0)), "GUILD", nil, "interactive") and true or false
+end
+
+local function plain(value, max) return type(value) == "string" and string.sub(string.gsub(value, "[%c|]", " "), 1, max) or "" end
+function S.sharePost(id)
+  local d = db()
+  local post = d and type(d.groupPosts) == "table" and d.groupPosts[id]
+  if not active() or type(post) ~= "table" or post.done or not sameName(post.name, me()) or not string.match(id, "^[%w_%-]+$") or #id > 40 then return false end
+  local roles = ""
+  for _, role in ipairs(type(post.roles) == "table" and post.roles or {}) do roles = roles .. (ROLE[role] or "") end
+  return send(string.format("P1|%s|%s|%s|%s|%s|%s|%s|%d|%s", id, plain(post.dungeon, 20), tonumber(post.size) and math.floor(tonumber(post.size)) or "", plain(post.levels, 9), plain(post.when, 20), roles,
+    ROLE[post.role] or "D", math.floor(tonumber(post.at) or 0), plain(post.note, 60)), "GUILD", nil, "interactive") and true or false
+end
+function S.withdrawPost(id)
+  return active() and string.match(id, "^[%w_%-]+$") ~= nil and #id <= 40 and send("N1|" .. id, "GUILD", nil, "interactive") and true or false
+end
+
+-- What Discord has not got yet, again: at login and when an officer with the app comes online.
+function S.shareGroupsAgain()
+  local finder = ns.groupFinder
+  if not finder or not finder.groups then return end
+  local sent = 0
+  for _, entry in ipairs(finder.groups()) do if entry.pending and sent < 5 and S.shareGroup(entry.id) then sent = sent + 1 end end
+  local post = finder.waitingPost()
+  if post then S.sharePost(post.id) end
+end
+
+-- Kept only where it can go on: an officer's addon with the app.
+local function carries() return ns.isOfficer and ns.isOfficer() and ns.raidSignup.hasApp() end
+local function size(list) local count = 0; for _ in pairs(list) do count = count + 1 end return count end
+
+local function onGroupClick(text, sender)
+  local id, action, role, at = string.match(text, "^F1|([%w_%-]+)|([JL])|([THD])|(%d+)$")
+  at = tonumber(at)
+  local d = db()
+  if not d or not carries() or not id or #id > 80 or not at or at > now() + FUTURE or at < now() - GROUP_AGE then return end
+  d.sharedGroupAnswers = type(d.sharedGroupAnswers) == "table" and d.sharedGroupAnswers or {}
+  local list, who = d.sharedGroupAnswers[id], short(sender)
+  if type(list) ~= "table" then
+    if size(d.sharedGroupAnswers) >= MAX_GROUPS then return end
+    list = {}; d.sharedGroupAnswers[id] = list
+  end
+  if list[who] and (tonumber(list[who].at) or 0) > at or not list[who] and size(list) >= MAX_NAMES then return end
+  list[who] = { action = action == "J" and "JOIN" or "LEAVE", role = action == "J" and ROLE_OF[role] or nil, at = at }
+end
+
+local function onGroupPost(text, sender)
+  local id, place, count, levels, when, roles, role, at, note = string.match(text, "^P1|([%w_%-]+)|([%l%d_%-]+)|(%d*)|([^|]*)|([^|]*)|([THD]*)|([THD])|(%d+)|([^|]*)$")
+  at = tonumber(at)
+  local d = db()
+  if not d or not carries() or not id or #id < 4 or #id > 40 or #place > 20 or #roles > 3 or not at or at > now() + FUTURE or at < now() - POST_AGE then return end
+  d.sharedGroupPosts = type(d.sharedGroupPosts) == "table" and d.sharedGroupPosts or {}
+  local who = short(sender)
+  local held = d.sharedGroupPosts[who]
+  -- One waits at a time for each player, as on their own page: the newest.
+  if held and (tonumber(held.at) or 0) > at or not held and size(d.sharedGroupPosts) >= MAX_POSTS then return end
+  local wanted = {}
+  for letter in string.gmatch(roles, ".") do wanted[#wanted + 1] = ROLE_OF[letter] end
+  d.sharedGroupPosts[who] = { id = id, dungeon = place, size = tonumber(count), levels = levels ~= "" and plain(levels, 9) or nil, when = when ~= "" and plain(when, 20) or nil,
+    roles = wanted, role = ROLE_OF[role], note = note ~= "" and plain(note, 60) or nil, at = at }
+end
+local function onForget(id, sender)
+  local d = db()
+  local held = d and type(d.sharedGroupPosts) == "table" and d.sharedGroupPosts[short(sender)]
+  if type(held) == "table" and held.id == id then d.sharedGroupPosts[short(sender)] = nil end
 end
 
 -- ---- a core's raids for its players without the app -------------------------------------------------------------------------------
@@ -334,10 +426,13 @@ function S.receive(text_, channel, sender)
   local tag = string.sub(text_, 1, 2)
   if tag == "A1" then onAnswer(text_, channel, sender)
   elseif channel == "GUILD" then
-    if text_ == "Q1" then
+    if tag == "F1" then onGroupClick(text_, sender)
+    elseif tag == "P1" then onGroupPost(text_, sender)
+    elseif tag == "N1" then onForget(string.sub(text_, 4), sender)
+    elseif text_ == "Q1" then
       if not ns.comm.authorized(sender, "officer") or (answeredQuestion and now() - answeredQuestion < QUESTION_GAP) then return end
       answeredQuestion = now()
-      after(2 + math.random() * 10, function() S.shareAgain(sender) end)
+      after(2 + math.random() * 10, function() S.shareAgain(sender); S.shareGroupsAgain() end)
     else
       local stamp = string.match(text_, "^C1|(.+)$")
       if stamp and (stamp == "0" or (#stamp <= 32 and string.match(stamp, STAMP))) then onAsk(sender, stamp) end
@@ -365,7 +460,7 @@ frame:SetScript("OnEvent", function(_, event, prefix, text_, channel, sender)
       ns.comm.register(PREFIX)
       after(10, S.prune)
       after(LOGIN_SHARE + math.random() * 20, function()
-        S.shareAgain()
+        S.shareAgain(); S.shareGroupsAgain()
         if ns.isOfficer and ns.isOfficer() and ns.raidSignup.hasApp() then send("Q1", "GUILD", nil, "hold-in-instance") end
       end)
       after(LOGIN_ASK + math.random() * 20, askAgain)

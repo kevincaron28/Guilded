@@ -11,7 +11,7 @@ import { TITLE } from "../play/font";
 import { Outlined } from "../play/Outlined";
 import { Glyph } from "../play/Glyph";
 import { readable } from "../play/readable";
-import { HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
+import { GameTabs, HERO_ART, Medal, NIGHT, Pill, PlateButton, RoundBack, sceneOf, useBreath } from "../game/gameKit";
 import { NavBar, type Nav } from "../game/NavBar";
 import { unlocked } from "../game/unlocks";
 import { SHORT_PHONE, fitSize } from "../game/textFit";
@@ -19,13 +19,15 @@ import { portraitOf } from "./art";
 import { ClassStrip } from "./ClassStrip";
 import { GoldPill } from "./bits";
 import { stageById } from "./content";
+import { hcw } from "./hardcore";
+import type { HeroSet } from "./save";
 import { effectiveIlvl } from "./gear";
 import { MAX_HERO_LEVEL, nextStage, xpToLevel, type CampaignSave } from "./progress";
 import { KIND_ICON, SLOT_ICON } from "./uiArt";
 import { c } from "./words";
 import { appear } from "../game/motion";
 
-export function HeroRoster({ lang, save, nav, onChoose, onPick, onContinue, onGear, onExit }: { lang: Lang; save: CampaignSave; nav?: Nav; /** One of my own characters is tapped: every page follows it. */ onChoose: (hero: HeroId) => void; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onGear: (hero: HeroId) => void; onExit: () => void }) {
+export function HeroRoster({ lang, save, onSet, nav, onChoose, onPick, onContinue, onGear, onExit }: { lang: Lang; save: CampaignSave; /** Turn to the usual heroes or the Hardcore ones. */ onSet: (set: HeroSet) => void; nav?: Nav; /** One of my own characters is tapped: every page follows it. */ onChoose: (hero: HeroId) => void; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onGear: (hero: HeroId) => void; onExit: () => void }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [tall, setTall] = useState(height), breath = useBreath();
   const any = HEROES.some((d) => save.heroes[d.id]);
@@ -51,6 +53,7 @@ export function HeroRoster({ lang, save, nav, onChoose, onPick, onContinue, onGe
         <GoldPill copper={save.gold} label={c(lang, "gold")} />
       </View>
 
+      {unlocked("hardcore") && (any || save.hc) ? <GameTabs style={st.sets} value={save.hc ? "hardcore" : "main"} onChange={onSet} options={[{ value: "main", label: hcw(lang, "tabMain") }, { value: "hardcore", label: hcw(lang, "tabHc") }]} /> : null}
       <View style={st.stage}>
         {h ? <>
           <View style={[st.side, { right: 6 }]}><Medal small={small} m={{ key: "gear", label: c(lang, "character"), art: SLOT_ICON.weapon!, color: "#5fd0ff", onPress: () => onGear(id) }} /></View>
@@ -75,8 +78,9 @@ export function HeroRoster({ lang, save, nav, onChoose, onPick, onContinue, onGe
           </View>
         </> : <>
           <Pill><Glyph k={def.role} size={15} /> {def.gift[lang]}</Pill>
-          {small ? null : <Text style={st.hint}>{c(lang, "chooseHeroSub")}</Text>}
+          {small || save.hc ? null : <Text style={st.hint}>{c(lang, "chooseHeroSub")}</Text>}
         </>}
+        {save.hc ? <Text style={st.hint}>{hcw(lang, "about")}{h ? "" : ` ${hcw(lang, "more")}`}</Text> : null}
         {unlocked("powers") ? <View style={st.power} accessible accessibilityLabel={`${powerOf(id).name[lang]}. PULL: ${ENDINGS[id].name[lang]}. ${ENDINGS[id].text[lang]}`}>
           <Image source={ICONS[powerOf(id).id]} style={{ width: small ? 34 : 44, height: small ? 34 : 44 }} />
           <View style={{ flexShrink: 1 }}>
@@ -94,6 +98,14 @@ export function HeroRoster({ lang, save, nav, onChoose, onPick, onContinue, onGe
         {h ? <PlateButton key="play" label={c(lang, next ? "play" : "map").toUpperCase()} says={next ? c(lang, "continueStage", { name: next.name[lang] }) : c(lang, "openRoad")} sub={next ? next.name[lang] : c(lang, "roadDone")} art={face ?? KIND_ICON.hold!} icon={!face} small={small} onPress={() => onContinue(id, next ? next.id : null)} />
           : <PlateButton key="new" label={c(lang, "start").toUpperCase()} says={`${c(lang, "start")}. ${def.name[lang]}`} sub={`${def.name[lang]} · ${c(lang, "level", { n: 1 })}`} art={PORTRAITS[id]!} ring={color} small={small} onPress={() => onPick(id)} />}
       </View>
+      {save.fallen?.length ? <View style={st.fallen}>
+        <Text style={st.fallenTitle}>{hcw(lang, "list")}</Text>
+        {save.fallen.slice(0, 10).map((f, i) => <View key={`${f.hero}-${f.day}-${i}`} style={st.fallenRow}>
+          <Image source={PORTRAITS[f.hero]} style={st.fallenFace} />
+          <Text style={st.fallenName} numberOfLines={1}>{HEROES.find((d) => d.id === f.hero)!.name[lang]}</Text>
+          <Text style={st.fallenText} numberOfLines={1}>{hcw(lang, "row", { n: f.level, stage: stageById(f.stage)?.stage.name[lang] ?? "" })}</Text>
+        </View>)}
+      </View> : null}
     </ScrollView>
     {nav ? <NavBar lang={lang} nav={nav} at="heroes" over /> : null}
   </View>;
@@ -114,5 +126,12 @@ const st = StyleSheet.create({
   xp: { width: 130, height: 10, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.6)", overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,226,140,0.5)" },
   xpFill: { height: 8, backgroundColor: "#7fc4ff" },
   hint: { color: "#e8dcc8", fontSize: 13, lineHeight: 17, textAlign: "center", marginTop: 6, maxWidth: 340, textShadowColor: "#000", textShadowRadius: 5 },
-  pull: { marginHorizontal: 18, marginTop: 12 }
+  pull: { marginHorizontal: 18, marginTop: 12 },
+  sets: { marginHorizontal: 14, marginTop: 8, zIndex: 3 },
+  fallen: { margin: 14, padding: 12, borderRadius: 16, backgroundColor: "rgba(12,8,20,0.82)", gap: 6 },
+  fallenTitle: { color: "#ffb9a8", fontSize: 16, fontWeight: "800", textAlign: "center", ...TITLE },
+  fallenRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fallenFace: { width: 32, height: 32, opacity: 0.55 },
+  fallenName: { color: "#f0e2c8", fontSize: 15, fontWeight: "800", ...TITLE },
+  fallenText: { flex: 1, color: "#cdbfd8", fontSize: 13, textAlign: "right" }
 });

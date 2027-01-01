@@ -51,6 +51,9 @@ export const EARNED_TITLES: { id: string; name: Text }[] = [
   // the weekly crypt race (game/race.ts)
   { id: "crypt_racer", name: t("Crypt Racer", "Coureur de crypte") },
   { id: "crypt_champion", name: t("Crypt Champion", "Champion de la crypte") },
+  // Hardcore heroes (campaign/hardcore.ts)
+  { id: "one_life", name: t("One Life", "Une seule vie") },
+  { id: "deathless", name: t("Deathless", "Jamais mort") },
   // the shop, for embers (game/shop.ts)
   { id: "window_shopper", name: t("Window Shopper", "Lèche-vitrine") },
   // the supporter pack

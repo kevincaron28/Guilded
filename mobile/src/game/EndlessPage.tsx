@@ -52,7 +52,7 @@ export function EndlessPage({ lang, onExit }: { lang: Lang; onExit: () => void }
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
     let live = true;
-    void Promise.all([readCampaign(), readAccount(), readEndlessBest()]).then(([s, a, b]) => { if (live) { setSave(s); setAccount(a); setBest(b); } });
+    void Promise.all([readCampaign("main"), readAccount(), readEndlessBest()]).then(([s, a, b]) => { if (live) { setSave(s); setAccount(a); setBest(b); } });
     void loadGame().then((screen) => { if (live) setGame({ screen }); }).catch(() => {});
     return () => { live = false; };
   }, []);

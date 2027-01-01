@@ -57,7 +57,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
     let live = true;
-    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } });
+    void Promise.all([readCampaign("main"), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } });
     void loadGame().then((screen) => { if (live) setGame({ screen }); }).catch(() => {});
     return () => { live = false; };
   }, []);

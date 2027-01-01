@@ -14,6 +14,7 @@ import { Outlined } from "../play/Outlined";
 import { portraitOf } from "../campaign/art";
 import { ensureCampaignVisuals } from "../campaign/visuals";
 import { stageById } from "../campaign/content";
+import { hcw } from "../campaign/hardcore";
 import { MAX_HERO_LEVEL, xpToLevel, type CampaignSave } from "../campaign/progress";
 import { renownLevel, type Account } from "../campaign/account";
 import { hw } from "../campaign/hallWords";
@@ -112,7 +113,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
     <View style={st.who} pointerEvents="none">
       <Outlined size={small ? 26 : 32} color={readable(def.color)} edge="#120818">{def.name[lang].toUpperCase()}</Outlined>
       <View style={st.whoRow}>
-        <Text style={st.level}>{g(lang, "heroLevel", { n: h?.level ?? 1 })}</Text>
+        <Text style={st.level}>{g(lang, "heroLevel", { n: h?.level ?? 1 })}{save?.hc ? ` · ${hcw(lang, "tabHc")}` : ""}</Text>
         {h ? <View style={st.xp}><View style={[st.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / xpToLevel(h.level))}%` }]} /></View> : null}
       </View>
     </View>

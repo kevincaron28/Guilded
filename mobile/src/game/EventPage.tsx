@@ -65,7 +65,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
     let live = true;
-    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } });
+    void Promise.all([readCampaign("main"), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } });
     void loadGame().then((screen) => { if (live) setGame({ screen }); }).catch(() => {});
     return () => { live = false; };
   }, []);
@@ -94,7 +94,7 @@ export function EventPage({ lang, id, onExit, onPlay }: { lang: Lang; id: string
     settled.current = run.key;
     const stage = run.stage;
     void lockAccount(async () => {
-      const [a, s] = await Promise.all([readAccount(), readCampaign()]);
+      const [a, s] = await Promise.all([readAccount(), readCampaign("main")]);
       const won = !gaveUp && judge(r, stageById(stage)!.stage).won;
       const me = heroSave(s, hero), before = me.level;
       const first = won && !festivalState(a, def).stamps.includes(stage);

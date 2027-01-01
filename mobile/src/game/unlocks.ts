@@ -13,7 +13,7 @@
 import type { Text } from "../play/engine";
 import { dayKey } from "../campaign/bounties";
 
-export type UnlockId = "raid_roost" | "raid_crown" | "raid_court" | "arsenal" | "codex" | "keys" | "powers";
+export type UnlockId = "raid_roost" | "raid_crown" | "raid_court" | "arsenal" | "codex" | "keys" | "powers" | "hardcore";
 export interface UnlockDef { id: UnlockId; day: string; name: Text; text: Text }
 
 const t = (en: string, fr: string): Text => ({ en, fr });
@@ -28,7 +28,9 @@ export const UNLOCKS: UnlockDef[] = [
   { id: "codex", day: "2027-02-09", name: t("The Codex", "Le Codex"), text: t("Every monster, boss and weapon you meet, with embers for each discovery.", "Chaque monstre, boss et arme que tu croises, avec des braises à chaque découverte.") },
   { id: "raid_crown", day: "2027-02-23", name: t("Raid: The Hollow Crown", "Raid : La Couronne creuse"), text: t("The last king never died, and his court is waiting. Level 60, with friends or AI allies.", "Le dernier roi n'est jamais mort, et sa cour attend. Niveau 60, entre amis ou avec des alliés IA.") },
   { id: "raid_court", day: "2027-03-09", name: t("Raid: The Sunken Court", "Raid : La Cour engloutie"), text: t("A drowned palace and a queen who still holds audience. Level 60, with friends or AI allies.", "Un palais englouti et une reine qui donne encore audience. Niveau 60, entre amis ou avec des alliés IA.") },
-  { id: "keys", day: "2027-03-09", name: t("Keyed dungeons", "Donjons à clé"), text: t("A key that climbs with every win, and new twists each week. For heroes who opened Heroic.", "Une clé qui monte à chaque victoire et de nouvelles surprises chaque semaine. Pour les héros qui ont ouvert l'Héroïque.") }
+  { id: "keys", day: "2027-03-09", name: t("Keyed dungeons", "Donjons à clé"), text: t("A key that climbs with every win, and new twists each week. For heroes who opened Heroic.", "Une clé qui monte à chaque victoire et de nouvelles surprises chaque semaine. Pour les héros qui ont ouvert l'Héroïque.") },
+  // around Season 2, as its plan says (docs/plans/TRASH_PULL_HARDCORE.md)
+  { id: "hardcore", day: "2027-04-06", name: t("Hardcore heroes", "Héros Hardcore"), text: t("A second set of heroes who live once. Find them on the Heroes page.", "Un deuxième groupe de héros qui ne vivent qu'une fois. Ils sont à la page des héros.") }
 ];
 
 // ---- today ----

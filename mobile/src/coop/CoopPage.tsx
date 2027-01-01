@@ -85,7 +85,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   useEffect(() => {
     ensureCampaignContent(); ensureCampaignVisuals();
     let live = true;
-    void readCampaign().then((s) => { if (live) setSave(s); });
+    void readCampaign("main").then((s) => { if (live) setSave(s); });
     void readAccount().then((a) => { if (live) setAccount(a); });
     void AsyncStorage.getItem(NAME_KEY).then((n) => { if (live && n) setName(n); }).catch(() => {});
     void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {});

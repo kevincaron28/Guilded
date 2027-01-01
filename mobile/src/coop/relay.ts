@@ -35,6 +35,14 @@ export interface LobbyEntry { room: string; fight: string; heroic: boolean; seat
 export interface QueueView { wait: number; players: number; est: Record<"tank" | "healer" | "damage", number | null>; short: "tank" | "healer" | "damage" | null; since: number }
 export interface Invite { from: { id: string; name: string; tag: string }; room: string; fight: string; heroic: boolean; at: number }
 export interface QueueFight { id: string; level: number; raid?: boolean }
+/** The weekly crypt race as the bot tells it (src/services/trash-pull-race.ts RaceView). */
+export interface RaceView {
+  week: string; seed: number; hero: HeroId; /** The engine it is played with. */ v: number; ends: number;
+  tries: number; max: number; best: number[]; total: number; place: number | null; players: number;
+  rows: { name: string; tag: string; total: number; me: boolean; friend: boolean }[];
+  last: { week: string; place: number; players: number; runs: number } | null;
+}
+export type RaceRefusal = "closed" | "version" | "tries" | "late" | "invalid" | "copy" | "clock";
 /** Where the phone keeps its account key (online/identity.ts); the link signs in with it on every connection. */
 export interface Identity {
   load(): Promise<{ id: string; key: string } | null>;
@@ -79,6 +87,10 @@ export class CoopLink {
   /** The shop's coins on the server (ads/packs.ts): whether it can check a purchase, and all this account ever bought. Null: an older server, or none yet. */
   shop: { ready: boolean; bought: number } | null = null;
   private claims = new Map<string, (ok: boolean) => void>();
+  /** The weekly race: whether it is open (the bot says so at the sign-in), and its latest answer. */
+  raceOpen = false;
+  race: RaceView | null = null;
+  private asks = new Map<string, (msg: Record<string, unknown> | null) => void>();
   hubError: HubError | null = null;
   /** A recovery code just restored or an account just made: set until the next sign-in finishes. */
   signingIn = false;
@@ -137,6 +149,28 @@ export class CoopLink {
       const late = setTimeout(() => end(false), 20_000);
       this.claims.set(token, end);
       this.send({ t: "pack", product, token });
+    });
+  }
+  askRace(): void { if (this.raceOpen) this.send({ t: "race" }); }
+  /** Begins a try that counts: its id and the crypt to play, why not, or null when the bot didn't answer. */
+  async beginRace(version: number): Promise<{ id: string; week: string; seed: number; hero: HeroId } | RaceRefusal | null> {
+    const msg = await this.answer("go", { t: "race-go", v: version });
+    return !msg ? null : msg["t"] === "race-no" ? msg["e"] as RaceRefusal : msg as unknown as { id: string; week: string; seed: number; hero: HeroId };
+  }
+  /** Hands in a try: its score, why it doesn't count, or null when the bot didn't answer (send it again later). */
+  async endRace(id: string, log: string): Promise<{ score: number } | RaceRefusal | null> {
+    const msg = await this.answer(id, { t: "race-run", id, log });
+    return !msg ? null : typeof msg["score"] === "number" ? { score: msg["score"] } : msg["e"] as RaceRefusal;
+  }
+  /** Sends a race message and waits for its answer, a while. */
+  private answer(key: string, msg: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+    if (!this.me || this.state !== "open") return Promise.resolve(null);
+    this.asks.get(key)?.(null);
+    return new Promise((resolve) => {
+      const end = (got: Record<string, unknown> | null) => { clearTimeout(late); if (this.asks.get(key) === end) this.asks.delete(key); resolve(got); };
+      const late = setTimeout(() => end(null), 10_000);
+      this.asks.set(key, end);
+      this.send(msg);
     });
   }
   /** Delete the online account (friends, cloud save) on the server and on this phone. */
@@ -263,9 +297,14 @@ export class CoopLink {
         if (typeof key === "string" && this.identity) void this.identity.store(this.me.id, key);
         if (msg["recalled"] === true) this.recalled = true;
         this.shop = shopView(msg["shop"]);
+        this.raceOpen = msg["race"] === true;
         break;
       }
       case "packed": this.shop = shopView(msg["shop"]) ?? this.shop; this.changed(); this.claims.get(String(msg["token"]))?.(msg["ok"] === true); return;
+      case "race": this.race = msg as unknown as RaceView; break;
+      case "race-go": this.asks.get("go")?.(msg); return;
+      case "race-end": this.asks.get(String(msg["id"]))?.(msg); return;
+      case "race-no": if (msg["e"] === "closed") { this.raceOpen = false; this.race = null; this.changed(); } this.asks.get("go")?.(msg); return;
       case "linked": if (this.me && this.identity?.linked) void this.identity.linked(this.me.id); return;
       case "recall-offer": this.recallOffer = { name: String(msg["name"]), tag: String(msg["tag"]) }; break;
       case "friends": this.friends = (msg["list"] as Friend[]) ?? []; break;

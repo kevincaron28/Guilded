@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 describe("CurseForge pointer", () => {
   const releases = JSON.parse(readFileSync("site/releases.json", "utf8"));
 
-  it("points at the 10.4.0 files of every edition and GitHub at 10.4.0", () => {
+  it("points at the 10.4.0 files of every edition and GitHub at 10.5.0", () => {
     expect(releases.verifiedAt).toBe("2026-11-17");
-    expect(releases.guilded.github.version).toBe("10.4.0");
+    expect(releases.guilded.github.version).toBe("10.5.0");
     expect(releases.guilded.curseforge.version).toBe("10.4.0");
     expect(releases.guilded.curseforge.url).toBe("https://www.curseforge.com/wow/addons/guilded");
     expect(releases.guilded.curseforge.editions.forever).toEqual({
@@ -16,7 +16,7 @@ describe("CurseForge pointer", () => {
       duels: "https://www.curseforge.com/wow/addons/guilded-duels/files/10777285"
     });
     expect(Object.keys(releases.guilded.curseforge.editions)).toEqual(["forever", "classic-era", "classic-tbc", "classic-mists", "retail"]);
-    expect(releases.guilded.companionDirect.version).toBe("10.4.0");
+    expect(releases.guilded.companionDirect.version).toBe("10.5.0");
   });
 
   it("shows CurseForge 10.4.0 on the creator page and links the files from the edition page", () => {

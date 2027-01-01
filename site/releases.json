@@ -12,10 +12,10 @@
   },
   "guilded": {
     "github": {
-      "version": "10.4.0",
-      "publishedAt": "2026-12-31",
+      "version": "10.5.0",
+      "publishedAt": "2027-01-01",
       "stage": "release",
-      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.4.0"
+      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.5.0"
     },
     "curseforge": {
       "version": "10.4.0",
@@ -50,13 +50,28 @@
       }
     },
     "companionDirect": {
-      "version": "10.4.0",
+      "version": "10.5.0",
       "url": "https://github.com/kevincaron28/Guilded/releases/latest/download/Guilded.Companion.Setup.exe",
       "siteUrl": "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.exe",
-      "size": 123103900,
-      "sha256": "8d4ec4dea24865dbd4ecfc417a78d8003e3a081de1a60ff40153b85470b6b4e1"
+      "size": 123211962,
+      "sha256": "8676cbc6159907f2e319552d87f31da19da808c8f7b2fdc75f6efd3018f1c86f"
     },
     "addonZips": {
+      "Guilded-v10.5.0-forever.zip": "1c01e4f85076d6e50570be32784dae95b05af7dc55f3a842cc1cdb8949a88bad",
+      "GuildedDungeons-v10.5.0-forever.zip": "5cc6f129beb6f2ea655cc8a34213f044aa90fbc5061fc3e0ec4d415b23185d9d",
+      "GuildedDuels-v10.5.0-forever.zip": "6633780646b360c549e91d2822d54496f528178aec243b352027c30431f126cf",
+      "Guilded-v10.5.0-classic-era.zip": "7d44c3213e7ef4be0d4b15ee0ce0ac186a9c73406435ba1ec79b9942f27d65a1",
+      "GuildedDungeons-v10.5.0-classic-era.zip": "ae03d1392e7b483b3313fddc3b180bbd01a82c84abb875b32a9570ea71aa4e18",
+      "GuildedDuels-v10.5.0-classic-era.zip": "7373eb41f8dccdb4d028d73b51f0121fa19a6d2c605a8a1e9e548f35925c900d",
+      "Guilded-v10.5.0-classic-tbc.zip": "a40fa3c3784a24119a59eb3cf51cbc5371a9c452b487784696ccbff06b63810f",
+      "GuildedDungeons-v10.5.0-classic-tbc.zip": "4b93fcd826b05cd223985b497186405d64a6b614c4f1943b7f86b85adfd862b4",
+      "GuildedDuels-v10.5.0-classic-tbc.zip": "a0059c0c003d033fad1450a483320528d50a1c85843a78de8b17fc15c3f47e92",
+      "Guilded-v10.5.0-classic-mists.zip": "85f3a34572b7be198c4652f7e048fcc3b5746ac17ee5fdef523e7d9e947c5a89",
+      "GuildedDungeons-v10.5.0-classic-mists.zip": "7f84e82827c305f7716299ef46586e09150ebb155ea24640083834e06d31e44b",
+      "GuildedDuels-v10.5.0-classic-mists.zip": "b11c17cd4d1b7cb3853ca6fdf8cbfdb6fcaf8a602ae8ed7f6f5b8ca364050c60",
+      "Guilded-v10.5.0-retail.zip": "36130c9f8809fdb39ca371a0b8014c49b757e0b8b9488f2b540bf12f3f73989d",
+      "GuildedDungeons-v10.5.0-retail.zip": "7e33d1a91afdde60cfecc79ae6bbd48fbf183c98332accccd7ac65f86969fc25",
+      "GuildedDuels-v10.5.0-retail.zip": "1e5d6d0e58d86bef7df5f8e0f3a8bc9724823dc5cf412116baabd335b61293db",
       "Guilded-v10.4.0-forever.zip": "d044230ebf5f09333a82d481dcb94c2fdf157655cd68b423b6c6accf7e27fe79",
       "GuildedDungeons-v10.4.0-forever.zip": "730dc40dfb1e726a7e944ed924a71a1e3d7747ef4ccb03e424a35be3298b8f3d",
       "GuildedDuels-v10.4.0-forever.zip": "84aadb34cc5962a61a3d460b5d00d9acb4262840b8ebdc72ee0684d9eb0bffe4",
@@ -86,10 +101,7 @@
       "GuildedDuels-v10.3.0-classic-mists.zip": "4d7c6715ed4f0c67673e88588c04cc85e8becc269b3e6dad94ead9984646b5ef",
       "Guilded-v10.3.0-retail.zip": "dbf4cc2a0e91ae0450e58e0fa3aa4bf5e3bbed37b631f62d88fc92b8ea4668fc",
       "GuildedDungeons-v10.3.0-retail.zip": "6bbda4d43690c0a81061a90e0654b189ca84b8630b5725b51acf816b4d313ae4",
-      "GuildedDuels-v10.3.0-retail.zip": "ea3871f76d73b1ee587424fcc25bbcd4698a259b64e535227c254304dd06a899",
-      "Guilded-v10.2.0-forever.zip": "ac491a9613931da2c279de8c06757dabbf0ab29d958323bf12c315a80c715534",
-      "GuildedDungeons-v10.2.0-forever.zip": "c1591748b765a9e917a3797d8b66fdb4a1c1eea698b269275ed029b807e85bcc",
-      "GuildedDuels-v10.2.0-forever.zip": "597f055298a8d6abab2c88c72c829daa4d01ddbf2a41161279cf930a42c4c0c5"
+      "GuildedDuels-v10.3.0-retail.zip": "ea3871f76d73b1ee587424fcc25bbcd4698a259b64e535227c254304dd06a899"
     },
     "microsoftStore": {
       "version": "9.5.9",
@@ -100,7 +112,7 @@
     "signature": {
       "alg": "ed25519",
       "keyId": "78a54941ce4398df",
-      "value": "VQesSa+FaKNWAYDE/1UKmPbsD4ELcdvPjcdhf7ioxELFJtXvL/oMLMSXsTBUlMaXTaN9attRf+UyeMXk6d0SCQ=="
+      "value": "4ojhLUU0L+mkNPwTL3wllKHpotwnmDZv0do8y2PhTSWfeq79vrnQoAJiFwAbf9U+U5fAQqVE3hZmgX4bgRAPDA=="
     }
   }
 }

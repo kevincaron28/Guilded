@@ -18,34 +18,34 @@
       "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.5.0"
     },
     "curseforge": {
-      "version": "10.4.0",
+      "version": "10.5.0",
       "stage": "release",
       "url": "https://www.curseforge.com/wow/addons/guilded",
       "editions": {
         "forever": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777283",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777284",
-          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777285"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10812052",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10812053",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10812054"
         },
         "classic-era": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777286",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777287",
-          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777288"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10812055",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10812057",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10812058"
         },
         "classic-tbc": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777289",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777290",
-          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777291"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10812059",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10812060",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10812061"
         },
         "classic-mists": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777292",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777293",
-          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777294"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10812062",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10812063",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10812064"
         },
         "retail": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10777295",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10777296",
-          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10777297"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10812065",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10812068",
+          "duels": "https://www.curseforge.com/wow/addons/guilded-duels/files/10812069"
         }
       }
     },

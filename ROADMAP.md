@@ -287,10 +287,11 @@ Tutorials, up to 60 s each, filmed on the 10.4.0 test build so they show the pol
 
 ## Phone app audit, live dungeon finder and raid sheet: what is left (1 January 2027)
 
-Kevin, 1 January 2027: "do alll the plans as quickly as possible in parallel while saving credit". Checked against the code that day. The finder itself is live: groups on the phone, Discord and the website, the addon's Groups page, posting from the game. Built that day as drafts: open raids from the phone (#2156) and the game (#2159), each dungeon's best run and a run's page (#2157), raid supplies (#2165), the gank log and guild health (#2166), and the Windows app saying who joined the group you lead (#2164). The phone parts need the bot and the website first, then an app build.
+Kevin, 1 January 2027: "do alll the plans as quickly as possible in parallel while saving credit". Checked against the code that day. The finder itself is live: groups on the phone, Discord and the website, the addon's Groups page, posting from the game. Merged that day on Kevin's yes: open raids from the phone (#2156), each dungeon's best run and a run's page (#2157), raid supplies (#2165), the gank log and guild health (#2166), one attendance percentage (#2163), and the Windows app saying who joined the group you lead (#2164), which goes out with the next Windows app version. Still a draft, waiting for a look in the game: open raids from the addon (#2159), with the other addon drafts.
 
 | # | Left | Where | Effort | Waits for |
 | --- | --- | --- | --- | --- |
+| PA0 | Send the new phone pages (open raids, best runs, raid supplies, gank log, guild health) to people | Phone | Small | The bot update first. The over-the-air update can't carry them to 1.3.1: it refuses a change that spans the package update #2135. So they go out with the next store version, on Kevin's own yes |
 | PA1 | Death cards, graveyard and longest alive on the phone | Phone, one bot route | Small | Hardcore, 4 to 11 February: there is nothing to show before |
 | PA2 | GoldCandle prices: look up an item, price-drop alerts | Phone, bot | Medium | Nothing, buildable. Alerts need one new saved setting per phone |
 | PA3 | Alliance raids for small guilds, next to the board of raids looking for players | Phone, bot | Medium | Nothing, buildable. Core raids stay private: only raids an officer opened may show |

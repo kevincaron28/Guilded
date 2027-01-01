@@ -47,7 +47,7 @@ function ns.postingHistoryText(id)
   if h.posted == 0 and h.soldQty == 0 and h.expired == 0 then return L("30 days: never posted yet.") end
   local parts = { string.format(L("30 days: posted %d, sold %d"), h.posted, h.soldQty) }
   if h.avg then parts[#parts + 1] = string.format(L("at %s on average"), ns.money(h.avg, true)) end
-  if h.rate then parts[#parts + 1] = string.format("(%d%%)", math.floor(h.rate * 100 + 0.5)) end
+  if h.rate then parts[#parts] = string.format("%s (%d%%)", parts[#parts], math.floor(h.rate * 100 + 0.5)) end
   if h.expired > 0 then parts[#parts + 1] = string.format(L("%d expired"), h.expired) end
   if h.cancelled > 0 then parts[#parts + 1] = string.format(L("%d cancelled"), h.cancelled) end
   return table.concat(parts, ", ")

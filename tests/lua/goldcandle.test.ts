@@ -1578,7 +1578,7 @@ describe("GoldCandle", () => {
       NS.recordSale(2589, 15, 120, "Bob", "Auction", t + 10)
       NS.recordExpired(2589, 5, t + 20)`);
     expect(run(`local h = NS.postingHistory(2589, 30); return h.posted .. "," .. h.soldQty .. "," .. h.avg .. "," .. h.expired .. "," .. h.rate`)).toBe("2,15,120,5,0.75");
-    expect(run(`return NS.postingHistoryText(2589)`)).toBe("30 days: posted 2, sold 15, at 1s 20c on average, (75%), 5 expired");
+    expect(run(`return NS.postingHistoryText(2589)`)).toBe("30 days: posted 2, sold 15, at 1s 20c on average (75%), 5 expired");
     expect(run(`return NS.postingHistoryText(4306)`)).toBe("30 days: never posted yet.");
     // Bank: 2 stacks of linen and one of silk (a starter item); 12 linen in the bags: up to 30 - 12 = 18 linen, so one stack each.
     run(`BAGS[-1] = { [1] = { 2589, 20, false }, [2] = { 2589, 20, false }, [3] = { 4306, 20, false } }; BAGS[0][1] = { 2589, 12, false }

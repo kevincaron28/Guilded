@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { newLuaSession, type LuaSession } from "./harness.js";
 
@@ -74,6 +75,14 @@ describe("util.placeBeside", () => {
     expect(box()).toBe("300,50,1100,840");
     s!.run(`GuildedPanel.w = 600`);
     expect(box()).toBe("708,370,720,580");
+  });
+
+  it("Roster admin is no wider than the page it covers, so it ends at the main window's edge (seen in game 1 Jan 2027)", () => {
+    const code = (file: string) => readFileSync(`addon/Guilded/Modules/${file}.lua`, "utf8");
+    const width = Number(/WINDOW_WIDTH = \d+, (\d+)/.exec(code("RosterAdmin"))![1]);
+    const panel = Number(/local PANEL_WIDTH = (\d+)/.exec(code("Minimap"))![1]);
+    const sidebar = Number(/local SIDEBAR_WIDTH = (\d+)/.exec(code("Minimap"))![1]);
+    expect(width).toBeLessThanOrEqual(panel - (sidebar + 26 - 10));
   });
 
   it("with the main window and Roster admin filling the width, goes over the main window and keeps Roster admin visible (9.5.4)", () => {

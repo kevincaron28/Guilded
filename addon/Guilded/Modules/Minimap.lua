@@ -3148,7 +3148,7 @@ local function buildPanel()
   -- Latest addon message, so results show here instead of only in chat.
   ui.status = newLabel(panel, "", "GameFontHighlightSmall")
   -- Three lines: a long message was cut before the command it ends with. Hovering it shows the whole text.
-  ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", CONTENT_X, 6)
+  ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", CONTENT_X, 12) -- clear of the frame: three lines touched it
   ui.status:SetWidth(PAGE_WIDTH - 230) -- room for the page's action buttons at the bottom right
   ui.status:SetHeight(38)
   if ui.status.SetJustifyV then ui.status:SetJustifyV("MIDDLE") end

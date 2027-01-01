@@ -58,17 +58,22 @@ def opening(name, seconds=25, film=True):
     """opens the game and times when the start page (spinner on plain dark) gives way to the hub"""
     adb("logcat", "-c"); p = None
     if film: shell("rm -f /sdcard/o.mp4"); p = subprocess.Popen(["adb", "shell", f"screenrecord --size 360x640 --bit-rate 2000000 --time-limit {seconds} /sdcard/o.mp4"]); time.sleep(1)
-    t0 = time.time(); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); seen = []; hub = None
+    t0 = time.time(); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); seen = []; small = []; hub = None
     while time.time() - t0 < seconds:
-        try: img = grab().resize((54, 96))
+        began = time.time()
+        try: img = grab().resize((135, 240))
         except Exception: continue
-        at = round(time.time() - t0, 1); rich = sum(ImageStat.Stat(img).stddev) / 3; seen.append((at, round(rich)))
+        at = round(began - t0, 1); small.append((at, img)); rich = sum(ImageStat.Stat(img).stddev) / 3; seen.append((at, round(rich)))
         if rich > 34: hub = hub or at
         elif rich < 12: hub = None   # it went back to a plain page: the game restarted with the update
         time.sleep(0.3)
     if p: p.wait(timeout=60); adb("pull", "/sdcard/o.mp4", os.path.join(OUT, f"open-{name}.mp4"))
-    shot(f"open-{name}"); log = adb("logcat", "-d", "-v", "time", check=False); open(os.path.join(OUT, f"log-{name}.txt"), "w").write("\n".join(l for l in log.splitlines() if re.search(r"expo|Updates|ReactNative|AndroidRuntime|FATAL|trashpull", l))[-200000:])
-    say(f"OPEN {name}: hub on screen for good after {hub} s | picture richness {[r for _, r in seen][:40]}"); say("   ", updates()); alive(name); return hub
+    from PIL import ImageDraw
+    sheet = Image.new("RGB", (135 * 10, 262 * 3))
+    for i, (at, im) in enumerate(small[:30]): sheet.paste(im, (135 * (i % 10), 262 * (i // 10) + 20)); ImageDraw.Draw(sheet).text((135 * (i % 10) + 4, 262 * (i // 10) + 4), f"{at} s", fill="white")
+    sheet.save(os.path.join(OUT, f"sheet-open-{name}.jpg"), quality=80)
+    log = adb("logcat", "-d", "-v", "time", check=False); open(os.path.join(OUT, f"log-{name}.txt"), "w").write("\n".join(l for l in log.splitlines() if re.search(r"expo|Updates|ReactNative|AndroidRuntime|FATAL|trashpull", l))[-200000:])
+    say(f"OPEN {name}: hub on screen for good after {hub} s | {" ".join(f"{t}:{r}" for t, r in seen[:45])}"); say("   ", updates()); alive(name); return hub
 def frames(): return " ".join(shell(f"dumpsys gfxinfo {PKG} | grep -E 'Total frames|Janky frames:|50th|90th|95th|99th'").split())
 def memory(): return " ".join(re.findall(r"TOTAL PSS:\s+\d+|Graphics:\s+\d+", shell(f"dumpsys meminfo {PKG}")))
 def hub_speed(name):
@@ -118,12 +123,12 @@ def line(kbit, ms):
     say(f"line {kbit} kbit/s, {ms} ms, measured:", subprocess.run(["curl", "-s", "-x", "http://127.0.0.1:3128", "-m", "60", "-r", "0-300000", "-o", "/dev/null", "-w", "%{size_download} bytes in %{time_total} s", "https://registry.npmjs.org/react-native/-/react-native-0.70.0.tgz"], capture_output=True, text=True).stdout)
 def slow(name, speed, delay):
     """a new player on a slow line: what opens, how long until the update is on the phone, and the next open; then every open after that"""
-    line(0, 0); net(True); shell(f"pm clear {PKG}"); time.sleep(1); line(speed, delay); r0 = rx(); t0 = time.time(); opening(f"{name}-1", 20, False); done = None
+    line(0, 0); net(True); shell(f"pm clear {PKG}"); time.sleep(1); line(speed, delay); r0 = rx(); t0 = time.time(); opening(f"{name}-1", 28, False); done = None
     while time.time() - t0 < 200:
         if ready(): done = round(time.time() - t0); break
         time.sleep(2)
     got = (rx() - r0) / 1024; say(f"  {name}: update on the phone after {done} s, {got:.0f} KB received in {time.time() - t0:.0f} s = {got * 8 / (time.time() - t0):.0f} kbit/s on average")
-    for n in (2, 3):
+    for n in (2,):
         stop(); r0 = rx(); opening(f"{name}-{n}", 14, False); say(f"  {name} open {n}: {(rx() - r0) / 1024:.0f} KB received")
 UPDATE = "none"
 def served():
@@ -133,7 +138,7 @@ def film(name, seconds, size="540x960"):
     shell("rm -f /sdcard/f.mp4"); return subprocess.Popen(["adb", "shell", f"screenrecord --size {size} --bit-rate 4000000 --time-limit {seconds} /sdcard/f.mp4"])
 def look(name, p):
     """every picture of the film with its time: L brightness (0 to 255), r richness. Black is L under 12"""
-    p.wait(timeout=120); f = os.path.join(OUT, f"{name}.mp4"); adb("pull", "/sdcard/f.mp4", f); d = f"/tmp/film-{name}"; shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    p.wait(timeout=120); f = os.path.join(OUT, f"{name}.mp4"); print("film", name, p.returncode, shell("ls -l /sdcard/"), flush=True); adb("pull", "/sdcard/f.mp4", f); d = f"/tmp/film-{name}"; shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     info = subprocess.run(["ffmpeg", "-i", f, "-vsync", "0", "-vf", "scale=135:240,showinfo", f"{d}/%04d.png"], capture_output=True, text=True).stderr
     times = [float(x) for x in re.findall(r"pts_time:([0-9.]+)", info)]; rows = []
     for t, q in zip(times, sorted(glob.glob(d + "/*.png"))):
@@ -155,22 +160,21 @@ def during(name):
     got = texts(); button = next(((x, y) for t, x, y in got if t.startswith("PULL!")), None); say(name, "after 20 s the page reads:", " | ".join(t for t, _, _ in got)[:200], "| update in:", ready())
     if not button: return
     p = film(name + "-fight", 15); time.sleep(1.5); tap(*button); look(name + "-fight", p); say(name, "update in after the fight film:", ready()); alive(name)
-BEFORE, AFTER = APK, APK.replace("before.apk", "after.apk")
+STORE, BEFORE, AFTER = APK.replace("before.apk", "store135.apk"), APK, APK.replace("before.apk", "after.apk")
 def put_on(apk):
     adb("uninstall", PKG, check=False); adb("install", "-g", apk); shell(f"am start -n {PKG}/.MainActivity >/dev/null"); time.sleep(20); stop()
 shell("logcat -G 16M"); line(0, 0); adb("install", "-g", BEFORE)
 net(False)
 for turn in (1, 2, 3):
-    for which, apk in (("before", BEFORE), ("after", AFTER)):
-        put_on(apk); part(f"fight start {which} {turn}", lambda: start(f"fight-{which}-{turn}"))
+    put_on(AFTER); part(f"fight start after {turn}", lambda: start(f"fight-after-{turn}"))
 publish("new"); UPDATE = served(); say("the update served:", UPDATE)
-for which, apk in (("before", BEFORE), ("after", AFTER)):
+for which, apk in (("store135", STORE), ("before", BEFORE), ("after", AFTER)):
     line(0, 0); put_on(apk)
     for _ in range(6):
         net(False); net(True); time.sleep(10); shell(f"pm clear {PKG}"); opening("z-net", 20, False)
         if ready(): break
     else: say("::error::the test phone has no internet"); sys.exit(4)
-    for name, speed, delay in (("full", 0, 0), ("10mbit", 10000, 40), ("1mbit", 1000, 120), ("1mbit-again", 1000, 120), ("300kbit", 300, 200)):
+    for name, speed, delay in (("1mbit-a", 1000, 120), ("1mbit-b", 1000, 120), ("1mbit-c", 1000, 120), ("300kbit", 300, 200)):
         part(f"{which}: new player, line {name}", lambda: slow(f"{which}-{name}", speed, delay))
     part(f"{which}: a fight while the update comes down", lambda: during(f"{which}-during"))
 line(0, 0)

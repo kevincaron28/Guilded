@@ -18,9 +18,8 @@ function fakeDb() {
         rows.set(data.discordGuildId, { dmDelivered: false, remindedAt: null, halfRemindedAt: null, ...data });
       }),
       update: vi.fn(async ({ where, data }: { where: { discordGuildId: string }; data: Partial<Row> }) => Object.assign(rows.get(where.discordGuildId)!, data)),
-      findMany: vi.fn(async ({ where }: { where: { welcomedAt?: { lte: Date } } }) =>
-        [...rows.values()].filter((row) => where.welcomedAt ? row.remindedAt === null && row.welcomedAt <= where.welcomedAt.lte : row.halfRemindedAt !== null)
-          .map((row) => ({ discordGuildId: row.discordGuildId }))),
+      findMany: vi.fn(async ({ where }: { where?: { welcomedAt: { lte: Date } } }) =>
+        [...rows.values()].filter((row) => !where || (row.remindedAt === null && row.welcomedAt <= where.welcomedAt.lte)).map((row) => ({ ...row }))),
       updateMany: vi.fn(async ({ where, data }: { where: { discordGuildId: string; remindedAt?: null; halfRemindedAt?: null }; data: Partial<Row> }) => {
         const row = rows.get(where.discordGuildId);
         if (!row || ("remindedAt" in where && row.remindedAt) || ("halfRemindedAt" in where && row.halfRemindedAt)) return { count: 0 };
@@ -197,7 +196,7 @@ describe("the one reminder when setup stopped halfway", () => {
     const { guild, dm, post } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     state.setupDone = true; // the guide channel is there, so the plain reminder would say nothing
-    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], logChannelId: null, timeZone: "America/Toronto" });
+    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], cantPost: [], untouched: false, logChannelId: null, timeZone: "America/Toronto" });
     expect(await runSetupReminders(db, client(guild), () => "approved", half, later)).toBe(1);
     expect(await runSetupReminders(db, client(guild), () => "approved", half, new Date(later.getTime() + 5 * SETUP_REMINDER_AFTER_MS))).toBe(0);
     expect(dm).toHaveBeenCalledTimes(2);
@@ -211,7 +210,7 @@ describe("the one reminder when setup stopped halfway", () => {
     const { db } = fakeDb();
     const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
-    await runSetupReminders(db, client(guild), () => "approved", async () => ({ lang: "fr", missing: ["Salon des annonces"], logChannelId: null, timeZone: "America/Toronto" }), later);
+    await runSetupReminders(db, client(guild), () => "approved", async () => ({ lang: "fr", missing: ["Salon des annonces"], cantPost: [], untouched: false, logChannelId: null, timeZone: "America/Toronto" }), later);
     const message = sentTo(dm, 1);
     expect(message.description).toContain("Il manque encore");
     expect(message.footer?.text).toContain("Je ne te le rappellerai plus");
@@ -224,7 +223,7 @@ describe("the one reminder when setup stopped halfway", () => {
       const log = vi.fn(async () => ({}));
       const withLog = { ...guild, channels: { fetch: async () => ({ isTextBased: () => true, send: log }) } };
       await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
-      const sent = await runSetupReminders(db, client(withLog), () => "approved", async () => ({ lang: "en", missing: ["Announcements channel"], logChannelId, timeZone: "America/Toronto" }), later);
+      const sent = await runSetupReminders(db, client(withLog), () => "approved", async () => ({ lang: "en", missing: ["Announcements channel"], cantPost: [], untouched: false, logChannelId, timeZone: "America/Toronto" }), later);
       expect(sent).toBe(logChannelId ? 1 : 0);
       expect(log).toHaveBeenCalledTimes(logChannelId ? 1 : 0);
       expect(post).toHaveBeenCalledTimes(1);
@@ -243,7 +242,7 @@ describe("the one reminder when setup stopped halfway", () => {
       const { db, rows } = fakeDb();
       const { guild, dm, post } = fakeGuild({ joinedAt: joined.getTime() - 60 * SETUP_REMINDER_AFTER_MS });
       if (seeded) rows.set(guild.id, { discordGuildId: guild.id, welcomedAt: joined, remindedAt: joined, dmDelivered: false, halfRemindedAt: null });
-      const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], logChannelId: null, timeZone: "America/Toronto" });
+      const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], cantPost: [], untouched: false, logChannelId: null, timeZone: "America/Toronto" });
       const runs = [0, 1, 24, 24 * 30, 24 * 200].map((hours) => new Date(later.getTime() + hours * 3_600_000));
       const sent: number[] = [];
       for (const at of runs) sent.push(await runSetupReminders(db, client(guild), () => "approved", half, at));
@@ -256,7 +255,7 @@ describe("the one reminder when setup stopped halfway", () => {
     for (const timeZone of ["America/Toronto", "Europe/Paris", "Australia/Sydney"]) {
       const { db } = fakeDb();
       const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
-      const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], logChannelId: null, timeZone });
+      const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], cantPost: [], untouched: false, logChannelId: null, timeZone });
       await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
       let at = new Date("2026-12-07T00:00:00Z"), sentAt: Date | null = null;
       for (let hour = 0; hour < 24 && !sentAt; hour++, at = new Date(at.getTime() + 3_600_000)) {
@@ -272,7 +271,7 @@ describe("the one reminder when setup stopped halfway", () => {
     expect(reminderHour(new Date("2026-12-07T17:00:00Z"), "not/a-zone")).toBe(true);
   });
   it("sends nothing to a blocked server, a finished one, or one added today", async () => {
-    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], logChannelId: null, timeZone: "America/Toronto" });
+    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], cantPost: [], untouched: false, logChannelId: null, timeZone: "America/Toronto" });
     const cases = [["blocked", half, joined.getTime()], ["approved", none, joined.getTime()], ["approved", half, later.getTime() - 3_600_000]] as const;
     for (const [tier, state, joinedAt] of cases) {
       const { db, rows } = fakeDb();
@@ -283,12 +282,48 @@ describe("the one reminder when setup stopped halfway", () => {
       expect(rows.size).toBe(0);
     }
   });
+  // 31 December 2026: of four unfinished servers only two were told. One had nothing set up, one a channel closed to the bot.
+  it("reaches a server with nothing set up only when it was never told", async () => {
+    const untouched = async () => ({ lang: "en" as const, missing: ["Permission roles", "Announcements channel", "Raid signups channel", "Officer log channel"], cantPost: [], untouched: true, logChannelId: null, timeZone: "America/Toronto" });
+    const old = joined.getTime() - 60 * SETUP_REMINDER_AFTER_MS;
+    for (const [remindedAt, sent] of [["no row", 1], [joined, 1], [later, 0]] as const) {
+      const { db, rows } = fakeDb();
+      const { guild, dm } = fakeGuild({ joinedAt: old });
+      if (remindedAt !== "no row") rows.set(guild.id, { discordGuildId: guild.id, welcomedAt: joined, remindedAt: new Date(remindedAt), dmDelivered: false, halfRemindedAt: null });
+      const now = new Date(later.getTime() + SETUP_REMINDER_AFTER_MS);
+      expect(await runSetupReminders(db, client(guild), () => "approved", untouched, now)).toBe(sent);
+      expect(await runSetupReminders(db, client(guild), () => "approved", untouched, new Date(now.getTime() + SETUP_REMINDER_AFTER_MS))).toBe(0);
+      expect(dm).toHaveBeenCalledTimes(sent);
+      if (sent) expect(sentTo(dm, 0)).toMatchObject({ description: expect.stringContaining("isn't set up yet"), buttons: [{ label: "⚡ Finish setup" }] });
+    }
+  });
+  it("leaves a newly welcomed server with nothing set up to the plain reminder", async () => {
+    const { db } = fakeDb();
+    const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
+    await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
+    const untouched = async () => ({ lang: "en" as const, missing: ["Permission roles"], cantPost: [], untouched: true, logChannelId: null, timeZone: "America/Toronto" });
+    for (const days of [0, 1, 30]) await runSetupReminders(db, client(guild), () => "approved", untouched, new Date(later.getTime() + days * SETUP_REMINDER_AFTER_MS));
+    expect(dm).toHaveBeenCalledTimes(2);
+    expect(description(dm, 1).description).toContain("**1. Run `/setup start`**");
+  });
+  it("names a channel the bot can't post in, without a button that could not help", async () => {
+    for (const [lang, text] of [["en", "my role can't post there"], ["fr", "mon rôle ne peut pas y publier"]] as const) {
+      const { db } = fakeDb();
+      const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
+      const closed = async () => ({ lang, missing: [], cantPost: ["Raid signups channel (#raids)"], untouched: false, logChannelId: null, timeZone: "America/Toronto" });
+      expect(await runSetupReminders(db, client(guild), () => "approved", closed, later)).toBe(1);
+      const message = sentTo(dm, 0);
+      expect(message.description).toContain("Raid signups channel (#raids)");
+      expect(message.description).toContain(text);
+      expect(message.buttons).toEqual([]);
+    }
+  });
   it("is the only one: a server told to run /setup that then stops halfway hears nothing more", async () => {
     const { db } = fakeDb();
     const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     expect(await runSetupReminders(db, client(guild), () => "approved", none, later)).toBe(1);
-    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], logChannelId: null, timeZone: "America/Toronto" });
+    const half = async () => ({ lang: "en" as const, missing: ["Raid signups channel"], cantPost: [], untouched: false, logChannelId: null, timeZone: "America/Toronto" });
     expect(await runSetupReminders(db, client(guild), () => "approved", half, new Date(later.getTime() + 2 * SETUP_REMINDER_AFTER_MS))).toBe(0);
     expect(dm).toHaveBeenCalledTimes(2);
   });

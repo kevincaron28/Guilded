@@ -39,7 +39,7 @@ export interface QueueFight { id: string; level: number; raid?: boolean }
 export interface RaceView {
   week: string; seed: number; hero: HeroId; /** The engine it is played with. */ v: number; ends: number;
   tries: number; max: number; best: number[]; total: number; place: number | null; players: number;
-  rows: { name: string; tag: string; total: number; me: boolean; friend: boolean }[];
+  rows: { id: string; name: string; tag: string; total: number; me: boolean; friend: boolean }[];
   last: { week: string; place: number; players: number; runs: number } | null;
 }
 export type RaceRefusal = "closed" | "version" | "tries" | "late" | "invalid" | "copy" | "clock";
@@ -90,6 +90,8 @@ export class CoopLink {
   /** The weekly race: whether it is open (the bot says so at the sign-in), and its latest answer. */
   raceOpen = false;
   race: RaceView | null = null;
+  /** My own name was reported and taken off: I pick another in Settings. */
+  renamed = false;
   private asks = new Map<string, (msg: Record<string, unknown> | null) => void>();
   hubError: HubError | null = null;
   /** A recovery code just restored or an account just made: set until the next sign-in finishes. */
@@ -119,7 +121,9 @@ export class CoopLink {
   }
 
   // ---- the hub ----
-  rename(name: string): void { this.hubError = null; this.send({ t: "rename", name }); }
+  /** Reports a player's name: the second player to do so has it taken off. */
+  report(id: string): void { this.send({ t: "report", id }); }
+  rename(name: string): void { this.hubError = null; this.renamed = false; this.send({ t: "rename", name }); }
   hide(on: boolean): void { this.send({ t: "hide", on }); }
   addFriend(code: string): void { this.hubError = null; this.send({ t: "friend", code: code.trim().toUpperCase() }); this.changed(); }
   ask(id: string): void { this.send({ t: "friend", id }); }
@@ -301,6 +305,7 @@ export class CoopLink {
         break;
       }
       case "packed": this.shop = shopView(msg["shop"]) ?? this.shop; this.changed(); this.claims.get(String(msg["token"]))?.(msg["ok"] === true); return;
+      case "renamed": this.renamed = true; break;
       case "race": this.race = msg as unknown as RaceView; break;
       case "race-go": this.asks.get("go")?.(msg); return;
       case "race-end": this.asks.get(String(msg["id"]))?.(msg); return;

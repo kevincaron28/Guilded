@@ -64,7 +64,7 @@ export type RaceRefusal = "closed" | "version" | "tries" | "late" | "invalid" | 
 export interface RaceView {
   week: string; seed: number; hero: HeroId; v: number; ends: number;
   tries: number; max: number; best: number[]; total: number; place: number | null; players: number;
-  rows: { name: string; tag: string; total: number; me: boolean; friend: boolean }[];
+  rows: { id: string; name: string; tag: string; total: number; me: boolean; friend: boolean }[];
   /** How I did in the week before, for its title. */
   last: { week: string; place: number; players: number; runs: number } | null;
 }
@@ -95,7 +95,7 @@ export class RaceService {
     return {
       ...race, v: ENGINE_VERSION, ends: raceEnds(week), tries: tries.length, max: RACE_TRIES, best: mine?.best ?? [], total: mine?.total ?? 0,
       place: mine ? await this.store.ahead(mine) + 1 : null, players,
-      rows: top.flatMap((e) => { const p = names.get(e.playerId); return p ? [{ name: p.name, tag: p.tag, total: e.total, me: e.playerId === playerId, friend: friends.has(e.playerId) }] : []; }),
+      rows: top.flatMap((e) => { const p = names.get(e.playerId); return p ? [{ id: p.id, name: p.name, tag: p.tag, total: e.total, me: e.playerId === playerId, friend: friends.has(e.playerId) }] : []; }),
       last: old ? { week: before, place: await this.store.ahead(old) + 1, players: await this.store.players(before), runs: old.best.length } : null
     };
   }

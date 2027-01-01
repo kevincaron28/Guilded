@@ -41,33 +41,21 @@ The rule: sell looks and thanks, never strength. Embers, gold and gear are never
 6. **The shop** (Kevin, 27 December 2026: "start researching and creating cosmetics and shop items"): the shop page, three painted outfits, wings, a raccoon companion, a boss finisher and three pieces for embers. Takes over points 3 and 4. Plan, prices and what is left: [TRASH_PULL_SHOP.md](TRASH_PULL_SHOP.md). Branch `claude/trash-pull-shop`, opening with the first update after January 7; the sale waits for Kevin's yes.
 7. **A second currency and a much bigger collection** (Kevin, 27 December 2026: "alot more items for sell and have a second currencly that is also obtainable from dailies"): Shinies, bought or earned, for looks only; all 64 pieces are built and hidden on the branch `claude/trash-pull-shop`, and the prices are settled (27 December 2026). The weakest 26 were redrawn on 28 December. **It opens with purchases on hold in 1.4.0, the first update after the January 7 launch** (Kevin, 28 December: "Plan it for then"): built on the branch, with the days in the plan; the merge, the testers and the public release are each his yes. The Google Play products and the sale each wait for his yes. Embers, gold and gear stay out of the store. Plan and progress: [TRASH_PULL_SHOP.md](TRASH_PULL_SHOP.md).
 
-## Weekly crypt race (planned for the 2 February update)
+## Weekly crypt race (built as drafts on 1 January 2027, off until Kevin's yes)
 
-Kevin, 26 December 2026: "Plan it for Feb 2". Planned only: nothing is built. Building it, merging it and sending it to Google Play each wait for his yes.
-Why this one: the crypt is the same fight for everyone and reads no gear, and better play wins it. Gear outweighs skill in keyed dungeons.
-The measurements are in his document "Can Trash Pull be a competitive game?" (26 December 2026).
+Kevin, 26 December 2026: "Plan it for Feb 2". The rules, the order to open it and the words for the privacy page: [TRASH_PULL_RACE.md](TRASH_PULL_RACE.md).
+Why this one: the crypt is the same fight for everyone and reads no gear, and better play wins it. The measurements are in his document "Can Trash Pull be a competitive game?" (26 December 2026).
 
-**The smallest first version**
-
-- [ ] One crypt a week, from Monday, with **one class for everyone**, so no class needs rebalancing first (with the same scripted player the shaman scored 24% under the rogue).
-- [ ] Practise as often as you like. **Ten tries count, and the best three are added up**: one run is too random to name a winner.
-- [ ] **Who can enter: every player**, with the game's own online account (`TrashPullPlayer`, no Discord). Today only members of a Discord server with Guilded get a scored crypt; everyone else can only practise.
-- [ ] One world board, with my friends marked, and my place shown when I am below the rows sent.
-- [ ] The prize is a title or a frame for the week. Never embers, gold or gear, and never money.
-
-**Server work, before any board opens**
-
-- [ ] The bot replays each weekly run, as `src/services/daily-run.ts` does for the daily crypt, with the weekly crypt's harder numbers (`mobile/src/game/weeklyCrypt.ts`), and keeps its own score.
-- [ ] **One run, one player**: a run counts only for the player who played it. The daily crypt gets the same check.
-- [ ] **A time check**: a run's length has to fit the real time since it started.
-- [ ] The bot picks the week's crypt on Monday, so everyone starts together.
-- [ ] The privacy pages and Play Console's Data safety form: names and scores on a public board.
+- [x] One crypt a week from Monday, one class for everyone, ten tries with the best three added up, every player can enter, one world board with friends marked, the prize is a title (#2152 the bot, #2154 the game).
+- [x] The bot replays each run with the weekly numbers and keeps its own score. A run counts only for the player who played it, and its length has to fit the real time since it started. The daily crypt gets the same two checks (#2149).
+- [x] A player's name can be reported, from the race board and from "Played with". The second player to report it has it taken off (`src/services/trash-pull-hub.ts`).
+- [ ] The privacy page and Play Console's Data safety form say that names and scores are on a public board: before it opens, on Kevin's yes.
+- [ ] A look on a real phone: the race page, a try, a lost connection in the middle of one.
+- [ ] `TRASH_PULL_RACE=on` on the bot, before Monday 8 February, the first race.
 
 A program that plays by itself can't be fully stopped, which is why prizes are looks only.
 
-**Order:** the bot first (database table and checks), then the game version. The update comes out on Tuesday 2 February, so the first race can start on Monday 8 February, the day before the Season of Frost.
-
-**With the supporter pack:** both fit. The pack is already built and on main, and only needs its product, a test purchase and the store text. Its look is the War Banner since 31 December 2026 (Kevin: "Keep the crown"): the banner drop, the crown and the title are a draft (#2102) on the shop branch. If the race is late, the pack goes out without it.
+**With the War Banner pack (#2102):** both fit in the 2 February update. That draft is behind the shop branch and has to be brought up to date first. If the race is late, the pack goes out without it.
 
 **Decide after two races:** how many players came back for the second week. If enough did, a season ladder that adds the weeks together comes next. Group races need fixed heroes and a server that checks party runs. Live player fights are not planned.
 
@@ -81,6 +69,28 @@ Measured: two classes are offered 79% the same cards. Design, numbers, what othe
 - [x] One signature power and one PULL ending for each class, a class card in every hand, 3.5 s to read ("Build them", then "make the new classes for 1.3.4", 28 December 2026). Built; merging and the release are their own yes.
 - [x] The fault with held class cards in dungeons: fixed.
 - [ ] The second wave: about twenty more class cards, after the first has been played (his yes).
+
+## Kevin's yes to five drafts (1 January 2027)
+
+Asked whether "the five Trash Pull parts merge after January 7", Kevin answered "Yes, all of that" on 1 January 2027 at 12:20 PM (Toronto).
+
+- **Covers:** merging #2149, #2152, #2154, #2155 and #2158, after 1.3.5 is public. Nothing merges before that.
+- **Does not cover, each needs its own yes:** merging the shop (#2146), 1.3.6 (#2096, #2121) or the War Banner (#2102), the bot update that carries these changes, sending any version to Google, the privacy page and Data safety form, and opening the race (`TRASH_PULL_RACE=on`).
+- **Order:** #2149 first, on its own. Then the shop (#2146), on its own yes, because the rest is built on it. Then #2152, #2154, #2155, #2158, one after the other: each is built on the one before.
+- **Before each merge:** bring the branch up to date with its base, point it at main once its base is merged, and wait for every check to pass.
+
+## What is left in the five older plans (sorted 1 January 2027)
+
+Read against main: the roadmap, the online plan, the polish review, "Can Trash Pull be a competitive game?" and the standalone plan. Nearly all of them is in 1.3.5.
+
+- [x] **Hardcore heroes**: a second set who live once, opening with the Season of Embers on 6 April ([TRASH_PULL_HARDCORE.md](TRASH_PULL_HARDCORE.md), draft #2155). Owed: a look on a phone.
+- [x] **Co-op answers the thumb sooner**: the bot sends 30 times a second instead of 15 ([TRASH_PULL_SMOOTH.md](TRASH_PULL_SMOOTH.md), draft #2149).
+- [ ] **About twenty more class cards**: after real players have played the first ones. Each needs the balance run for nine classes and an icon.
+- [ ] **Race against a recorded run of a friend**: about a week of work with its bot side. Decide after two weekly races.
+- [ ] **A season ladder**: after two weekly races, if players come back.
+- [ ] **Deleting an account without the app**: in the app it works, and the privacy page offers it on request by contact, but guildedwow.com's "Delete my data" page does not name Trash Pull yet.
+- [ ] Small, not picked: a five-minute wait after leaving a co-op fight, and ready-made lines to tap in co-op.
+- Live fights between players are not planned. A guild raid boss fought over several days and an iPhone version are not decided.
 
 ## Google Play Games: Sidekick and sign-in (asked 26 December 2026)
 

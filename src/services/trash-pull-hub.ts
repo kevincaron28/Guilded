@@ -37,6 +37,10 @@ export function cleanName(v: unknown): string | null {
   if (BANNED.some((w) => flat.includes(w)) || /^gm\b/i.test(name)) return null;
   return name;
 }
+/** A name two players reported is taken off everywhere, and its owner picks another (never the same one again). */
+const REPORTS_TO_RESET = 2;
+const REPORTS_A_DAY = 10;
+const PLAIN_NAME = "Adventurer";
 const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -65,6 +69,7 @@ export class TrashPullHub {
   private tickets: Ticket[] = [];
   private readonly waits: Record<"tank" | "healer" | "damage", number[]> = { tank: [], healer: [], damage: [] };
   private readonly invited = new Map<string, number>();
+  private readonly reported = new Map<string, number[]>();
   private readonly recall: RecallService | null;
   private readonly packs: PackService | null;
   private readonly race: RaceService | null;
@@ -131,7 +136,7 @@ export class TrashPullHub {
     switch (t) {
       case "rename": {
         const name = cleanName(msg.name);
-        if (!name) return this.send(conn, { t: "err", e: "name" });
+        if (!name || await this.store.reports(me.row.id, name) >= REPORTS_TO_RESET) return this.send(conn, { t: "err", e: "name" });
         me.row.name = name;
         await this.store.update(me.row.id, { name });
         this.sendMe(me);
@@ -171,6 +176,7 @@ export class TrashPullHub {
         if (e?.state === "blocked") await this.store.dropEdge(me.row.id, other);
         return this.refresh(me.row.id);
       }
+      case "report": return this.report(conn, me, other);
       case "invite": return this.invite(conn, me, other);
       case "save": {
         if (typeof msg.data !== "string" || msg.data.length > MAX_SAVE_BYTES) return this.send(conn, { t: "err", e: "save-size" });
@@ -279,7 +285,7 @@ export class TrashPullHub {
       const id = randomBytes(8).toString("hex");
       let code = "";
       for (let tries = 0; tries < 8 && (!code || (await this.store.byFriendCode(code))); tries++) code = Array.from({ length: 6 }, () => CODE_LETTERS[Math.floor(this.random() * CODE_LETTERS.length)]).join("");
-      const fresh = { id, keyHash: hashKey(key), name: cleanName(msg.name) ?? "Adventurer", tag: String(1000 + Math.floor(this.random() * 9000)), friendCode: code };
+      const fresh = { id, keyHash: hashKey(key), name: cleanName(msg.name) ?? PLAIN_NAME, tag: String(1000 + Math.floor(this.random() * 9000)), friendCode: code };
       await this.store.create(fresh);
       row = await this.store.player(id);
       if (!row) return this.send(conn, { t: "err", e: "server" });
@@ -347,6 +353,25 @@ export class TrashPullHub {
   }
 
   // ---- friends ----
+
+  /** A player's name was reported. The second player to do so has it taken off: nobody has to read it while it waits for a person. */
+  private async report(conn: RelayConn, me: Online, other: string): Promise<void> {
+    const now = this.now(), mine = (this.reported.get(me.row.id) ?? []).filter((at) => now - at < 86_400_000);
+    const them = other && other !== me.row.id && mine.length < REPORTS_A_DAY ? await this.store.player(other) : null;
+    if (!them) return;
+    this.reported.set(me.row.id, [...mine, now]);
+    this.send(conn, { t: "reported", id: other });
+    if (them.name === PLAIN_NAME) return;
+    await this.store.report(me.row.id, other, them.name);
+    if (await this.store.reports(other, them.name) < REPORTS_TO_RESET) return;
+    await this.store.update(other, { name: PLAIN_NAME });
+    const live = this.online.get(other);
+    if (!live) return;
+    live.row.name = PLAIN_NAME;
+    for (const c of live.conns) this.send(c, { t: "renamed" });
+    this.sendMe(live);
+    await this.refreshAll(other);
+  }
 
   private friendIds(me: Online): string[] {
     return me.edges.filter((e) => e.state === "friend" && e.fromId === me.row.id).map((e) => e.toId);
@@ -593,6 +618,6 @@ export class TrashPullHub {
   private send(conn: RelayConn, msg: Record<string, unknown>): void { try { conn.send(JSON.stringify(msg)); } catch { /* a closing socket */ } }
 }
 
-const HUB_TYPES = new Set(["hello", "rename", "hide", "friend", "accept", "decline", "unfriend", "block", "unblock", "invite", "lobbies", "queue", "unqueue", "save", "load", "pack", "race", "race-go", "race-run", "forget"]);
+const HUB_TYPES = new Set(["hello", "rename", "hide", "friend", "accept", "decline", "unfriend", "block", "unblock", "report", "invite", "lobbies", "queue", "unqueue", "save", "load", "pack", "race", "race-go", "race-run", "forget"]);
 const int = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : fallback;

@@ -66,6 +66,7 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode, nav }: { lang: 
         <QrCode text={friendLinkUrl(me.code)} size={200} label={ow(lang, "qrLabel")} />
         <Text style={[cs.muted, { textAlign: "center" }]}>{ow(lang, "qrHint")}</Text>
       </View> : null}
+      {link.renamed ? <Text style={st.error}>{ow(lang, "renamed")}</Text> : null}
       <SectionTitle>{ow(lang, "addTitle")}</SectionTitle>
       <View style={st.row}>
         <TextInput value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6))} placeholder={ow(lang, "addHint")} placeholderTextColor="#6d6380"
@@ -100,6 +101,7 @@ export function FriendsPage({ lang, onExit, onJoin, initialCode, nav }: { lang: 
         {played.map((f) => <Row key={f.id} f={f} sub={null}>
           <Pressable onPress={() => link.ask(f.id)} style={[cs.ghostBtn, st.rowBtn]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "add")}</Text></Pressable>
           <Confirm lang={lang} label={ow(lang, "block")} onYes={() => link.block(f.id)} />
+          <ReportName lang={lang} link={link} id={f.id} />
         </Row>)}
       </> : null}
       {blocked.length ? <>
@@ -141,6 +143,12 @@ export function InviteBtn({ lang, link, id }: { lang: Lang; link: CoopLink; id: 
     style={[cs.ghostBtn, st.rowBtn, sent && { opacity: 0.5 }]} accessibilityRole="button">
     <Text style={cs.ghostText}>{sent ? ow(lang, "invited") : ow(lang, "invite")}</Text>
   </Pressable>;
+}
+
+/** "Report name", asked once more, then a thank you. */
+export function ReportName({ lang, link, id }: { lang: Lang; link: CoopLink; id: string }) {
+  const [done, setDone] = useState(false);
+  return done ? <Text style={[cs.small, st.confirm]}>{ow(lang, "reported")}</Text> : <Confirm lang={lang} label={ow(lang, "report")} onYes={() => { link.report(id); setDone(true); }} />;
 }
 
 function Confirm({ lang, label, onYes }: { lang: Lang; label: string; onYes: () => void }) {

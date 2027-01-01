@@ -70,6 +70,11 @@ The way around it: 1.3.5 was built with the game's own update channel on (Expo p
 5. 7 January, on his yes: Publish 1.3.5. New players get the art when they first open the game.
 6. Right after that: 1.3.6 (raise `version`, `release-1.3.6.md`, store build, `check`) goes to Google with the native parts, on his yes.
 
+Found in the rehearsal, fixed in 1.3.6 (#2121): a new player of 1.3.5 on slow internet sees a dark page on the very first open while the update comes
+down. On a weak test phone that was 10 seconds at 10 Mbit/s and 22 to 28 seconds at 1 Mbit/s; the home page came the moment the download ended. Later opens
+take about 4 seconds. An update can't mend this for 1.3.5's own first open, which still runs 1.3.5's code. Kevin can have the update paused (`back`)
+before Publish. With the fix the goblin shows at once and the home page is there after about 6 seconds, also on 1.3.5's own code.
+
 Limits: Expo's free plan counts 1,000 people a month for updates; what happens above that isn't written on its pages. After 1.3.6 is out, an update
 for 1.3.5 no longer reaches phones that moved on.
 

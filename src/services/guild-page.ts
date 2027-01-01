@@ -228,9 +228,9 @@ export function guildPageSections(view: GuildPageView): { style: string; about: 
     }).join("")}</div>`);
   }
   if (view.recruitment?.inviteUrl) {
-    about.push(`<h2>${t("How to join", "Comment nous rejoindre")}</h2><ol><li>${t("Join the guild's Discord with the button above.", "Rejoignez le Discord de la guilde avec le bouton ci-dessus.")}</li>`
-      + `<li>${t("Post your full character name (first and last name) in the guild invite channel.", "Publiez le nom complet de votre personnage (prénom et nom) dans le salon d'invitation de la guilde.")}</li>`
-      + `<li>${t("An officer invites you in game.", "Un officier vous invite en jeu.")}</li></ol>`);
+    about.push(`<h2>${t("How to join", "Comment nous rejoindre")}</h2><ol><li>${t("Join the guild's Discord with the button above.", "Rejoins le Discord de la guilde avec le bouton ci-dessus.")}</li>`
+      + `<li>${t("Post your full character name (first and last name) in the guild invite channel.", "Publie le nom complet de ton personnage (prénom et nom) dans le salon d'invitation de la guilde.")}</li>`
+      + `<li>${t("An officer invites you in game.", "Un officier t'invite en jeu.")}</li></ol>`);
   }
   if (view.recruitment?.text) about.push(`<aside class="card recruitment-card"><h2>${t("Recruitment", "Recrutement")}</h2>${paragraphs(view.recruitment.text)}</aside>`);
   if (on("rosters")) {
@@ -259,7 +259,7 @@ export function renderGuildPage(input: GuildPageView, language: "en" | "fr" = in
   const sections = guildPageSections(view);
   const parts: string[] = [];
   parts.push(guildBanner(view.guildId ?? view.slug) + `<p class="eyebrow">${t("Guild", "Guilde")}</p><h1>${name}</h1>${view.intro ? paragraphs(view.intro) : ""}`);
-  if (view.recruitment?.inviteUrl) parts.push(`<p class="actions"><a class="button" href="${escapeHtml(view.recruitment.inviteUrl)}" rel="nofollow noopener">${t("Join us on Discord", "Rejoignez-nous sur Discord")}</a></p>`);
+  if (view.recruitment?.inviteUrl) parts.push(`<p class="actions"><a class="button" href="${escapeHtml(view.recruitment.inviteUrl)}" rel="nofollow noopener">${t("Join us on Discord", "Rejoins-nous sur Discord")}</a></p>`);
   parts.push(sections.about, ...sections.lists.map((list) => `<h2>${list.title}</h2>${list.html}`));
   const description = escapeHtml((view.intro ?? t(`${view.name}: raid cores, times and rankings.`, `${view.name} : cores de raid, horaires et classements.`)).replace(/\s+/g, " ").slice(0, 160));
   return `<!doctype html><html lang="${view.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-6948243189424271">`

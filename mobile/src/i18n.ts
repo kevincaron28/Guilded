@@ -156,6 +156,8 @@ const copy = {
   polls: { en: "Polls", fr: "Sondages" },
   news: { en: "Announcements", fr: "Annonces" },
   applications: { en: "Applications", fr: "Candidatures" },
+  gankLog: { en: "Gank log", fr: "Embuscades" },
+  guildHealth: { en: "Guild health", fr: "Santé de la guilde" },
   raidPrep: { en: "Raid prep", fr: "Préparer le raid" },
   away: { en: "I'm away", fr: "Je serai absent" },
   raidRecord: { en: "My raid record", fr: "Mon bilan de raid" },
@@ -249,6 +251,8 @@ const copy = {
   toolDescRaidPrep: { en: "Attunements, buffs and consumables", fr: "Accès, buffs et consommables" },
   toolDescAway: { en: "Tell officers when you can't raid", fr: "Dis aux officiers quand tu ne peux pas raider" },
   toolDescRaidRecord: { en: "Attendance, loot and points", fr: "Présence, butin et points" },
+  toolDescGankLog: { en: "Who was ganked, where, and the enemy list", fr: "Qui s'est fait tuer, où, et la liste d'ennemis" },
+  toolDescGuildHealth: { en: "Inactive members, classes, who stays", fr: "Membres inactifs, classes, qui reste" },
   toolDescApplications: { en: "Review players who applied", fr: "Examine les candidatures" },
   // Page review 7 (22 Dec 2026): Tools grid.
   toolDescRaidPages: { en: "Raid prep, I'm away and My record", fr: "Préparer le raid, Je serai absent et Mon bilan" },

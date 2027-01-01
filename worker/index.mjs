@@ -168,6 +168,8 @@ const apiMethods = new Map([
   ["/api/v1/me/polls/create", ["POST"]],
   ["/api/v1/me/polls/close", ["POST"]],
   ["/api/v1/me/apply-form", ["GET"]],
+  ["/api/v1/me/gank-log", ["GET"]],
+  ["/api/v1/me/guild-health", ["GET"]],
   ["/api/v1/me/applications", ["GET"]],
   ["/api/v1/me/apply", ["POST"]],
   ["/api/v1/me/applications/decide", ["POST"]],

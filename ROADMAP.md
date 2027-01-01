@@ -114,12 +114,12 @@ State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin
 
 **Left from the five upgrades** (seen on the live pages, 31 December 2026):
 
-- **Best run per dungeon, on player pages:** the table keeps the shortest run of each dungeon, so a run that stopped after two bosses hides a full, scored one, and only one wing of Stratholme, Dire Maul or Blackrock Spire shows. It was already so before the upgrades. Keep one row per wing, and the best scored run, else the fastest full clear (`src/services/public-leaderboard.ts`, the `best` map of the player page). The score at the top of the page is right.
+- **Best run per dungeon, on player pages** *(live since 31 December 2026, PR 2114)*: one row per dungeon and wing with the run that has the most points, else the fastest full clear, else the fastest run. Checked on 39 real player pages. A boss-skip run still shows when it scored more than the full clear, with "5 of 6 bosses" beside it, because that is the run the score counts.
 - **Race to 60 in French** writes the class in English ("Priest", "Warrior").
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 
-State on 31 December 2026: live (Kevin, 31 December: "Merge and go live"; PR 2101, one bot restart with the five upgrades above) and checked on guildedwow.com in both languages, phone and computer width. One part did not work there: the cut-off first letters (row 5). Its correction is on the branch `fix/lost-letters-live` and needs a merge and a bot restart. No score, rank or formula changes.
+State on 31 December 2026: live (Kevin, 31 December: "Merge and go live"; PR 2101, one bot restart with the five upgrades above) and checked on guildedwow.com in both languages, phone and computer width. The cut-off first letters (row 5) needed a correction (PR 2113), live since a second restart the same evening. No score, rank or formula changes.
 
 | # | Fix | What it does |
 | --- | --- | --- |
@@ -127,12 +127,13 @@ State on 31 December 2026: live (Kevin, 31 December: "Merge and go live"; PR 210
 | 2 | **One page per guild** | The guild's leaderboard page also shows what its officers published (raid times, loot rules, week, rosters, recruitment), in the visitor's language. `/g/<name>/` leads there. A guild with private runs keeps `/g/<name>/` as its one page. The Worker must be live before the bot: the old Worker answers an error to the new redirect |
 | 3 | **Member counts** | "Members on Guilded" (people Guilded knows from the guild's Discord) and "Characters in the guild" (Blizzard's guild list, alts included) |
 | 4 | **Home page scores** | "score 358" with one line on what it means, and a line under the sample card about its "+41" |
-| 5 | **Names** | No last name printed twice on duels, player and run pages; no doubled first name on Race to 60 and in the role grades' data; cut-off first letters put back for a character Guilded knows ("Nø ubt" shows as "Nø Ðøubt"). **Not working live yet:** Race to 60 still shows "Nø øubt" and the player ranking and role grades "Nø ubt", because the repair stops when a cut spelling is itself stored as a character, and never looks at characters an addon reported before anyone linked them. The correction covers both |
+| 5 | **Names** | No last name printed twice on duels, player and run pages; no doubled first name on Race to 60 and in the role grades' data; cut-off first letters put back for a character Guilded knows ("Nø ubt" shows as "Nø Ðøubt"). Seen right live on Race to 60, the player ranking, role grades and the player's page |
 
 **Left from these five:**
 
 - **Addon, after 10.4.0:** `capitalized()` in `addon/Guilded/Util.lua` (and its copies in GuildedDuels and GuildedDungeons, and `Core.lua` line 82) takes the first byte of a name, so a first letter such as Ð or É is lost at each pass. It must take the whole first letter. Until then new runs keep arriving with cut names, and the website repairs only what it shows.
-- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done. On the live site the role grades page still prints "Nø ubt" and Race to 60 "Nø øubt"; the PvP and guild pages print the whole name.
+- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done.
+- **Names in a few old party lists:** three runs of December 2026 still print "Nø Ubt" or "Nø øubt" in the list of players. One run holds the same player twice under two spellings, and "Nø Ubt" with a capital looks like a real name, so the repair leaves both alone (`src/services/lost-letters.ts`). Match them by the character's own page key before changing them.
 - **Phone app:** the word "score" before the week's top runs, and guild pages that did not open (the Worker now forwards `/g/<name>/guild.json`), are in #2094.
 
 **Smaller fixes from the same review, not started** (numbers kept; the ones built above are marked):

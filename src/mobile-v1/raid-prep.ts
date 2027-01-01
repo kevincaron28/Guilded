@@ -1,6 +1,8 @@
 import type { MobileRoute } from "./types.js";
 import { hasGuildRole } from "./officer.js";
 import { announceDropFor, raidPrepFor, setAttunementFor } from "../services/mobile-raid-prep.js";
+import { offerSupplyFor, raidSuppliesFor } from "../services/mobile-raid-supplies.js";
+import { goldCandleData } from "../services/goldcandle-prices.js";
 import { worldBuffLine } from "../services/world-buffs.js";
 import { asLang } from "../i18n.js";
 
@@ -10,6 +12,27 @@ import { asLang } from "../i18n.js";
 const clip = (value: unknown, max: number): string | null => typeof value === "string" ? value.trim().slice(0, max) || null : null;
 
 export const routes: MobileRoute[] = [
+  {
+    method: "GET", path: "/api/v1/me/raid-supplies",
+    async handle(context) {
+      const answer = await raidSuppliesFor(context.prisma, goldCandleData, context.discordUserId, context.url.searchParams.get("guild"), context.allows);
+      if (answer) context.ok(answer); else context.fail(404, "You are not an active member of that guild.");
+    }
+  },
+  {
+    method: "POST", path: "/api/v1/me/raid-supplies",
+    async handle(context) {
+      if (!context.allowWrite("raid-supplies")) { context.fail(429, "Too many requests. Wait a minute and try again."); return; }
+      const body = await context.body();
+      if (!body) { context.fail(400, "A JSON body is required."); return; }
+      const outcome = await offerSupplyFor(context.prisma, context.discordUserId, body, context.allows);
+      if (outcome.status === "gone") { context.fail(404, "You are not an active member of that guild."); return; }
+      if (outcome.status === "invalid" || outcome.status === "item") { context.fail(400, "That offer is not valid."); return; }
+      if (outcome.status === "closed" || outcome.status === "off") { context.fail(409, "That raid's supply list is closed."); return; }
+      if (outcome.status === "saved" && outcome.guildId) context.markGuildChanged(outcome.guildId);
+      context.ok({ ok: true });
+    }
+  },
   {
     method: "GET", path: "/api/v1/me/raid-prep",
     async handle(context) {

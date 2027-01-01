@@ -172,6 +172,7 @@ const apiMethods = new Map([
   ["/api/v1/me/apply", ["POST"]],
   ["/api/v1/me/applications/decide", ["POST"]],
   ["/api/v1/me/raid-prep", ["GET"]],
+  ["/api/v1/me/raid-supplies", ["GET", "POST"]],
   ["/api/v1/me/attunement", ["POST"]],
   ["/api/v1/me/world-buff", ["POST"]],
   ["/api/v1/me/announcements", ["GET", "POST"]],

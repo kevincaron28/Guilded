@@ -164,9 +164,9 @@ Done: setup and settings on every kind of server (#2070), a new owner's first ev
 
 | Item | What | Size | Status |
 | --- | --- | --- | --- |
-| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Open |
-| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Open |
-| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Open |
+| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Built 31 December 2026 as a draft pull request with OM2; waits for Kevin's yes, then a bot redeploy |
+| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Built 31 December 2026 (`src/commands/post-switches.ts`), with OM1 |
+| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Built 31 December 2026 (`src/commands/officer-forms.ts`), in the same draft pull request as OM1 and OM2. `/mod timeout`, `kick` and `ban` stay typed on purpose |
 | OM4 | French for the officer lists that still answer partly in English (`/setup system`, `/officer dungeon`, `/lead season`) | Medium | Open |
 | OM5 | The Officer role made by setup has Manage Events only, so an Officer sees `/lead` but not `/officer`, `/mod`, `/config` or `/organize` until an admin allows the role in Integrations. The checklist says so; Discord lets no bot change it | Kevin's choice | Open |
 | OM6 | A walk on a real new Discord server, with the hosted bot, before inviting many guilds: new servers wait for approval first (`HOSTED_GUILD_IDS`) | Small | Needs a new server |

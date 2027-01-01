@@ -291,7 +291,7 @@ Kevin, 1 January 2027: "do alll the plans as quickly as possible in parallel whi
 
 | # | Left | Where | Effort | Waits for |
 | --- | --- | --- | --- | --- |
-| PA0 | Send the new phone pages (open raids, best runs, raid supplies, gank log, guild health) to people | Phone | Small | The bot update first. The over-the-air update can't carry them to 1.3.1: it refuses a change that spans the package update #2135. So they go out with the next store version, on Kevin's own yes |
+| PA0 | Send the new phone pages (open raids, best runs, raid supplies, gank log, guild health) to people | Phone | Small | Goes out as phone app 1.4.0 (`mobile/store/guilded/release-1.4.0.md`): Kevin said yes on 1 January 2027. The bot update first, then the store build, then Google's review. The over-the-air update could not carry them to 1.3.1: it refuses a change that spans the package update #2135 |
 | PA1 | Death cards, graveyard and longest alive on the phone | Phone, one bot route | Small | Hardcore, 4 to 11 February: there is nothing to show before |
 | PA2 | GoldCandle prices: look up an item, price-drop alerts | Phone, bot | Medium | Nothing, buildable. Alerts need one new saved setting per phone |
 | PA3 | Alliance raids for small guilds, next to the board of raids looking for players | Phone, bot | Medium | Nothing, buildable. Core raids stay private: only raids an officer opened may show |

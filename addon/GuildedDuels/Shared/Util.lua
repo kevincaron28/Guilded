@@ -1429,6 +1429,8 @@ local function rememberTyped(target, t)
 end
 
 local function rawSend(prefix, text, channel, target, chat)
+  -- A practice raid (Practice.lua) keeps everything inside its own group until it is over.
+  if comm.gate and not comm.gate(channel, target, prefix) then return "refused" end
   local g, t = globalBudget(), nowSeconds()
   if channel == "WHISPER" then rememberWhisper(chat and "chat" or prefix, target, t) end
   g.lastSend = t
@@ -1937,6 +1939,14 @@ end
 
 -- Result lines still waiting to go out (tests and /guilded sync stats).
 function comm.resultsWaiting() return #resultQueue end
+
+-- Forgets what still waits for its turn to the group or to one player (the end of a practice raid).
+function comm.dropWaiting()
+  for _, b in pairs(buckets) do
+    for i = #b.queue, 1, -1 do if b.queue[i].channel ~= "GUILD" and b.queue[i].channel ~= "OFFICER" then removeItem(b, i) end end
+  end
+  for i = #resultQueue, 1, -1 do table.remove(resultQueue, i) end
+end
 
 -- Messages still waiting for a prefix (0 when everything went out).
 function comm.pending(prefix)

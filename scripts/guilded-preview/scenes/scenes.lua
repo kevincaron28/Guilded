@@ -415,3 +415,13 @@ scene("page-council-roll", page("Council", function() if NS.council.current then
 scene("window-game-options-loot-rolls", popup(function() GuildedOptionsPanel:ClearAllPoints(); GuildedOptionsPanel:SetPoint("CENTER"); GuildedOptionsPanel:SetSize(660, 560); GuildedOptionsPanel:Show(); press("Officers") end))
 function SCENE_NAMES() return table.concat(order, ",") end
 function RUN_SCENE(name) S[name]() end
+-- The practice raid (Modules/Practice.lua), last of all because it keeps running: its window, and its pretend raid on the sign-up page.
+local function practice()
+  if NS.practice.active() then return end
+  local members = NS.groupMembers
+  NS.groupMembers = function() return { NS.playerName() } end -- alone: nobody has to answer
+  NS.practice.ask()
+  NS.groupMembers = members
+end
+scene("window-practice", popup(function() practice(); NS.practice.open() end))
+scene("page-signups-practice", page("Signups", function() practice(); for _, e in ipairs(NS.raidSignup.events()) do if e.practice then NS.raidSignup.open(e) end end end))

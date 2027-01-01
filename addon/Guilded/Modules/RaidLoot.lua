@@ -105,7 +105,7 @@ end
 -- ---------------------------------------------------------------------
 local function channel()
   local raid = ns.getActiveRaid and ns.getActiveRaid()
-  if raid and raid.test then return nil end
+  if raid and raid.test and not (ns.practice and ns.practice.active()) then return nil end
   return ns.util.groupChannel()
 end
 local function tell(text, target)

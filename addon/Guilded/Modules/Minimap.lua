@@ -2090,6 +2090,10 @@ local function buildInfoPage(page)
     { "Test dungeon run", "sim dungeon", "A finished dungeon run with fake players, for the Dungeons page." },
     { "End test raid", "sim end", "Ends the test raid." },
   }
+  -- The practice raid keeps everything on this PC: it stands first.
+  local practice = tip(newButton(child, "Practice raid", 136, function() run("practice") end), "A pretend raid on the real pages, alone or with your group. Nothing of it is saved or sent to Discord.")
+  practice:SetPoint("TOPLEFT", child, "TOPLEFT", 0, y)
+  y = y - 26
   for i, test in ipairs(tests) do
     local b = forModule("sim", tip(newButton(child, test[1], 136, function() run(test[2]) end), test[3]), true)
     b:SetPoint("TOPLEFT", child, "TOPLEFT", ((i - 1) % 3) * 142, y - math.floor((i - 1) / 3) * 26)

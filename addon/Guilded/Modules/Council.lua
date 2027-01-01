@@ -489,7 +489,7 @@ council.addResponse = addResponse
 function council.addRoll(name, value, low, high)
   local session = council.current
   if not (session and session.kind == "roll" and session.open and name and value) then return false end
-  if session.channel ~= "TEST" and not ns.util.inMyGroup(name) then return false end
+  if session.channel ~= "TEST" and not ns.util.inMyGroup(name) and not (ns.practice and ns.practice.active() and ns.practice.isPretend(name)) then return false end
   local known = session.responses[name]
   local wrong = low ~= 1 or (high ~= 100 and high ~= 99) or value < 1 or value > high
   if wrong or (known and (known.roll or 0) > 0) then

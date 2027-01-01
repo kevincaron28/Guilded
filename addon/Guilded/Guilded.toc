@@ -16,6 +16,7 @@
 
 Util.lua
 Skin.lua
+Modules\GuestView.lua
 Transport.lua
 CorePresentation.lua
 Core.lua
@@ -114,6 +115,7 @@ Modules\LootImports.lua
 Modules\SettingsPage.lua
 Modules\NativeUI.lua
 Modules\StandingsTable.lua
+Modules\Practice.lua
 Modules\AddonCheck.lua
 Modules\LootAnswers.lua
 Modules\Minimap.lua

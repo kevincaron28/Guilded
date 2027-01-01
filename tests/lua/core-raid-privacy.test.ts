@@ -20,13 +20,15 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 /** Words that stand only in the core's raid: its title, its note and its id. The core's name is no secret, its raid is. */
 const SECRETS = ["Hidden Chillhowl", "Bring frost resistance", "secretraid1"];
 
-interface Person { name: string; member: string; rank: number; app: boolean; className: string }
+interface Person { name: string; member: string; rank: number; app: boolean; className: string; sees?: Person }
 const BOSS: Person = { name: "Boss Oakheart", member: "boss", rank: 1, app: true, className: "WARRIOR" };
 const CORE: Person = { name: "Cora Ironvale", member: "core", rank: 4, app: false, className: "PRIEST" };
 const OUT: Person = { name: "Olaf Outsider", member: "out", rank: 4, app: false, className: "MAGE" };
 const OUT_APP: Person = { name: "Opal Outlander", member: "outapp", rank: 4, app: true, className: "ROGUE" };
+/** A second WoW account on the officer's own PC: one AddOns folder, so it loads the officer's lists (Modules/GuestView.lua). */
+const TWIN: Person = { name: "Tova Twinning", member: "twin", rank: 4, app: true, className: "MAGE", sees: BOSS };
 const PUG: Person = { name: "Pia Pugson", member: "pug", rank: 4, app: true, className: "HUNTER" };
-const EVERYONE = [BOSS, CORE, OUT, OUT_APP, PUG];
+const EVERYONE = [BOSS, CORE, OUT, OUT_APP, PUG, TWIN];
 
 interface Message { from: string; kind: string; channel: string; to: string; text: string }
 interface GameEvent { id: number; type: "GUILD_EVENT" | "PLAYER"; owner: string; title: string; description: string; at: number; invites: { name: string; status: number }[] }
@@ -195,7 +197,7 @@ function login(person: Person): Online {
     function GetGuildInfo() return "Alpha", "Rank${person.rank}", ${person.rank} end
     GuildedDB = ${saved.get(person.name) ?? "nil"}; NS = {}`);
   session.run(view(person));
-  for (const file of FILES) if (file === "Standings.lua") { if (person.app) session.run(standingsFor(person)); } else session.load(file);
+  for (const file of FILES) if (file === "Standings.lua") { if (person.app) session.run(standingsFor(person.sees ?? person)); } else session.load(file);
   const made: Online = { ...person, session };
   online.push(made);
   for (const one of online) for (const other of online) one.session.run(`ONLINE[${lua(other.name)}] = true`);
@@ -363,6 +365,29 @@ describe("a core raid and the players outside the core, with the whole addon", (
     expect(guildEvents().sort()).toEqual(["CANCELLED - recruiting closed", "Hidden Chillhowl"]);
     reload(boss); play(4);
     expect(guildEvents()).toHaveLength(2);
+  }, 240_000);
+
+  it("a second account on the officer's PC is a guildmate without the app once /guilded guest is on", () => {
+    const boss = login(BOSS);
+    let twin = login(TWIN);
+    play(4);
+    // The control: one AddOns folder for both, so without the switch it reads the officer's own core raids.
+    expect(raidsOn(twin)).toContain("Hidden Chillhowl (core)");
+    twin.session.run(`NS.runCommand("guest on")`);
+    twin = reload(twin);
+    lookAgain(twin);
+    play(8);
+    answer(boss, "secretraid1", "ACCEPTED"); play(3);
+    expect(secretsIn(holds(twin))).toEqual([]);
+    expect(calendarOf(TWIN)).toEqual(["Onyxia for all"]);
+    expect(twin.session.run("return tostring(NS.raidSignup.hasApp())")).toBe("false");
+    // It stays on over a /reload, and recruiting reaches it the way it reaches any guildmate: from the officer's addon and the calendar.
+    twin = reload(twin);
+    expect(secretsIn(holds(twin))).toEqual([]);
+    discord(() => { raid.recruiting = true; });
+    reload(boss); play(6);
+    expect(raidsOn(twin)).toContain("Hidden Chillhowl");
+    expect(calendarOf(TWIN)).toContain("Hidden Chillhowl");
   }, 240_000);
 
   it("an officer with an old list neither closes a new event nor brings a closed one back", () => {

@@ -80,6 +80,8 @@ function loot.coreName()
 end
 
 function loot.core()
+  -- A practice raid belongs to no core and decides by rolls (Practice.lua).
+  if ns.practice and ns.practice.active() then return nil end
   local raid = ns.getActiveRaid and ns.getActiveRaid()
   if raid and raid.pricingContext then
     local context = raid.pricingContext
@@ -109,6 +111,7 @@ end
 -- A raid keeps its quote rules across /reload and companion refreshes. Standings
 -- remain fresh, but new prices and rule edits wait until the next raid.
 function loot.pricingContext()
+  if ns.practice and ns.practice.active() then return nil end
   local raid = ns.getActiveRaid and ns.getActiveRaid()
   if raid and raid.pricingContext then return raid.pricingContext end
   local core = loot.core()
@@ -174,6 +177,7 @@ end
 
 -- "EPGP", "COUNCIL", "RESERVE", "PRIORITY" or "MS_OS_PLUS1", and where that came from.
 function loot.mode()
+  if ns.practice and ns.practice.active() then return "MS_OS_PLUS1", "override" end
   local context = loot.pricingContext()
   if context then return context.mode, "core" end
   local s = settings()
@@ -602,7 +606,8 @@ function loot.noteAward(item, winner)
       entry.awarded, entry.started = winner, true
       -- A corpse does not say who took the item: this player has it when it is in their bags.
       if not entry.holder and winner ~= ns.playerName() and ns.trades and ns.trades.carrying(entry.link) then entry.holder = ns.playerName() end
-      if entry.holder and entry.holder ~= winner then
+      -- Nobody can walk up to a pretend raider.
+      if entry.holder and entry.holder ~= winner and not (ns.practice and ns.practice.isPretend(winner)) then
         local trade = { link = entry.link, holder = entry.holder, winner = winner, at = entry.at }
         table.insert(state.trades, trade)
         if entry.holder == ns.playerName() then

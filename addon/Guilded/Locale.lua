@@ -8,6 +8,35 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- The test switch for a second account (1 January 2027)
+  ["This account plays a guildmate without the Guilded app. /guilded guest off ends it."] = "Ce compte joue un membre de guilde sans l'appli Guilded. /guilded guest off l'arr\195\170te.",
+  ["Usage: /guilded guest on (only on a second WoW account, for a test)"] = "Utilisation : /guilded guest on (seulement sur un deuxi\195\168me compte WoW, pour un test)",
+  ["Not on an officer: this is for a second WoW account that plays a guildmate."] = "Pas sur un officier : c'est pour un deuxi\195\168me compte WoW qui joue un membre de guilde.",
+  -- Practice raid (1 January 2027)
+  ["The practice raid is over. Nothing of it was saved or sent to Discord."] = "Le raid d'essai est fini. Rien n'a \195\169t\195\169 sauvegard\195\169 ni envoy\195\169 sur Discord.",
+  ["Practice raid with %d pretend raiders. Nothing of it is saved or sent to Discord, and the guild sees nothing."] = "Raid d'essai avec %d faux joueurs. Rien n'est sauvegard\195\169 ni envoy\195\169 sur Discord, et la guilde ne voit rien.",
+  ["Only officers can start a practice raid."] = "Seuls les officiers peuvent lancer un raid d'essai.",
+  ["A raid or an item is still open. End it first."] = "Un raid ou un objet est encore ouvert. Termine-le d'abord.",
+  ["Leave the dungeon or raid first."] = "Sors d'abord du donjon ou du raid.",
+  ["Asking the group..."] = "Je demande au groupe...",
+  ["No practice raid: %s has no Guilded with the practice raid, or is busy. Everybody in the group needs it."] = "Pas de raid d'essai : %s n'a pas un Guilded avec le raid d'essai, ou est occup\195\169. Tout le groupe en a besoin.",
+  ["Practice boss %d"] = "Boss d'essai %d",
+  ["Practice sword %d"] = "\195\137p\195\169e d'essai %d",
+  ["%s drops. It is really in your bags, so you can trade it to the winner."] = "%s tombe. Il est vraiment dans tes sacs, donc tu peux l'\195\169changer au gagnant.",
+  ["%s drops (a pretend item: nothing in your bags can be traded)."] = "%s tombe (un faux objet : rien dans tes sacs ne peut \195\170tre \195\169chang\195\169).",
+  ["Practice: your answer shows on this page only."] = "Essai : ta r\195\169ponse se voit sur cette page seulement.",
+  ["%s is gone."] = "%s est parti.",
+  ["%s joined the group."] = "%s a rejoint le groupe.",
+  ["%s started a practice raid. Nothing of it is saved or sent to Discord."] = "%s a lanc\195\169 un raid d'essai. Rien n'est sauvegard\195\169 ni envoy\195\169 sur Discord.",
+  ["Practice raid"] = "Raid d'essai",
+  ["A boss dies"] = "Un boss meurt",
+  ["An item drops"] = "Un objet tombe",
+  ["End practice"] = "Finir l'essai",
+  ["%s leads it. Nothing of it is saved or sent to Discord."] = "%s le m\195\168ne. Rien n'est sauvegard\195\169 ni envoy\195\169 sur Discord.",
+  ["Pretend raiders roll by themselves. Nothing of it is saved or sent to Discord, and the guild sees nothing."] = "Les faux joueurs lancent les d\195\169s tout seuls. Rien n'est sauvegard\195\169 ni envoy\195\169 sur Discord, et la guilde ne voit rien.",
+  ["No practice raid is running."] = "Aucun raid d'essai en cours.",
+  ["A pretend raid on the real pages, alone or with your group. Nothing of it is saved or sent to Discord."] = "Un faux raid sur les vraies pages, seul ou avec ton groupe. Rien n'est sauvegard\195\169 ni envoy\195\169 sur Discord.",
+  ["/guilded practice - a pretend raid on the real pages; nothing of it is saved or sent to Discord (practice end stops it)"] = "/guilded practice - un faux raid sur les vraies pages ; rien n'est sauvegard\195\169 ni envoy\195\169 sur Discord (practice end l'arr\195\170te)",
   -- Posting the loot needs a group.
   ["Join a party or raid first."] = "Rejoins d'abord un groupe ou un raid.",
   -- The raid's loot list (Modules/RaidLoot.lua).
@@ -1902,6 +1931,35 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- The test switch for a second account (1 January 2027)
+  ["This account plays a guildmate without the Guilded app. /guilded guest off ends it."] = "Dieser Account spielt ein Gildenmitglied ohne die Guilded-App. /guilded guest off beendet es.",
+  ["Usage: /guilded guest on (only on a second WoW account, for a test)"] = "Verwendung: /guilded guest on (nur auf einem zweiten WoW-Account, f\195\188r einen Test)",
+  ["Not on an officer: this is for a second WoW account that plays a guildmate."] = "Nicht auf einem Offizier: Das ist f\195\188r einen zweiten WoW-Account, der ein Gildenmitglied spielt.",
+  -- Practice raid (1 January 2027)
+  ["The practice raid is over. Nothing of it was saved or sent to Discord."] = "Der \195\156bungsschlachtzug ist vorbei. Nichts davon wurde gespeichert oder an Discord gesendet.",
+  ["Practice raid with %d pretend raiders. Nothing of it is saved or sent to Discord, and the guild sees nothing."] = "\195\156bungsschlachtzug mit %d erfundenen Spielern. Nichts davon wird gespeichert oder an Discord gesendet, und die Gilde sieht nichts.",
+  ["Only officers can start a practice raid."] = "Nur Offiziere k\195\182nnen einen \195\156bungsschlachtzug starten.",
+  ["A raid or an item is still open. End it first."] = "Ein Schlachtzug oder ein Gegenstand ist noch offen. Beende ihn zuerst.",
+  ["Leave the dungeon or raid first."] = "Verlasse zuerst den Dungeon oder Schlachtzug.",
+  ["Asking the group..."] = "Die Gruppe wird gefragt...",
+  ["No practice raid: %s has no Guilded with the practice raid, or is busy. Everybody in the group needs it."] = "Kein \195\156bungsschlachtzug: %s hat kein Guilded mit \195\156bungsschlachtzug oder ist besch\195\164ftigt. Die ganze Gruppe braucht es.",
+  ["Practice boss %d"] = "\195\156bungsboss %d",
+  ["Practice sword %d"] = "\195\156bungsschwert %d",
+  ["%s drops. It is really in your bags, so you can trade it to the winner."] = "%s f\195\164llt. Es ist wirklich in deinen Taschen, du kannst es also dem Gewinner geben.",
+  ["%s drops (a pretend item: nothing in your bags can be traded)."] = "%s f\195\164llt (ein erfundener Gegenstand: nichts in deinen Taschen ist handelbar).",
+  ["Practice: your answer shows on this page only."] = "\195\156bung: Deine Antwort steht nur auf dieser Seite.",
+  ["%s is gone."] = "%s ist weg.",
+  ["%s joined the group."] = "%s ist der Gruppe beigetreten.",
+  ["%s started a practice raid. Nothing of it is saved or sent to Discord."] = "%s hat einen \195\156bungsschlachtzug gestartet. Nichts davon wird gespeichert oder an Discord gesendet.",
+  ["Practice raid"] = "\195\156bungsschlachtzug",
+  ["A boss dies"] = "Ein Boss stirbt",
+  ["An item drops"] = "Ein Gegenstand f\195\164llt",
+  ["End practice"] = "\195\156bung beenden",
+  ["%s leads it. Nothing of it is saved or sent to Discord."] = "%s leitet ihn. Nichts davon wird gespeichert oder an Discord gesendet.",
+  ["Pretend raiders roll by themselves. Nothing of it is saved or sent to Discord, and the guild sees nothing."] = "Die erfundenen Spieler w\195\188rfeln von selbst. Nichts davon wird gespeichert oder an Discord gesendet, und die Gilde sieht nichts.",
+  ["No practice raid is running."] = "Es l\195\164uft kein \195\156bungsschlachtzug.",
+  ["A pretend raid on the real pages, alone or with your group. Nothing of it is saved or sent to Discord."] = "Ein erfundener Schlachtzug auf den echten Seiten, allein oder mit deiner Gruppe. Nichts davon wird gespeichert oder an Discord gesendet.",
+  ["/guilded practice - a pretend raid on the real pages; nothing of it is saved or sent to Discord (practice end stops it)"] = "/guilded practice - ein erfundener Schlachtzug auf den echten Seiten; nichts davon wird gespeichert oder an Discord gesendet (practice end beendet ihn)",
   -- Posting the loot needs a group.
   ["Join a party or raid first."] = "Tritt zuerst einer Gruppe oder einem Raid bei.",
   -- The raid's loot list (Modules/RaidLoot.lua).
@@ -5362,6 +5420,35 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- The test switch for a second account (1 January 2027)
+  ["This account plays a guildmate without the Guilded app. /guilded guest off ends it."] = "Esta cuenta hace de un miembro de la hermandad sin la app Guilded. /guilded guest off lo termina.",
+  ["Usage: /guilded guest on (only on a second WoW account, for a test)"] = "Uso: /guilded guest on (solo en una segunda cuenta de WoW, para una prueba)",
+  ["Not on an officer: this is for a second WoW account that plays a guildmate."] = "No en un oficial: es para una segunda cuenta de WoW que hace de un miembro de la hermandad.",
+  -- Practice raid (1 January 2027)
+  ["The practice raid is over. Nothing of it was saved or sent to Discord."] = "La banda de pr\195\161ctica termin\195\179. Nada se guard\195\179 ni se envi\195\179 a Discord.",
+  ["Practice raid with %d pretend raiders. Nothing of it is saved or sent to Discord, and the guild sees nothing."] = "Banda de pr\195\161ctica con %d jugadores ficticios. Nada se guarda ni se env\195\173a a Discord, y la hermandad no ve nada.",
+  ["Only officers can start a practice raid."] = "Solo los oficiales pueden iniciar una banda de pr\195\161ctica.",
+  ["A raid or an item is still open. End it first."] = "Todav\195\173a hay una banda o un objeto abierto. Term\195\173nalo primero.",
+  ["Leave the dungeon or raid first."] = "Sal primero de la mazmorra o banda.",
+  ["Asking the group..."] = "Preguntando al grupo...",
+  ["No practice raid: %s has no Guilded with the practice raid, or is busy. Everybody in the group needs it."] = "No hay banda de pr\195\161ctica: %s no tiene un Guilded con la banda de pr\195\161ctica, o est\195\161 ocupado. Todo el grupo lo necesita.",
+  ["Practice boss %d"] = "Jefe de pr\195\161ctica %d",
+  ["Practice sword %d"] = "Espada de pr\195\161ctica %d",
+  ["%s drops. It is really in your bags, so you can trade it to the winner."] = "Cae %s. Est\195\161 de verdad en tus bolsas, as\195\173 que puedes d\195\161rselo al ganador.",
+  ["%s drops (a pretend item: nothing in your bags can be traded)."] = "Cae %s (un objeto ficticio: nada en tus bolsas se puede comerciar).",
+  ["Practice: your answer shows on this page only."] = "Pr\195\161ctica: tu respuesta solo se ve en esta p\195\161gina.",
+  ["%s is gone."] = "%s se fue.",
+  ["%s joined the group."] = "%s se uni\195\179 al grupo.",
+  ["%s started a practice raid. Nothing of it is saved or sent to Discord."] = "%s inici\195\179 una banda de pr\195\161ctica. Nada se guarda ni se env\195\173a a Discord.",
+  ["Practice raid"] = "Banda de pr\195\161ctica",
+  ["A boss dies"] = "Muere un jefe",
+  ["An item drops"] = "Cae un objeto",
+  ["End practice"] = "Terminar pr\195\161ctica",
+  ["%s leads it. Nothing of it is saved or sent to Discord."] = "La dirige %s. Nada se guarda ni se env\195\173a a Discord.",
+  ["Pretend raiders roll by themselves. Nothing of it is saved or sent to Discord, and the guild sees nothing."] = "Los jugadores ficticios tiran dados solos. Nada se guarda ni se env\195\173a a Discord, y la hermandad no ve nada.",
+  ["No practice raid is running."] = "No hay ninguna banda de pr\195\161ctica en curso.",
+  ["A pretend raid on the real pages, alone or with your group. Nothing of it is saved or sent to Discord."] = "Una banda ficticia en las p\195\161ginas reales, solo o con tu grupo. Nada se guarda ni se env\195\173a a Discord.",
+  ["/guilded practice - a pretend raid on the real pages; nothing of it is saved or sent to Discord (practice end stops it)"] = "/guilded practice - una banda ficticia en las p\195\161ginas reales; nada se guarda ni se env\195\173a a Discord (practice end la termina)",
   -- Posting the loot needs a group.
   ["Join a party or raid first."] = "\195\154nete primero a un grupo o una banda.",
   -- The raid's loot list (Modules/RaidLoot.lua).

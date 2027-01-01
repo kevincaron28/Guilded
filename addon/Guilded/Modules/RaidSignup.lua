@@ -359,6 +359,16 @@ function M.events()
       end
     end
   end
+  -- The pretend raid of a practice (Practice.lua), on this page only.
+  local pretend = ns.practice and ns.practice.signup()
+  if pretend then
+    local answer = ns.practice.answerOf()
+    local rows = M.merge(pretend.signups, answer, myName, now, { out = pretend.out, noApp = true })
+    local mine
+    for _, row in ipairs(rows) do if row.mine then mine = row end end
+    out[#out + 1] = { raidId = pretend.id, practice = true, title = pretend.title, at = pretend.at, endsAt = pretend.endsAt, core = "", rows = rows, counts = M.counts(rows), mine = mine,
+      seats = pretend.seats, out = pretend.out, stamp = now }
+  end
   table.sort(out, function(a, b) return a.at < b.at end)
   while #out > MAX_EVENTS do out[#out] = nil end
   return out
@@ -432,6 +442,7 @@ function M.answer(entry, status, role, extra)
   if status ~= "ACCEPTED" and status ~= "TENTATIVE" and status ~= "DECLINED" then return false end
   role = role or M.role()
   if not ROLE_TEXT[role] then role = "DPS" end
+  if entry.practice then return ns.practice.answer(status, role) end
   local at = epoch()
   if entry.raidId then
     -- "Can't" drops a pending Lead request; another answer keeps it.
@@ -468,6 +479,7 @@ end
 -- "I'll be late" on or off, for a player who is on the list (31 Dec 2026). The rest of their answer stays as it is.
 function M.setLate(entry, on)
   if not active() or type(entry) ~= "table" or not entry.raidId or not entry.mine then return false end
+  if entry.practice then return ns.practice.answer(entry.mine.status == "M" and "TENTATIVE" or "ACCEPTED", entry.mine.role, on == true) end
   local mine, previous = entry.mine, answerFor(entry.raidId)
   if previous and previous.status == "DECLINED" then previous = nil end
   answers()[entry.raidId] = { status = mine.status == "M" and "TENTATIVE" or "ACCEPTED", role = mine.role, at = epoch(), name = me(),

@@ -372,6 +372,7 @@ function showAdvanced(on, target) {
   if (on) $('btnBack').focus(); else $('btnAdvanced').focus();
   if (on) void loadBackups().catch(() => {});
   if (on) void loadDiscordStatus().catch(() => {});
+  if (on) void loadInviteHelper().catch(() => {});
   // "See why" and friends land on their section, not at the top.
   if (on && target) $(target).scrollIntoView({ block: 'start' });
 }
@@ -406,6 +407,9 @@ function showDiscordStatus(status) {
 }
 async function loadDiscordStatus() { showDiscordStatus(await api.discordStatusGet()); }
 $('discordStatus').onchange = async (event) => { showDiscordStatus(await api.setDiscordStatus(event.target.checked)); };
+// Party invite helper: on unless the member turns it off.
+async function loadInviteHelper() { $('inviteHelper').checked = (await api.inviteHelperGet()) !== false; }
+$('inviteHelper').onchange = async (event) => { event.target.checked = await api.setInviteHelper(event.target.checked); };
 $('serverStatus').onchange = async (event) => {
   const answer = await api.setServerRaidStatus(event.target.checked);
   if (answer?.ok === false) { event.target.checked = !event.target.checked; $('discordStatusResult').textContent = T('Could not change the server setting: {0}', answer.error || ''); return; }

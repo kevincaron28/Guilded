@@ -41,6 +41,11 @@ describe("the addon's post requests on the wire", () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 
+  it("may name an open raid, with its day and loot", () => {
+    const post = { id: "p0001", character: "Lebowski", dungeon: "raid-barrow", day: "2026-12-26", when: "20:00 to 23:00", loot: "SOFT_RES", at: now.toISOString() };
+    expect(parseAddonSnapshot({ source: "test", exportedAt: now.toISOString(), groupPosts: [post] }).groupPosts[0]).toMatchObject({ dungeon: "raid-barrow", day: "2026-12-26", loot: "SOFT_RES" });
+  });
+
   it("are optional: an upload from an older addon has none", () => {
     expect(parseAddonSnapshot({ source: "test", exportedAt: now.toISOString() }).groupPosts).toEqual([]);
   });
@@ -127,6 +132,7 @@ describe("PvP groups from the addon", () => {
 });
 
 describe("runGroupPost", () => {
+  const noRaid = { raid: async () => ({ status: "gone" as const }), postRaid: async () => undefined };
   const job = (over: Partial<GroupPostJob> = {}): GroupPostJob => ({ requestId: "p0001", memberId: "m1", character: "Lebowski", at: minutesAgo(2).toISOString(), dungeon: "brd", role: "TANK", ...over });
   const fakeDb = (group: { status: string; signupMessageId: string | null } | null = { status: "OPEN", signupMessageId: null }) => {
     const saved: unknown[] = [];
@@ -140,7 +146,7 @@ describe("runGroupPost", () => {
       }
     };
   };
-  const deps = (create: GroupPostDeps["create"]) => ({ create: vi.fn(create), post: vi.fn<GroupPostDeps["post"]>(async () => undefined) });
+  const deps = (create: GroupPostDeps["create"]) => ({ create: vi.fn(create), post: vi.fn<GroupPostDeps["post"]>(async () => undefined), raid: vi.fn<GroupPostDeps["raid"]>(async () => ({ status: "gone" })), postRaid: vi.fn<GroupPostDeps["postRaid"]>(async () => undefined) });
 
   it("creates the group once, saves the answer before posting, then posts it like Discord's form", async () => {
     const { db, saved } = fakeDb();
@@ -163,6 +169,33 @@ describe("runGroupPost", () => {
     const posted = fakeDb({ status: "OPEN", signupMessageId: "msg" });
     await runGroupPost(posted.db as never, "g", "123456", "job1", answered, d, now);
     expect(d.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("posts an open raid named in the same form, once, with the phone's rules", async () => {
+    const raidJob = job({ dungeon: "raid-barrow", day: "2026-12-25", when: "20:00 to 23:00", loot: "SOFT_RES", note: "alts welcome" });
+    const { db, saved } = fakeDb();
+    const d = deps(async () => { throw new Error("must not create a group"); });
+    d.raid.mockResolvedValueOnce({ status: "ok", guildId: "g", raid: { id: "raid1", title: "Barrow Deeps", at: now.toISOString(), end: null } });
+    const result = await runGroupPost(db as never, "g", "123456", "job1", raidJob, d, now);
+    expect(result).toMatchObject({ status: "posted", raidId: "raid1", title: "Barrow Deeps" });
+    expect(d.raid).toHaveBeenCalledWith("u1", { guildDiscordId: "123456", raid: "barrow", day: "2026-12-25", time: "20:00 to 23:00", loot: "SOFT_RES", note: "alts welcome" });
+    expect(saved).toHaveLength(1);
+    expect(d.postRaid).toHaveBeenCalledWith("raid1");
+    expect(d.post).not.toHaveBeenCalled();
+    await runGroupPost(db as never, "g", "123456", "job1", { ...raidJob, result }, d, now);
+    expect(d.raid).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why an open raid was not posted", async () => {
+    for (const [outcome, code] of [
+      [{ status: "ask", choices: [] }, "raid-time"], [{ status: "refused", code: "time", message: "That time has already passed." }, "raid-time"],
+      [{ status: "refused", code: "refused", message: "Only Raid Leaders post raids here." }, "other"], [{ status: "gone" }, "not-member"]
+    ] as const) {
+      const d = deps(async () => ({ status: "invalid" }));
+      d.raid.mockResolvedValueOnce(outcome as never);
+      expect(await runGroupPost(fakeDb().db as never, "g", "123456", "job1", job({ dungeon: "raid-barrow", day: "2026-12-25", when: "7:00" }), d, now)).toMatchObject({ status: "refused", code });
+      expect(d.postRaid).not.toHaveBeenCalled();
+    }
   });
 
   it("hands the phone's refusals back with a code the addon translates", async () => {
@@ -198,11 +231,11 @@ describe("runGroupPost", () => {
       dungeonGroup: { findMany: async () => [] }
     });
     const bind = (settings: object | null): GroupPostDeps["create"] => (discordUserId, body) => createGroupFor(phoneDb(settings) as never, { create, join: join_ } as never, discordUserId, body, () => true, now);
-    const refused = await runGroupPost(fakeDb().db as never, "g", "123456", "job1", job(), { create: bind({ language: "en" }), post: vi.fn<GroupPostDeps["post"]>(async () => undefined) }, now);
+    const refused = await runGroupPost(fakeDb().db as never, "g", "123456", "job1", job(), { create: bind({ language: "en" }), post: vi.fn<GroupPostDeps["post"]>(async () => undefined), ...noRaid }, now);
     expect(refused).toMatchObject({ status: "refused", code: "no-channel" });
     expect(create).not.toHaveBeenCalled();
     const post = vi.fn<GroupPostDeps["post"]>(async () => undefined);
-    const posted = await runGroupPost(fakeDb().db as never, "g", "123456", "job1", job({ roles: ["HEALER"], when: "20:00" }), { create: bind({ language: "en", dungeonSignupChannelId: "chan" }), post }, now);
+    const posted = await runGroupPost(fakeDb().db as never, "g", "123456", "job1", job({ roles: ["HEALER"], when: "20:00" }), { create: bind({ language: "en", dungeonSignupChannelId: "chan" }), post, ...noRaid }, now);
     expect(posted).toMatchObject({ status: "posted", groupId: "grp9", channelId: "chan", title: "Blackrock Depths, 20:00, Need Healer" });
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: "Blackrock Depths, 20:00, Need Healer", leaderId: "m1", channelId: "chan", kind: "DUNGEON", leaderCharacterId: "main", dungeonName: "Blackrock Depths" }));
     expect(join_).toHaveBeenCalledWith("grp9", "g", "m1", "TANK", "main");

@@ -8,6 +8,7 @@ import { FIT_REFUSAL, hardcoreNames } from "./mobile-groups.js";
 import { OTHER_DUNGEON, findFinderDungeon } from "./group-form.js";
 import type { FinderActivity } from "./group-finder.js";
 import { markGuildChanged } from "./standings-feed.js";
+import type { OpenRaidOutcome } from "./open-raid-post.js";
 
 // The group finder in game (owner, 23 December 2026: "I want this group finder in discord linked with the application groupfinder and
 // addon"). The bot stays the one list: every group is a DungeonGroup row that Discord and the phone already show.
@@ -164,12 +165,13 @@ export const GROUP_POST_KIND = "GROUP_POST";
 export const groupPostKey = (memberId: string, requestId: string) => `group-post:${memberId}:${requestId}`;
 
 /** Refusal codes the addon translates (Locale.lua); `message` carries the bot's own words for anything else. */
-export type GroupPostCode = "no-channel" | "too-many" | "character" | "invalid" | "too-old" | "not-member" | "other";
-export interface GroupPostResult { status: "posted" | "refused"; groupId?: string; channelId?: string; lang?: string; title?: string; code?: GroupPostCode; message?: string; at: string }
+export type GroupPostCode = "no-channel" | "too-many" | "character" | "invalid" | "too-old" | "not-member" | "raid-time" | "other";
+export interface GroupPostResult { status: "posted" | "refused"; groupId?: string; /** An open raid instead of a group. */ raidId?: string; channelId?: string; lang?: string; title?: string; code?: GroupPostCode; message?: string; at: string }
 
 export interface GroupPostJob {
   requestId: string; memberId: string; character: string; at: string;
   dungeon: string; levels?: string; when?: string; roles?: RaidRole[]; role?: RaidRole; note?: string; /** PvP only: how many players. */ size?: number;
+  /** An open raid only (`dungeon` is "raid-<preset>"). */ day?: string; loot?: string;
   /** Filled in by the job once it has run (the request is never applied twice). */
   result?: GroupPostResult;
 }
@@ -191,7 +193,8 @@ export function planGroupPosts(posts: readonly AddonGroupPost[], characters: rea
     out.push({
       requestId: post.id, memberId: character.memberId, character: character.name, at: post.at.toISOString(), dungeon: post.dungeon,
       ...(post.levels ? { levels: post.levels } : {}), ...(post.when ? { when: post.when } : {}),
-      ...(post.roles.length ? { roles: [...new Set(post.roles)] } : {}), ...(post.role ? { role: post.role } : {}), ...(post.note ? { note: post.note } : {}), ...(post.size ? { size: post.size } : {})
+      ...(post.roles.length ? { roles: [...new Set(post.roles)] } : {}), ...(post.role ? { role: post.role } : {}), ...(post.note ? { note: post.note } : {}), ...(post.size ? { size: post.size } : {}),
+      ...(post.day ? { day: post.day } : {}), ...(post.loot ? { loot: post.loot } : {})
     });
   }
   return out;
@@ -259,7 +262,14 @@ export interface GroupPostDeps {
   create: (discordUserId: string, body: Record<string, unknown>) => Promise<{ status: "ok"; groupId: string; channelId: string; lang: string; title: string } | { status: "invalid" } | { status: "gone" } | { status: "refused"; message: string }>;
   /** Posts the group in Discord as the Discord form does (commands/dungeon-group.ts postGroup); throws to retry the job. */
   post: (groupId: string, channelId: string, leaderDiscordId: string, lang: string) => Promise<void>;
+  /** An open raid (open-raid-post.ts postOpenRaidFor, with the member's raid leader role checked in Discord). */
+  raid: (discordUserId: string, body: Record<string, unknown>) => Promise<OpenRaidOutcome>;
+  /** Draws the raid's sign-up post; throws to retry the job. */
+  postRaid: (raidId: string) => Promise<void>;
 }
+
+/** "raid-barrow" from the addon's form: the raid's preset id, or null for a group. */
+export const raidOfPost = (dungeon: string): string | null => /^raid-[a-z0-9-]{1,15}$/.test(dungeon) ? dungeon.slice(5) : null;
 
 /**
  * Runs one GROUP_POST job: creates the group once (the answer is saved in the job before anything is posted), then posts it in
@@ -271,11 +281,19 @@ export async function runGroupPost(db: PostDb, guildId: string, guildDiscordId: 
   if (!result) {
     const refused = (code: GroupPostCode, message: string): GroupPostResult => ({ status: "refused", code, message: message.slice(0, 200), at: now.toISOString() });
     const lang = (await db.guildSettings.findUnique({ where: { guildId }, select: { language: true } }))?.language ?? "en";
-    const body = groupPostBody(job, guildDiscordId, lang);
+    const raid = raidOfPost(job.dungeon);
+    const body = raid ? { guildDiscordId, raid, day: job.day, time: job.when, loot: job.loot, note: job.note } : groupPostBody(job, guildDiscordId, lang);
     if (!member || member.guildId !== guildId) result = refused("not-member", "You are not an active member of this server.");
     else if (new Date(job.at).getTime() < now.getTime() - GROUP_POST_MAX_AGE_MS) result = refused("too-old", "This request is too old: post it again.");
     else if (!body) result = refused("invalid", "Pick a dungeon, or name it in the note.");
-    else {
+    else if (raid) {
+      const outcome = await deps.raid(member.discordUserId, body);
+      result = outcome.status === "ok" ? { status: "posted", raidId: outcome.raid.id, title: outcome.raid.title.slice(0, 80), at: now.toISOString() }
+        : outcome.status === "gone" ? refused("not-member", "You are not an active member of this server.")
+        // Nobody is there to answer "morning or evening?": the addon's form writes the hour whole, so this is only a hand-typed one.
+        : outcome.status === "ask" ? refused("raid-time", "Morning or evening? Type 8pm or 20:00.")
+        : refused(outcome.code === "time" ? "raid-time" : "other", outcome.message);
+    } else {
       const outcome = await deps.create(member.discordUserId, body);
       result = outcome.status === "ok" ? { status: "posted", groupId: outcome.groupId, channelId: outcome.channelId, lang: outcome.lang, title: outcome.title.slice(0, 80), at: now.toISOString() }
         : outcome.status === "refused" ? refused(groupPostCode(outcome.message), outcome.message)
@@ -286,6 +304,7 @@ export async function runGroupPost(db: PostDb, guildId: string, guildDiscordId: 
     await db.discordJob.update({ where: { id: jobId }, data: { payload: JSON.parse(JSON.stringify({ ...job, result })) } });
     markGuildChanged(guildId);
   }
+  if (result.status === "posted" && result.raidId) await deps.postRaid(result.raidId);
   if (result.status === "posted" && result.groupId && result.channelId && member) {
     const group = await db.dungeonGroup.findUnique({ where: { id: result.groupId }, select: { status: true, signupMessageId: true } });
     if (group && group.status !== "CLOSED" && !group.signupMessageId) await deps.post(result.groupId, result.channelId, member.discordUserId, result.lang ?? "en");

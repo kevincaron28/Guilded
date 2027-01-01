@@ -11,7 +11,8 @@ import { corePrivateChannel } from "../services/core-privacy.js";
 import { createCoreOneOffRaid } from "../services/core-weekly-raids.js";
 import { FINDER_RAID_PREFIX } from "../services/dungeon-guide.js";
 import { MemberAnswerError } from "../services/member-answer.js";
-import { DEFAULT_OPEN_RAID_LOOT, OPEN_RAID_LOOT, isOpenRaidLoot, lootLabel } from "../services/open-raid.js";
+import { DEFAULT_OPEN_RAID_LOOT, OPEN_RAID_LOOT, lootLabel } from "../services/open-raid.js";
+import { createOpenRaid } from "../services/open-raid-post.js";
 import { raidPresetLabel, raidPresetsForEdition } from "../services/raid-presets.js";
 import { privateRaidNote } from "../services/raid-recruit.js";
 import { discordWhen, whenOf, type When } from "../services/raid-time.js";
@@ -167,22 +168,13 @@ export async function handleFinderRaidModal(interaction: ModalSubmitInteraction)
 }
 
 interface RaidInput { guildId: string; preset: { id: string; name: string; raidSize: number }; when: When; note: string; lang: Lang }
-const raidName = (preset: RaidInput["preset"], lang: Lang) => preset.id.startsWith("group") ? pick(lang, `${preset.raidSize}-player raid`, `Raid à ${preset.raidSize} joueurs`) : preset.name;
 
 async function postOpenRaid(interaction: ModalSubmitInteraction, discordGuild: DiscordGuild, loot: string, input: RaidInput): Promise<string> {
-  const { guildId, lang } = input, scheduledAt = input.when.start;
+  const { guildId, lang } = input;
   // As /raid open: on a server with several in-game guilds, only that guild's members.
   const context = await requireGuildContext(interaction);
   if (!context) return pick(lang, "This only works inside the server.", "Ça ne marche que dans le serveur.");
-  const title = raidName(input.preset, lang);
-  // Two quick presses of Submit, or the same form sent twice, never post the raid twice.
-  if (await prisma.raid.findFirst({ where: { guildId, open: true, createdBy: interaction.user.id, scheduledAt, title, status: "PLANNED", isTest: false }, select: { id: true } })) {
-    throw new MemberAnswerError(pick(lang, "You already posted this raid for that time.", "Tu as déjà publié ce raid à cette heure."));
-  }
-  const raid = await createRaidService(prisma).create({
-    guildId, title, scheduledAt, plannedEndAt: input.when.end, createdBy: interaction.user.id, open: true, preset: input.preset.id, leaderMemberId: context.memberId,
-    lootMethod: isOpenRaidLoot(loot) ? loot : DEFAULT_OPEN_RAID_LOOT, ...(isOpenRaidLoot(loot) ? {} : { lootDefault: true }), ...(input.note ? { description: input.note } : {})
-  });
+  const raid = await createOpenRaid(prisma, createRaidService(prisma), { guildId, memberId: context.memberId, userId: interaction.user.id, preset: input.preset, when: input.when, loot, note: input.note, lang });
   await syncSignupEmbed(discordGuild, guildId, raid.id);
   const settings = await guildService.getSettings(guildId);
   return [`✅ **${raid.title}** · ${discordWhen(whenOf(raid), lang)}`, await openRaidPostNote(discordGuild, raid.id, settings?.raidSignupChannelId, lang),

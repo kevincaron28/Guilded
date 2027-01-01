@@ -168,10 +168,13 @@ const apiMethods = new Map([
   ["/api/v1/me/polls/create", ["POST"]],
   ["/api/v1/me/polls/close", ["POST"]],
   ["/api/v1/me/apply-form", ["GET"]],
+  ["/api/v1/me/gank-log", ["GET"]],
+  ["/api/v1/me/guild-health", ["GET"]],
   ["/api/v1/me/applications", ["GET"]],
   ["/api/v1/me/apply", ["POST"]],
   ["/api/v1/me/applications/decide", ["POST"]],
   ["/api/v1/me/raid-prep", ["GET"]],
+  ["/api/v1/me/raid-supplies", ["GET", "POST"]],
   ["/api/v1/me/attunement", ["POST"]],
   ["/api/v1/me/world-buff", ["POST"]],
   ["/api/v1/me/announcements", ["GET", "POST"]],
@@ -180,6 +183,7 @@ const apiMethods = new Map([
   ["/api/v1/me/announcements/edit", ["POST"]],
   // Guilded 10.1: the member's next raid for their Discord status; officers' server switch.
   ["/api/v1/me/raid-status", ["GET", "POST"]],
+  ["/api/v1/me/open-raid", ["GET", "POST"]],
   // Phone app: am I a supporter (supporters see no ad banner in the app either).
   ["/api/v1/me/supporter", ["GET"]],
   // Phone app: the Daily Dungeon Run (today's seed, my run and the guild's boards; a run's picks).

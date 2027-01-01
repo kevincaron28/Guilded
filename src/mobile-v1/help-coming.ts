@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { MobileRoute } from "./types.js";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { CALL_ACTIVE_MINUTES } from "../services/guild-map.js";
+import { gankLogFor } from "../services/mobile-reports.js";
 import type { NoticeAlert } from "../services/mobile-alerts.js";
 
 // Phone page review 10 (22 Dec 2026, Kevin: "All 6"): "I'm coming" on a guildmate's call for help (Guild > Map). One push to the
@@ -42,6 +43,14 @@ export async function helpComingFor(database: Db, discordUserId: string, input: 
 }
 
 export const routes: MobileRoute[] = [
+  {
+    // The week's calls for help and world PvP deaths, and the guild's enemy list.
+    method: "GET", path: "/api/v1/me/gank-log",
+    async handle(context) {
+      const answer = await gankLogFor(context.prisma, context.discordUserId, context.url.searchParams.get("guild"), context.allows);
+      if (answer) context.ok(answer); else context.fail(404, "You are not an active member of that guild.");
+    }
+  },
   {
     method: "POST", path: "/api/v1/me/map/coming",
     async handle(context) {

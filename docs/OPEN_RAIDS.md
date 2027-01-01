@@ -48,7 +48,11 @@ open raids available for members also to create". `src/commands/finder-raid.ts`.
 - **Attendance:** members' open raids no longer count in the merit attendance rate (loot priority), so skipping one costs nobody. A guild
   with open raids only keeps counting them. The officers' attendance record and the community points stay as below.
 - A server that switched the merged finder off keeps its one-click dungeon form; raids are posted there with `/raid open`.
-- **Phone and addon:** no change needed. These raids show on their raid pages like any other (the group pages list 5-player and PvP groups).
+- **From the phone** (1 January 2027): Guild > Raids > **Post an open raid**, for every member: the raid, the day, the hours with an optional end,
+  the loot and a note. `GET`/`POST /api/v1/me/open-raid` (`src/mobile-v1/open-raid.ts`), with the same rules and the same morning-or-evening
+  question. Core raids are not offered there: they stay with the people who run a core, in Discord.
+- **From the addon:** the bot takes an open raid in the group post the addon already sends (`dungeon = "raid-barrow"`, `day`,
+  `when`, `loot`, `note`; `raidOfPost` in `src/services/finder-addon.ts`). All three places make the raid in `src/services/open-raid-post.ts`.
 
 ## Voice channel and Discord event
 

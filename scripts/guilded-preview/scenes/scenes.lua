@@ -94,6 +94,13 @@ scene("page-versions-heard", page("Officer tools", function()
   NS.addonCheck.ask(); NS.addonCheck.draw(); NS.addonVersion = real
 end))
 scene("page-versions-back", page("Officer tools", function() press("Back") end))
+-- Home for a member whose PC has no Windows app and no data from Discord yet.
+scene("page-home-no-app", page("Home", function()
+  NS.companionLink.needed = function() return true end
+  NS.verifyStatus = function() return {} end
+  NS.standingsFreshness = function() return nil end
+  NS.openToolsPage("Me"); NS.openToolsPage("Home")
+end))
 -- The whole guild with raids this PC recorded: the Last raid column and the page buttons.
 scene("page-standings-guild", page("Standings", function()
   local db = NS.getDb()

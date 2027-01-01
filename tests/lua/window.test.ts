@@ -567,6 +567,23 @@ describe("the tools window (sidebar and Home page)", () => {
     expect(s.run(`return NS.windowState().syncStatus`)).toContain("Everything is saved");
   });
 
+  it("Home tells a member without the Windows app what works in the game at once, and only pages they have", () => {
+    const s = openWindow(5);
+    s.run(`NS.companionLink = { needed = function() return NEEDED ~= false end }; NS.windowState().selectTabByName("Home")`);
+    const now = () => { s.run(`NS.windowState().selectTabByName("Me"); NS.windowState().selectTabByName("Home")`); return homeText(s, "homeNow"); };
+    expect(now()).toContain("Ready in the game now, without the Windows app:");
+    expect(now()).toContain("- My character: your gear check and attunements.");
+    expect(now()).toContain("With the free Windows app:");
+    expect(now()).not.toContain("Standings: none received yet");
+    // A page that is not listed is not named.
+    s.run(`for _, t in ipairs(NS.windowState().tabs) do if t.name == "Crafting" then t.available = function() return false end end end`);
+    expect(now()).not.toContain("Crafting:");
+    // With the app, nothing but the one line on the standings.
+    s.run(`NEEDED = false`);
+    expect(now()).toContain("Standings: none received yet");
+    expect(now()).not.toContain("Ready in the game now");
+  });
+
   it("Home shows the standing when Discord has sent it, and unsent changes when something happened", () => {
     const s = openWindow(1);
     s.run(`

@@ -112,7 +112,7 @@ L’onglet **Guilded** de la recherche de donjons présente vos runs récents, v
 
 Vous voulez seulement les donjons ? **Guilded Dungeons** est un addon indépendant, sans guilde requise. Connectez-vous avec Discord dans le compagnon pour synchroniser vos runs terminés et consulter votre profil public.
 
-[Configuration et dépannage des donjons](../docs/DUNGEONS_GUIDE.html#fr) · [Profils des joueurs](/players/?lang=fr)
+[Configuration et dépannage des donjons](/guide/dungeons/?lang=fr) · [Profils des joueurs](/players/?lang=fr)
 
 ## Recrutement et places de raid
 

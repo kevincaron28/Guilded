@@ -42,4 +42,6 @@ avec une écriture inverse. Ne supprimez jamais les fichiers sauvegardés pour c
 **Pouvons-nous utiliser des réserves à la place ?** Oui. Un officier ouvre les réserves avec `/guilded reserve open`;
 les membres réservent en jeu, avec `/loot reserve` sur Discord ou dans l’application mobile. Voir la [Soirée de raid](/guide/raid-night/?lang=fr).
 
+Ces mots sont nouveaux pour vous ? [Les mots de Guilded](/guide/words/?lang=fr) explique chacun.
+
 Ensuite : [Soirée de raid](/guide/raid-night/?lang=fr) · [Guide des officiers](/guide/officers/?lang=fr) · [Toutes les commandes](/reference/?lang=fr)

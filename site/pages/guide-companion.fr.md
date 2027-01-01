@@ -2,10 +2,14 @@
 
 # Le compagnon Windows
 
-Le compagnon est facultatif : l’addon fonctionne seul, et vos donjons et vos duels peuvent arriver aux
+Le compagnon est une petite application Windows qui **synchronise** pour vous : il prend ce que l’addon a enregistré sur votre PC et
+l’envoie au Discord de votre guilde et à ce site. WoW n’enregistre ces données que si vous tapez `/reload` ou vous déconnectez :
+c’est donc à ce moment qu’une synchronisation se fait.
+
+Il est facultatif : l’addon fonctionne seul, et vos donjons et vos duels peuvent arriver aux
 classements par le compagnon d’un autre joueur. C’est la façon la plus rapide de lier vos personnages
 à Discord (sans lui, envoyez au bot Guilded le nom complet de votre personnage en message privé), et
-il se synchronise tout seul. Il est gratuit, pour Windows 10 et 11.
+il n’y a aucun bouton à presser. Il est gratuit, pour Windows 10 et 11.
 
 ## L’installer
 
@@ -55,4 +59,5 @@ pouvez changer la réponse dans **Avancé → Comptes WoW**.
 ## Ensuite
 
 - [Lier votre personnage](/guide/link-character/?lang=fr)
+- [Les mots de Guilded](/guide/words/?lang=fr)
 - [Dépannage](/guide/troubleshooting/?lang=fr) · [Installer l’addon à la main](/guide/install/?lang=fr)

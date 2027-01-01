@@ -52,7 +52,7 @@ export function appScoring(t: T, lang: "en" | "fr", rules: BracketedRules, names
     formula: scoreFormula(t, lang, rules), scale: { min: SCORE_MIN, target: SCORE_ON_TARGET, max: SCORE_MAX }, steps: scoreStepRows(t, rules).map(([label, points]) => ({ label, points })),
     example: example && { runId: example.run.runId, dungeon: names.run(example.run), points: example.points, pace: paceWords(t, example.basis), durationSec: example.run.durationSec, targetSec: example.basis.targetSec },
     season,
-    best: rules.brackets.map((b) => `${names.bracket(b.key)}${lang === "fr" ? " :" : ":"} ${t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}`),
+    best: rules.brackets.map((b) => `${names.bracket(b.key)}${lang === "fr" ? " :" : ":"} ${t(`your best ${b.bestCount} routes count`, `tes ${b.bestCount} meilleurs parcours comptent`)}`),
     targets: [...rules.brackets].reverse().flatMap((b) => {
       const dungeons = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && rules.routeBracket[r.dungeonKey] === b.key)
         .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))

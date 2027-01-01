@@ -17,15 +17,21 @@ const run = (id: string, sec: number, players: ReturnType<typeof P>[], at = NOW)
 const twice = run("twice", 1400, [P("Nø Ðøubt"), P("Nø øubt", { className: null, role: null, level: null, minLevel: null }), ...four]);
 const capital = run("capital", 1500, [P("Nø Ubt"), ...four], new Date(NOW.getTime() - 86_400_000));
 const runs = [twice, capital];
+// As the live site stores it: no run holds the whole name, only its two cut spellings.
+const both = run("both", 1450, [P("Nø ubt"), P("Nø øubt", { className: null, role: null, level: null, minLevel: null }), ...four], new Date(NOW.getTime() - 2 * 86_400_000));
+let stored = runs;
 
 const database = {
   publicProfileHidden: { findMany: async () => [] },
   character: { findMany: async () => [] },
   webCharacter: { findMany: async () => [] },
-  deviceCharacter: { findMany: async () => [{ name: "Nø Ðøubt", displayName: null }] },
+  deviceCharacter: { findMany: async () => [{ name: "Nø Ðøubt", displayName: null }, { name: "ÐPied Poule", displayName: null }] },
   guildRosterEntry: { findMany: async () => [{ name: "Nø øubt" }] },
   publicRun: {
-    findMany: async () => runs.map(row), findFirst: async (args: { where: { id: string } }) => runs.filter((r) => r.runId === args.where.id).map(row)[0] ?? null
+    findMany: async (args: { where?: { players?: { some: { OR: { character: { equals?: string; startsWith?: string } }[] } } } }) => {
+      const names = args.where?.players?.some.OR.map((n) => n.character);
+      return stored.filter((r) => !names || r.players.some((p) => names.some((n) => n.equals?.toLowerCase() === p.character.toLowerCase() || (n.startsWith && p.character.toLowerCase().startsWith(n.startsWith.toLowerCase()))))).map(row);
+    }, findFirst: async (args: { where: { id: string } }) => stored.filter((r) => r.runId === args.where.id).map(row)[0] ?? null
   },
   guildSettings: { findMany: async () => [] },
   publicRunPlayer: { findMany: async () => [] }
@@ -41,7 +47,7 @@ async function page(path: string): Promise<WebResponse> {
 }
 
 describe("names in a run's party", () => {
-  beforeEach(() => clearLeaderboardCaches());
+  beforeEach(() => { stored = runs; clearLeaderboardCaches(); });
 
   it("the run page lists and counts one player once, in both languages", async () => {
     for (const lang of ["en", "fr"]) {
@@ -64,6 +70,22 @@ describe("names in a run's party", () => {
     const boards = dungeonBoards(await store().runs({ from: null, to: null }), publicRules(), "en");
     for (const fastest of boards.flatMap((board) => board.fastest)) expect(fastest.players.map((p) => p.name).filter((name) => name.startsWith("Nø"))).toEqual(["Nø Ðøubt"]);
     expect(boards[0]!.fastest[0]!.players).toHaveLength(5);
+  });
+
+  it("the whole name's own address shows the player's runs, and so does Follow", async () => {
+    stored = [both, capital];
+    for (const lang of ["en", "fr"]) {
+      const whole = await page(`/leaderboards/character/${encodeURIComponent("Nø Ðøubt")}?lang=${lang}`), cut = await page(`/leaderboards/character/${encodeURIComponent("Nø Ubt")}?lang=${lang}`);
+      for (const res of [whole, cut]) {
+        expect(res.status).toBe(200);
+        expect(String(res.body)).toContain("Nø Ðøubt</h1>");
+        expect(String(res.body)).toContain("/leaderboards/run/capital");
+        expect(String(res.body)).toContain("/leaderboards/run/both");
+        expect(String(res.body)).not.toMatch(/No public run yet|Aucun essai public</);
+      }
+    }
+    // A name nobody vouches for never opens somebody else's runs.
+    expect(String((await page(`/leaderboards/character/${encodeURIComponent("ÐPied Poule")}`)).body)).not.toContain("/leaderboards/run/");
   });
 
   it("no score, rank or key moves", async () => {

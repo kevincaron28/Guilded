@@ -17,6 +17,7 @@ import {
   StringSelectMenuBuilder,
   type ChatInputCommandInteraction,
   type Guild as DiscordGuild,
+  type GuildBasedChannel,
   type GuildMember,
   type MessageComponentInteraction,
   OverwriteType,
@@ -59,7 +60,7 @@ import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { LITE_SETUP_STEPS } from "./lite.js";
-import { FINISH_SETUP_PREFIX, finishSetupLabel, missingSetupPermissions, STORE_URL, welcomeNewServer, type HalfSetup } from "../services/setup-welcome.js";
+import { cantPostLine, FINISH_SETUP_PREFIX, finishSetupLabel, missingSetupPermissions, STORE_URL, welcomeNewServer, type HalfSetup } from "../services/setup-welcome.js";
 import { COMPANION_DOWNLOAD_URL } from "../services/companion-download.js";
 import { boardTagNames, postBoardGuide } from "./craft-board.js";
 import { ensureRaceBoard, RACE_CHANNEL_NAMES } from "../services/race-board.js";
@@ -150,6 +151,8 @@ const TIMEZONES: [string, string][] = [
 // Facts about the server, for the checklist
 // ---------------------------------------------------------------------
 
+const POSTING = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks];
+
 async function channelFact(guild: DiscordGuild, channelId: string | null | undefined): Promise<ChannelFact | null> {
   if (!channelId) return null;
   // A channel Discord says is gone counts as not set; any other failure keeps the old "can't see it" fact.
@@ -162,7 +165,7 @@ async function channelFact(guild: DiscordGuild, channelId: string | null | undef
   return {
     name: channel.name,
     exists: true,
-    botCanPost: !!perms?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])
+    botCanPost: !!perms?.has(POSTING)
   };
 }
 
@@ -268,7 +271,21 @@ function permissionWarning(guild: DiscordGuild, lang: Lang): string[] {
 /** What every server needs, as the checklist names it: the four officer roles and these three channels. */
 const REQUIRED_CHANNELS: [ChannelField, string][] = [["notifyChannelId", "Announcements channel"], ["raidSignupChannelId", "Raid signups channel"], ["logChannelId", "Officer log channel"]];
 
-/** A setup that was started but stopped halfway: what is still missing. Null when nothing is, or when nothing was started. */
+/** A required channel as Discord shows it: usable, not there, or there but closed to the bot's role (`cantPost`, with its name when the bot sees it). Throws when Discord can't answer. */
+async function requiredChannel(guild: DiscordGuild, id: string | null): Promise<"ok" | "missing" | { cantPost: string | null }> {
+  if (!id || await channelIsGone(guild, id)) return "missing";
+  let channel: GuildBasedChannel | null;
+  try { channel = await guild.channels.fetch(id); }
+  catch (error) {
+    if (Number((error as { code?: unknown } | null)?.code) === 50001) return { cantPost: null };
+    throw error;
+  }
+  if (!channel) return "missing";
+  const me = guild.members.me ?? await guild.members.fetchMe();
+  return channel.permissionsFor(me)?.has(POSTING) ? "ok" : { cantPost: channel.name };
+}
+
+/** What the setup still lacks: nothing at all set up (`untouched`), stopped halfway, or a channel the bot can't post in. Null when it is complete. */
 export async function unfinishedSetup(guild: DiscordGuild, settings: GuildSettings): Promise<HalfSetup | null> {
   const lang = asLang(settings.language);
   const rolesMissing = () => REQUIRED_ROLES.some((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role)));
@@ -278,12 +295,15 @@ export async function unfinishedSetup(guild: DiscordGuild, settings: GuildSettin
   if (rolesMissing()) {
     missing.push(tx(lang, "Permission roles (Guild Master, Officer, Raid Leader, DKP Officer)"));
   }
+  const cantPost: string[] = [];
   for (const [field, label] of REQUIRED_CHANNELS) {
-    const id = settings[field];
-    if (!id || await channelIsGone(guild, id)) missing.push(tx(lang, label));
+    const state = await requiredChannel(guild, settings[field]);
+    if (state === "missing") missing.push(tx(lang, label));
+    else if (state !== "ok") cantPost.push(state.cantPost ? `${tx(lang, label)} (#${state.cantPost})` : tx(lang, label));
   }
-  if (!missing.length || missing.length > REQUIRED_CHANNELS.length) return null;
-  return { lang, missing, logChannelId: settings.logChannelId, timeZone: settings.timezone };
+  if (!missing.length && !cantPost.length) return null;
+  const untouched = missing.length > REQUIRED_CHANNELS.length && !settings.guideChannelId && REQUIRED_CHANNELS.every(([field]) => !settings[field]);
+  return { lang, missing, cantPost, untouched, logChannelId: settings.logChannelId, timeZone: settings.timezone };
 }
 
 /** The same for a server read by its Discord id, for the hourly reminder (services/setup-welcome.ts). Reads only: ensureGuild would empty the leaderboard caches. */
@@ -302,10 +322,12 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
   const components: ActionRowBuilder<ButtonBuilder | ChannelSelectMenuBuilder | RoleSelectMenuBuilder | StringSelectMenuBuilder>[] = [];
 
   if (step === 0) {
-    const half = await unfinishedSetup(guild, settings).catch(() => null);
+    const state = await unfinishedSetup(guild, settings).catch(() => null);
+    const half = state && !state.untouched ? state : null;
     embed.setDescription([
       ...permissionWarning(guild, lang),
-      ...(half ? [T("**Almost ready.** Still missing: {missing}. **⚡ Finish setup** creates only that.", { missing: half.missing.join(", ") }), ""] : []),
+      ...(half?.missing.length ? [T("**Almost ready.** Still missing: {missing}. **⚡ Finish setup** creates only that.", { missing: half.missing.join(", ") }), ""] : []),
+      ...(half?.cantPost.length ? [...half.cantPost.map((channel) => `⚠️ ${cantPostLine(lang, channel)}`), ""] : []),
       "🗣️ **Language / Langue**: English or Français, with the buttons below / avec les boutons ci-dessous.",
       "",
       T("**⚡ Set it all up for me**: the officer roles (you get Guild Master), every {name} channel in tidy categories, read-only boards and the pinned guides. About a minute.", { name: BRAND.name }),
@@ -321,8 +343,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("lang-fr", "Français", lang === "fr" ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
-        ...(half ? [button("finish", finishSetupLabel(lang), ButtonStyle.Success)] : []),
-        button("quick-setup", T("⚡ Set it all up for me"), half ? ButtonStyle.Secondary : ButtonStyle.Success),
+        ...(half?.missing.length ? [button("finish", finishSetupLabel(lang), ButtonStyle.Success)] : []),
+        button("quick-setup", T("⚡ Set it all up for me"), half?.missing.length ? ButtonStyle.Secondary : ButtonStyle.Success),
         button("next", T("Step by step ▶"), ButtonStyle.Primary),
         button("jump-summary", T("Just show me the checklist"))
       )
@@ -1549,8 +1571,9 @@ export async function handleFinishSetup(interaction: ButtonInteraction): Promise
   try {
     const note = await finishSetup(guild, record.id, lang, interaction.user.id).catch((error: unknown) => refusalNote(guild, error, lang));
     const left = await halfSetup(guild).catch(() => null);
-    if (!left) await interaction.message.edit({ components: [] }).catch(() => undefined);
-    const next = left ? tx(lang, "Still missing: {missing}. Fix the line above, then press the button again.", { missing: left.missing.join(", ") })
+    if (!left?.missing.length) await interaction.message.edit({ components: [] }).catch(() => undefined);
+    const next = left?.missing.length ? tx(lang, "Still missing: {missing}. Fix the line above, then press the button again.", { missing: left.missing.join(", ") })
+      : left ? left.cantPost.map((channel) => `⚠️ ${cantPostLine(lang, channel)}`).join("\n")
       : tx(lang, "✅ The basics are ready. `/setup start` on the server has the rest, all optional.");
     await interaction.editReply({ content: `${clip(note, 1990 - next.length)}\n\n${next}`, allowedMentions: { parse: [] } });
   } finally { finishing.delete(guild.id); }

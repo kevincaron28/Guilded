@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy, ROLE_GRADES_BETA, classShare, comparedWith, ROLE_GRADE_RULES } from "../src/services/role-grades.js";
 import { gradeLine, runCardsOf } from "../src/services/dungeon-card.js";
 import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote, betaNote, comparedText } from "../src/services/role-board-web.js";
-import { canDispel, canInterrupt } from "../src/services/class-abilities.js";
+import { canDispel, interruptBy } from "../src/services/class-abilities.js";
 import { roleBoardEmbed } from "../src/commands/role-board.js";
 import { readFileSync } from "node:fs";
 
@@ -388,9 +388,10 @@ describe("(31 December 2026) class in the role grades", () => {
     expect(comparedWith(null)).toBeUndefined();
   });
   it("knows who has an interrupt or a dispel in WoW Forever", () => {
-    expect(["PALADIN", "HUNTER", "DRUID"].map((name) => canInterrupt(name, 60))).toEqual([false, false, false]);
-    expect(["WARRIOR", "ROGUE", "MAGE", "SHAMAN", "WARLOCK", "PRIEST"].map((name) => canInterrupt(name, 60))).toEqual([true, true, true, true, true, true]);
-    expect([canInterrupt("MAGE", 23), canInterrupt("MAGE", 24), canInterrupt("MAGE", null), canInterrupt("Chasseur", 60), canInterrupt(null, 60)]).toEqual([false, true, true, false, true]);
+    expect(["WARRIOR", "ROGUE", "MAGE", "SHAMAN"].map((name) => interruptBy(name, 60))).toEqual(["class", "class", "class", "class"]);
+    expect(["DRUID", "PRIEST", "WARLOCK"].map((name) => interruptBy(name, 60))).toEqual(["some", "some", "some"]); // a talent, or the felhunter
+    expect(["PALADIN", "HUNTER"].map((name) => interruptBy(name, 60))).toEqual(["none", "none"]);
+    expect([interruptBy("MAGE", 23), interruptBy("MAGE", 24), interruptBy("MAGE", null), interruptBy("DRUID", 19), interruptBy("Chasseur", 60), interruptBy(null, 60)]).toEqual(["none", "class", "class", "none", "none", "some"]);
     expect(["PRIEST", "PALADIN", "DRUID", "SHAMAN"].map((name) => canDispel(name, 60))).toEqual([true, true, true, true]);
     expect([canDispel("PRIEST", 13), canDispel("PALADIN", 8)]).toEqual([false, true]);
   });
@@ -403,6 +404,16 @@ describe("(31 December 2026) class in the role grades", () => {
     expect(grades.get(gradeKey("p0", "Tp0"))).toEqual({ grade: 50, of: 25, classOf: 5 });
     expect(grades.get(gradeKey("w0", "Tw0"))!.grade).toBe(45); // the fewest interrupts of the 20 who can
     expect(grades.get(gradeKey("w19", "Tw19"))!.grade).toBe(55);
+  });
+  it("an interrupt only some players of the class have can raise their grade, never lower it", () => {
+    // Warlocks without the felhunter are no longer last on interrupts: with 20 rogues who do interrupt, and equal damage, they stay in the middle.
+    const dps = (ref: string, over: Partial<GradePlayer>): GradeRun => ({ runRef: ref, dungeonKey: "329:service", durationSec: 1800, meterSec: 1200, players: [player({ character: ref, role: "DPS", level: 60, meterDamage: 400_000, ...over })] });
+    const rogues = Array.from({ length: 20 }, (_, i) => dps(`r${i}`, { class: "ROGUE", meterInterrupts: 5 + i }));
+    const grade = (className: string, meterInterrupts: number) => gradeRuns([...rogues, dps("x", { class: className, meterInterrupts })]).get(gradeKey("x", "x"))!.grade;
+    expect(["WARLOCK", "DRUID", "PRIEST", "PALADIN"].map((name) => grade(name, 0))).toEqual([50, 50, 50, 50]);
+    expect(grade("WARRIOR", 0)).toBe(40); // has one and never used it
+    expect(["WARLOCK", "DRUID", "PRIEST"].map((name) => grade(name, 1))).toEqual([50, 50, 50]); // one interrupt is few, and costs nothing
+    expect(["WARLOCK", "DRUID", "PRIEST"].map((name) => grade(name, 30))).toEqual([60, 60, 60]); // the most of the group
   });
   it("interrupts weigh less while few of the group can do them", () => {
     const spread = (warriors: number) => { const grades = gradeRuns([...many(20, "p", () => ({ class: "PALADIN" }), () => ({})), ...many(warriors, "w", (i) => ({ meterInterrupts: i }), () => ({}))]);

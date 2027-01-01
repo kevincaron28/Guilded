@@ -52,11 +52,16 @@ compared with their class, all at once from 20 runs of it; tanks and healers nev
 - **Few runs of a class:** up to 10 runs the class does not count, from 20 only the class does, and in between both places are mixed
   (`classShare`: 15 runs = half and half). The old rule switched at once at 20 runs. In 40 made-up seasons with the class mix of the real
   runs (`npm run grades:class-check -- --sample`), one more run of a class moved a DPS grade of that class by up to 50 points with a switch, and
-  by up to 12 with the mix.
-- **A part the class cannot do** (`src/services/class-abilities.ts`, with sources): paladins, hunters and druids have no interrupt in WoW
+  by up to 15 with the mix.
+- **A part the class cannot do** (`src/services/class-abilities.ts`, with sources): paladins and hunters have no interrupt in WoW
   Forever, and a mage has none below level 24, for example. The part is left out and the others share its weight. Before, they got the
   lowest place on it: at most 90 for a DPS of these classes. All four healing classes have a dispel, but not for the same things (a druid
   removes curses and poisons, a priest magic and diseases), which comparing within the class settles.
+- **An interrupt only some players of the class have** (druid: Feral Charge in bear form, priest: Silence, warlock: the felhunter's Spell Lock): a
+  run does not say who has the talent or which demon was out, so zero interrupts is no fault. The part counts only in a run where they
+  interrupted, and only when it raises the grade: it can help, never hurt. Found by the read-only check on the season's 187 metered clears
+  (31 December 2026): an interrupt in 28 of 182 druid runs, 15 of 92 priest runs and 0 of 83 warlock runs, against 65 to 84% of the warrior,
+  rogue, mage and shaman runs, and 0 of 233 paladin and hunter runs.
 - With fewer than 20 players in the group whose class can interrupt (or dispel), that part weighs less for them too: 5 of them, a quarter.
 - **Stored:** `DungeonRunPlayer.roleGradeClassOf`, the runs of the own class among those compared, counted up to 20 (migration
   20270519120000_role_grade_class). `roleGradeOf` is now always the runs of the role. Both are written by the next regrade after the update.

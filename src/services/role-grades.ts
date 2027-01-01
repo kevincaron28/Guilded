@@ -1,5 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { canDispel, canInterrupt } from "./class-abilities.js";
+import { canDispel, interruptBy } from "./class-abilities.js";
 import { canonicalClass } from "./character-display.js";
 import { ratingDungeonKey } from "./dungeon-rating.js";
 import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-privacy.js";
@@ -25,8 +25,9 @@ import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity 
 // dispels, interrupts, a tank's share of the damage taken, and a DPS player's avoidable damage) are compared with the player's own class in
 // that group. Clear time and the party's deaths do not depend on it and stay with the whole role. The class counts little by little: nothing
 // up to 10 runs of the class, everything from 20, in between a mix of both places, so a grade does not jump when one more run arrives.
-// A part the class cannot do at all (class-abilities.ts: no interrupt for paladins, hunters and druids) is left out and the other parts
-// share its weight, like any part without data; with fewer than 20 players who can do it, it weighs that much less for the others. Below 20
+// A part the class cannot do at all (class-abilities.ts: no interrupt for paladins and hunters) is left out and the other parts
+// share its weight, like any part without data. Where only some players of the class have an interrupt, by a talent or a pet (druids, priests,
+// warlocks), it counts only in a run where they used it and only when it raises the grade: it can help, never hurt. With fewer than 20 players who can do it, it weighs that much less for the others. Below 20
 // in the whole dungeon the grade is an EARLY one (Kevin's pick of 26 December 2026, "Merge, early at 10"): from 10 runs of the whole
 // dungeon, marked ~ wherever it shows, about 10 points off instead of 7, and never counted on a role board. Grades are recomputed every 15 minutes for the current season (they move a little as
 // more runs arrive, like a parse), and the copies of one run in several guilds get the same grade.
@@ -127,8 +128,9 @@ export function gradeMetrics(run: GradeRun, player: GradePlayer): Partial<Record
   const minutes = sec / 60;
   const knownDeaths = run.players.filter((p) => typeof p.deaths === "number");
   const survival = knownDeaths.length ? knownDeaths.reduce((sum, p) => sum + (p.deaths ?? 0), 0) : undefined;
-  // (Version 4) Left out for a class that has no interrupt, or no dispel, at this level.
-  const interrupts = canInterrupt(player.class, player.level) ? { interrupts: (player.meterInterrupts ?? 0) / minutes } : {};
+  // (Version 4) Left out for a class that has no interrupt, or no dispel, at this level; where only some players have an interrupt, without one too.
+  const kicks = interruptBy(player.class, player.level);
+  const interrupts = kicks === "class" || (kicks === "some" && (player.meterInterrupts ?? 0) > 0) ? { interrupts: (player.meterInterrupts ?? 0) / minutes } : {};
   const dispels = canDispel(player.class, player.level) ? { dispels: (player.meterDispels ?? 0) / minutes } : {};
   // Avoidable damage per second, only where the run's meter shows some (see the formula note above).
   const partyAvoidable = run.players.some((p) => typeof p.meterAvoidable === "number" && p.meterAvoidable > 0);
@@ -157,7 +159,7 @@ export function percentileOf(value: number, sorted: readonly number[], lowerBett
   return ((better + (equal - 1) / 2) / (n - 1)) * 100;
 }
 
-interface Entry { key: string; role: GradeRole; deaths: number; metrics: Partial<Record<Metric, number>>; className: string | null; /** Level band first, then the whole dungeon. */ groups: [string, string] }
+interface Entry { key: string; role: GradeRole; deaths: number; metrics: Partial<Record<Metric, number>>; className: string | null; /** Their interrupts count only when they raise the grade. */ bonusKicks: boolean; /** Level band first, then the whole dungeon. */ groups: [string, string] }
 /** One spelling per class, whatever language or case it was sent in; null when not known. */
 const classKey = (className: string | null | undefined): string | null => canonicalClass(className) ?? (className?.trim().toUpperCase() || null);
 
@@ -170,7 +172,7 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
       const role = gradeRole(player.role);
       if (!metrics || !role) continue;
       const base = `${role}|${run.dungeonKey}`;
-      entries.push({ key: gradeKey(run.runRef, player.character), role, deaths: Math.max(0, player.deaths ?? 0), metrics, className: classKey(player.class), groups: [`${base}|${levelBand(player.level)}`, base] });
+      entries.push({ key: gradeKey(run.runRef, player.character), role, deaths: Math.max(0, player.deaths ?? 0), metrics, className: classKey(player.class), bonusKicks: interruptBy(player.class, player.level) === "some", groups: [`${base}|${levelBand(player.level)}`, base] });
     }
   }
   const classGroup = (group: string, className: string) => `${group}||${className}`;
@@ -197,7 +199,7 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
     if (!group) continue;
     const own = entry.className ? classGroup(group, entry.className) : null;
     const weights = rules.weights[entry.role] as Partial<Record<Metric, number>>;
-    let total = 0, weight = 0;
+    let total = 0, weight = 0, bonus: { place: number; part: number } | undefined;
     for (const [metric, share] of Object.entries(weights) as [Metric, number][]) {
       const value = entry.metrics[metric];
       if (value === undefined) continue;
@@ -210,10 +212,12 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
         const mates = sortedOf(own, metric), counts = classShare(mates.length, rules);
         if (counts > 0) place += (percentileOf(value, mates, LOWER_BETTER.has(metric)) - place) * counts;
       }
+      if (metric === "interrupts" && entry.bonusKicks) { bonus = { place, part }; continue; }
       total += place * part;
       weight += part;
     }
     if (weight <= 0) continue;
+    if (bonus && bonus.place > total / weight) { total += bonus.place * bonus.part; weight += bonus.part; }
     const grade = Math.round(Math.min(100, Math.max(0, total / weight - entry.deaths * rules.deathPenalty)));
     out.set(entry.key, { grade, of: size(group), classOf: Math.min(size(own), rules.classFull) });
   }

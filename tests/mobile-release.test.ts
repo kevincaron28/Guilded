@@ -9,7 +9,7 @@ describe("mobile release links", () => {
     const eas = JSON.parse(readFileSync("mobile/eas.json", "utf8"));
     const pinned = eas.cli.version as string;
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
-    const files = ["mobile/package.json", ".github/workflows/mobile-update.yml", ".github/workflows/mobile-store-build.yml", "mobile/README.md",
+    const files = ["mobile/package.json", ".github/workflows/mobile-update.yml", ".github/workflows/mobile-store-build.yml", ".github/workflows/app-update.yml", "mobile/README.md",
       "docs/ANDROID_PLAY_LAUNCH.md", "mobile/store/play-console-checklist.md", "mobile/store/play-console-checklist.fr.md"];
     for (const file of files) {
       const text = readFileSync(file, "utf8");
@@ -66,6 +66,28 @@ describe("mobile release links", () => {
     }
     expect(workflow).toContain("actions/upload-artifact@");
     for (const line of workflow.split("\n").filter(row => /uses: /.test(row))) expect(line, line).toMatch(/@[0-9a-f]{40} # v/);
+  });
+  it("sends an app update only by hand, from main, as the store build plus one counted change", () => {
+    const workflow = readFileSync(".github/workflows/app-update.yml", "utf8").replace(/\r\n/g, "\n");
+    expect(workflow).toMatch(/^on:\n {2}workflow_dispatch:/m);
+    expect(workflow).not.toMatch(/^\s+(push|pull_request|schedule):/m);
+    expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
+    expect(workflow).toContain("default: check");
+    // Guilded's Expo project, and never the game's.
+    const { extra } = JSON.parse(readFileSync("mobile/app.json", "utf8")).expo;
+    expect(workflow).toContain(`PROJECT_ID: ${extra.eas.projectId}`);
+    expect(workflow).not.toContain("APP_VARIANT");
+    // The key reaches one step, and that step does not run for a check.
+    expect(workflow.match(/secrets\./g)).toHaveLength(1);
+    const send = workflow.slice(workflow.indexOf("- name: Send it"));
+    expect(send).toContain("if: inputs.mode != 'check'");
+    expect(send).toContain("RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}");
+    expect(send).toContain('echo "::add-mask::$EXPO_TOKEN"');
+    // Order inside it: look for an earlier update, send, then ask Expo as a phone would.
+    const order = ["update:list --branch production", "already has an update", 'update --channel "$channel"', "expo-runtime-version: $STORE_VERSION"].map((text) => send.indexOf(text));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    for (const line of workflow.split("\n").filter((row) => /uses: /.test(row))) expect(line, line).toMatch(/@[0-9a-f]{40} # v/);
   });
   it("keeps Guilded Clash out of the app unless the build flag asks for it", () => {
     // The game is on hold (owner, 14 November 2026): hidden, not deleted. Only me/MeTab.tsx may reach it, through

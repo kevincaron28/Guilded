@@ -9,13 +9,14 @@ import { isValidTimeZone } from "../services/raid-time.js";
 import { BRAND } from "../brand.js";
 import { config } from "../config.js";
 import { createWclClient, parseGuildRef } from "../integrations/warcraftlogs.js";
-import { ensureBotGuide } from "./setup.js";
+import { ensureBotGuide, setupStepName } from "./setup.js";
 import { channelAccessNote, officerChannelNote } from "../services/channel-access.js";
 import { MemberAnswerError } from "../services/member-answer.js";
 import { selfRoleProblem } from "../services/selfrole.js";
 import { setupErrorNote } from "../services/setup-status.js";
 import { asLang, t } from "../i18n.js";
 import { prisma } from "../database.js";
+import { hostedPilot } from "../hosted-pilot.js";
 import { refreshGuildLoot } from "../services/core-loot.js";
 import { baselineAchievements } from "../services/achievement-announce.js";
 import { ACHIEVEMENT_CATALOGUE_VERSION } from "../services/achievements-catalogue.js";
@@ -136,6 +137,9 @@ const NUMBER_SETTINGS: Record<NumberSetting, { en: string; fr: string; unitEn?: 
   epCompletionBonus: { en: "Full-clear bonus", fr: "Bonus de raid complet", unitEn: " EP", unitFr: " EP" }
 };
 
+/** The /config commands that change what a setup screen changes too, and its step. */
+export const SETUP_STEP: Partial<Record<string, number>> = { welcome: 5, roles: 6, timezone: 7, "weekly-report": 7, "auto-import": 7 };
+
 export async function executeConfig(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);
   if (!context) return;
@@ -172,7 +176,10 @@ export async function executeConfig(interaction: ChatInputCommandInteraction): P
   }
   // Posting a guide or a leaderboard can take longer than the 3 seconds Discord allows for a first answer.
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const answer = (...lines: (string | null | undefined)[]) => interaction.editReply({ content: lines.filter(Boolean).join("\n").slice(0, 2000) });
+  // (OM1) Where the same setting has a button. Guilded Lite's setup has no such steps.
+  const step = hostedPilot.tier(interaction.guildId ?? "") === "lite" ? undefined : SETUP_STEP[subcommand];
+  const inSetup = step === undefined ? null : say(`-# Also in \`/setup start\`, with buttons: ${setupStepName(step, lang)}`, `-# Aussi dans \`/setup start\`, avec des boutons : ${setupStepName(step, lang)}`);
+  const answer = (...lines: (string | null | undefined)[]) => interaction.editReply({ content: [...lines, inSetup].filter(Boolean).join("\n").slice(0, 2000) });
   const save = (data: Parameters<typeof guildService.updateSettings>[1]) => guildService.updateSettings(context.guildId, data);
   // A channel or role deleted in Discord would show as a dead mention: say it is gone.
   const at = (id: string | null | undefined, en: string, fr: string) => !id ? say(en, fr) : interaction.guild?.channels.cache.has(id) ? `<#${id}>` : say("⚠️ deleted, or hidden from me: pick another one", "⚠️ supprimé, ou caché pour moi : choisis-en un autre");

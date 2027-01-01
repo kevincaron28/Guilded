@@ -2,7 +2,7 @@
 //   npm run grades:class-check              this season's runs, from the database. Run on the server (it has the production settings), for
 //                                           example from a fresh copy of the branch: it reads no column the update adds.
 //   npm run grades:class-check -- --sample  a made-up season with the class mix of the real public runs (31 December 2026). No database.
-import { canDispel, canInterrupt } from "../src/services/class-abilities.js";
+import { canDispel, interruptBy } from "../src/services/class-abilities.js";
 import { canonicalClass } from "../src/services/character-display.js";
 import { gradeKey, gradeMetrics, gradeRole, gradeRuns, GRADE_ROLES, levelBand, percentileOf, ROLE_GRADE_RULES, type GradePlayer, type GradeRole, type GradeRun } from "../src/services/role-grades.js";
 
@@ -10,7 +10,7 @@ import { gradeKey, gradeMetrics, gradeRole, gradeRuns, GRADE_ROLES, levelBand, p
 export function gradeRunsV3(runs: readonly GradeRun[]): Map<string, { grade: number; of: number }> {
   const lower = new Set(["survival", "time", "avoidable"]);
   const entries = runs.flatMap((run) => run.players.flatMap((player) => {
-    const role = gradeRole(player.role), metrics = gradeMetrics(run, { ...player, class: null }); // no class: every part counts, as before
+    const role = gradeRole(player.role), metrics = gradeMetrics(run, { ...player, class: "WARRIOR", level: 60 }); // a class with an interrupt: every part counts, as before
     if (!role || !metrics) return [];
     const base = `${role}|${run.dungeonKey}`, band = `${base}|${levelBand(player.level)}`;
     return [{ key: gradeKey(run.runRef, player.character), role, deaths: Math.max(0, player.deaths ?? 0), metrics: metrics as Record<string, number | undefined>, groups: role === "DPS" && player.class ? [`${band}|${player.class.toUpperCase()}`, band, base] : [band, base] }];
@@ -75,7 +75,7 @@ export function sampleRuns(count: number, seed: number, dungeonKey = "329:servic
   const pick = (role: GradeRole) => { const mix = Object.entries(MIX[role]); let left = next() * mix.reduce((sum, [, n]) => sum + n, 0); return mix.find(([, n]) => (left -= n) < 0)?.[0] ?? mix[0]![0]; };
   return Array.from({ length: count }, (_, i) => {
     const pace = around(0.35), durationSec = Math.round(2400 * pace), meterSec = Math.round(durationSec * 0.6), deaths = Math.floor(next() * 3);
-    const kicks = (name: string, most: number) => canInterrupt(name, 60) ? Math.floor(next() * most) : 0;
+    const kicks = (name: string, most: number) => interruptBy(name, 60) === "class" || (interruptBy(name, 60) === "some" && next() < 0.15) ? Math.floor(next() * most) : 0;
     const base = { deaths: 0, presentSec: durationSec, level: 60, meterDamage: null, meterHealing: null, meterTaken: null, meterInterrupts: 0, meterDispels: 0 };
     const tank = pick("TANK"), healer = pick("HEALER"), party = 1_500_000 * around(0.4);
     const share = TAKEN[tank]! * around(0.2);
@@ -143,8 +143,8 @@ async function live(): Promise<void> {
     console.log("Graded runs by role and class, before and after:"); console.table(byClass(runs));
     const used = new Map<string, { runs: number; interrupts: number; dispels: number }>();
     for (const run of runs) for (const p of run.players) { const row = used.get(classOf(p)) ?? { runs: 0, interrupts: 0, dispels: 0 }; row.runs += 1; if (p.meterInterrupts) row.interrupts += 1; if (p.meterDispels) row.dispels += 1; used.set(classOf(p), row); }
-    console.log("Player runs with at least one interrupt or dispel (paladins, hunters and druids should have no interrupts):");
-    console.table([...used].map(([name, row]) => ({ class: name, ...row, "counted as able to interrupt": canInterrupt(name, 60) ? "yes" : "no" })));
+    console.log("Player runs with at least one interrupt or dispel (paladins and hunters should have no interrupts):");
+    console.table([...used].map(([name, row]) => ({ class: name, ...row, "who can interrupt": interruptBy(name, 60) })));
     const after = gradeRuns(runs), before = gradeRunsV3(runs);
     const graded = (grades: ReadonlyMap<string, { grade: number; of: number; classOf?: number }>) => ({ ...database, officialSeason: database.officialSeason, guildSettings: database.guildSettings, publicProfileHidden: database.publicProfileHidden, character: database.character, webCharacter: database.webCharacter, deviceCharacter: database.deviceCharacter,
       dungeonRunPlayer: { findMany: async (args: { where: Record<string, unknown>; select: Record<string, unknown> }) => {

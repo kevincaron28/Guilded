@@ -252,6 +252,7 @@ Seven written plans (website guides, two scoring reviews, three money reviews, C
 | DP6 | The dungeon guide and `/help` still say that a run that skips bosses scores less. Season 3 rates it against a shorter target | Static site, bot | On 27 January, the day Season 3 starts |
 | DP7 | Money, waiting: Blizzard's written answer before any paid bot plan (the question is in the plan "How Guilded could earn money"), a second addon site (Wago) at 50 active servers or 1,000 downloads a week, a sponsor, a thank-you page once a first supporter agrees to be named | Kevin | Nothing to build |
 | DP8 | The website's run card names the whole party: it said "5 players" and drew three for every party of four or five, because the list ran out of room. A lone list now continues in a second panel; the character card's recent runs too | Bot pages | Merged 1 January 2027 on Kevin's yes (#2171), shows after the next bot update |
+| DP9 | The website's run page gets the picture Discord posts for a run: the dungeon's painting, the party with role, level and guild, the time beside its target. Discord's own run card is untouched | Bot pages | Built 1 January 2027; the merge and the bot update wait for Kevin's yes |
 
 ## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
 

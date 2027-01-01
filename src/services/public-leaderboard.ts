@@ -49,6 +49,7 @@ import { characterCardHtml } from "./character-card.js";
 import { editionHref } from "../../site/nav.mjs";
 import type { WebContext, WebKit, WebResponse, WebRoute } from "./web-app.js";
 import { classColor, scoreCardResponse, type CardRow, type CardStat } from "./score-card.js";
+import { runPageCard } from "./run-page-card.js";
 import { currentEdition, withEdition } from "./edition-context.js";
 import { gameEditionOf } from "./game-edition.js";
 import { factionOfRace, majorityFaction } from "../../companion/race-faction.mjs";
@@ -2055,36 +2056,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const title = localDungeonName(run, lang);
     const subtitle = `${period ? periodName(ctx, period) : t("Past run", "Ancien donjon")} · ${date(run.endedAt)} UTC`;
     const imagePath = link(`${runPath(id)}/card.png`, lang);
-    if (image) {
-      const target = verdict.score ? routeTargetAt(rules, verdict.score.key, run.endedAt) : undefined;
-      const delta = target ? Math.abs(run.durationSec - target) : 0;
-      const timeNote = run.challenge ? (run.challenge.onTime ? t("Finished in time", "Terminé à temps") : t("Finished over the timer", "Terminé hors délai"))
-        : target ? (run.durationSec <= target ? t(`Target ${time(target)} · ${time(delta)} faster`, `Cible ${time(target)} · ${time(delta)} plus vite`) : t(`Target ${time(target)} · ${time(delta)} slower`, `Cible ${time(target)} · ${time(delta)} plus lent`))
-          : t("No target for this route yet", "Pas encore de cible pour ce parcours");
-      const cardBosses = run.challenge ? null : bossTally(run.instanceId, run.evidence?.encounters);
-      const levels = people.flatMap((p) => p.level ?? []);
-      const levelRange = levels.length ? (Math.min(...levels) === Math.max(...levels) ? `${levels[0]}` : `${Math.min(...levels)}–${Math.max(...levels)}`) : null;
-      const stats: CardStat[] = run.challenge ? [
-        { label: t("Time", "Temps"), value: displayedTime, note: timeNote, accent: run.challenge.onTime ? "green" : "red" },
-        { label: t("Keystone level", "Niveau de clé"), value: `+${run.challenge.level}`, note: run.challenge.onTime ? t("Timed", "À temps") : t("Overtime", "Hors délai") },
-        { label: t("Deaths", "Morts"), value: run.deaths === null ? "?" : String(run.deaths), note: run.deaths === null ? t("Not reported", "Non rapporté") : undefined }
-      ] : [
-        { label: t("Clear time", "Temps de complétion"), value: displayedTime, note: timeNote, accent: target ? (run.durationSec <= target ? "green" : "gold") : "gold" },
-        verdict.score ? { label: t("Run score", "Score de l'essai"), value: String(verdict.score.points), note: t("200 = target pace", "200 = rythme cible") }
-          : { label: t("Run score", "Score de l'essai"), value: "—", note: verdict.reason ?? t("Unrated", "Non classé"), accent: "red" },
-        { label: t("Level bracket", "Tranche de niveaux"), value: (run.bracket ?? "?").replace("-", "–"), note: levelRange ? t(`Party levels ${levelRange}`, `Niveaux du groupe ${levelRange}`) : undefined }
-      ];
-      const roleName = (role: string | null) => role === "TANK" ? t("Tank", "Tank") : role === "HEALER" ? t("Healer", "Soigneur") : role === "DPS" ? t("DPS", "DPS") : null;
-      return scoreCardResponse({ eyebrow: t("Guilded · Dungeons · Run", "Guilded · Donjons · Essai"), title, subtitle, stats,
-        rows: people.map((p) => ({ name: showHiddenMarks(p.displayName || p.character, lang), color: classColor(p.className), sub: p.className ? classLabel(p.className, lang) : undefined, right: roleName(p.role) ?? undefined })),
-        rowsLabel: `${t("Party", "Groupe")} · ${people.length} ${t("players", "joueurs")}`, moreLabel: t("more", "autres"),
-        badges: [
-          ...(cardBosses ? [{ text: t(`Bosses ${cardBosses.killed}/${cardBosses.total}`, `Boss ${cardBosses.killed}/${cardBosses.total}`), tone: cardBosses.killed < cardBosses.total ? "warn" as const : "ok" as const }] : []),
-          ...(!run.challenge && run.deaths !== null ? [{ text: run.deaths === 1 ? t("1 death", "1 mort") : t(`${run.deaths} deaths`, `${run.deaths} morts`), tone: "muted" as const }] : []),
-        ],
-        footer: t("Community report · Provisional targets · Not Blizzard verified · guildedwow.com", "Rapport communautaire · Cibles provisoires · Non vérifié par Blizzard · guildedwow.com")
-      }, ctx.request.method === "HEAD");
-    }
+    if (image) return scoreCardResponse(runPageCard({ run, people, title, time: displayedTime, season: period ? periodName(ctx, period) : t("Past run", "Ancien donjon"),
+      ...(verdict.score ? { score: verdict.score.points, target: routeTargetAt(rules, verdict.score.key, run.endedAt) } : { unrated: unrankedText(ctx, verdict.reason) }) }, lang), ctx.request.method === "HEAD");
     const bosses = run.challenge ? null : bossTally(run.instanceId, run.evidence?.encounters);
     const names = people.filter((p) => !p.hidden).map((p) => p.displayName || p.character);
     const description = t(`${title}: ${run.challenge ? "keystone" : "dungeon"} run cleared in ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ", Unrated"}, ${date(run.endedAt)}${names.length ? `, party of ${people.length}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}. WoW Forever on Guilded.`,

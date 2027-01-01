@@ -53,6 +53,10 @@ describe("names whose first letter was cut off", () => {
     expect(withWholeNames([{ name: "Nø øubt", level: 60 }, { name: "Nø ubt", level: 12 }, { name: "Amy Jones", level: 3 }], book)).toEqual([{ name: "Nø Ðøubt", level: 60 }, { name: "Nø ubt", level: 12 }, { name: "Amy Jones", level: 3 }]);
     expect(withWholeNames([{ name: "Nø øubt" }, { name: "Nø Ðøubt" }], book).map((row) => row.name)).toEqual(["Nø øubt", "Nø Ðøubt"]);
   });
+  it("lists the spellings a whole name may be stored under", () => {
+    expect(book.spellings!("nø ðøubt").sort()).toEqual(["nø ubt", "nø øubt"]);
+    expect(book.spellings!("Amy Jones")).toEqual([]);
+  });
   it("finds the whole name when only an addon reported it", async () => {
     const db = { character: { findMany: async () => [{ name: "Nø øubt", displayName: null }] }, deviceCharacter: { findMany: vi.fn(async () => [{ name: "Nø øubt", displayName: "Nø Ðøubt" }]) } };
     expect((await loadLostLetters(db as never, "forever")).restore("Nø ubt")).toBe("Nø Ðøubt");

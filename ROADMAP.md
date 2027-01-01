@@ -94,23 +94,28 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 ## Leaderboards easier to read — requested 31 December 2026 (Kevin: "The leaderboards website and scoring is a bit hecticle the way everything is layout go page by page on the webisite while researching and suggest upgrades", then "Build all five")
 
-State on 31 December 2026: all five are written and tested on the branch `fix/leaderboards-easier-to-read`. Kevin was sent before and after pictures and said "Merge and go live" (31 December). It goes in and live right after the 10.4.0 release, not before. No score, rank or formula changes, and every old address keeps working.
+State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin: "Merge and go live"), since the bot restart of 6:30 PM Eastern on commit 698a5163. Seen on the live site after it, on a phone and a computer width, in English and French. Pages behind a sign-in were not looked at. No score, rank or formula changes, and every old address keeps working.
 
 | # | Upgrade | State |
 | --- | --- | --- |
-| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Kevin said yes on 31 December; goes live after 10.4.0 |
-| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Kevin said yes on 31 December; goes live after 10.4.0 |
+| 1 | **Explain the score:** one formula, one real run, the target times, and what each run's score means in words (`score-explain.ts`; Season 3's boss rule is one text to change) | Live since 31 December (#2086) |
+| 2 | **Ranking first:** place, name and score side by side at the top of every ranking page, one row of pickers, the other filters and the explanations after (`leaderboard-board.ts`) | Live since 31 December (#2086) |
+| 3 | **Player pages:** open on the score, the place, the runs that count and the easiest next points; gear, talents and stats fold up | Live since 31 December (#2086) |
+| 4 | **Dungeon runs:** each run once, with bosses killed; a tap opens the run; picking a class, role or realm still ranks players | Live since 31 December (#2086) |
+| 5 | **Menu:** five tabs instead of nine; the fifth holds Raids, PvP and duels, Race to 60 and Role grades | Live since 31 December (#2086) |
 
 **On the phone app** (Kevin, 31 December 2026: "make sure this carries over to the mobile application"). The app draws its own leaderboard screens from the bot's JSON, so the website change does not reach it and does not break it.
 
 | # | Part | State |
 | --- | --- | --- |
-| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | in this pull request |
-| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; merge only after the bot is live |
-| 3 | Send it to phones as an update inside app 1.3.1, after Google approves 1.3.1 and after the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+| 1 | The numbers and words the app needs: `/leaderboards/scoring.json`, `/leaderboards/dungeon-runs.json`, and `boards.json?player=&detail=1` (`leaderboard-app-json.ts`). What an installed app asks for is unchanged | Live since 31 December (#2086) |
+| 2 | The same five upgrades on the app's Stats tab and character page (#2094) | built and seen in both languages in the app's web build, not on a phone; waits for Kevin's yes |
+| 3 | Send it to phones as an update inside app 1.3.1, now that Google has approved 1.3.1 and the bot is live. Merging part 2 also updates the iPhone web app at /webapp/ | needs Kevin's own yes |
+
+**Left from the five upgrades** (seen on the live pages, 31 December 2026):
+
+- **Best run per dungeon, on player pages:** the table keeps the shortest run of each dungeon, so a run that stopped after two bosses hides a full, scored one, and only one wing of Stratholme, Dire Maul or Blackrock Spire shows. It was already so before the upgrades. Keep one row per wing, and the best scored run, else the fastest full clear (`src/services/public-leaderboard.ts`, the `best` map of the player page). The score at the top of the page is right.
+- **Race to 60 in French** writes the class in English ("Priest", "Warrior").
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 
@@ -127,8 +132,8 @@ State on 31 December 2026: live (Kevin, 31 December: "Merge and go live"; PR 210
 **Left from these five:**
 
 - **Addon, after 10.4.0:** `capitalized()` in `addon/Guilded/Util.lua` (and its copies in GuildedDuels and GuildedDungeons, and `Core.lua` line 82) takes the first byte of a name, so a first letter such as Ð or É is lost at each pass. It must take the whole first letter. Until then new runs keep arriving with cut names, and the website repairs only what it shows.
-- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done.
-- **Phone app:** the week's top runs print a bare score (`mobile/src/stats/StatsTab.tsx`, `SummaryCard`): add the word "score". The app's public guild page asks for `/g/<name>/guild.json`, which the website answers with 404 because the Worker does not forward that address (`worker/index.mjs`, `guildPage`).
+- **For Kevin:** a character stored under two cut spellings has two rows and two scores ("Nø øubt" and "Nø ubt"). Joining them would change that player's score and place, so it was not done. On the live site the role grades page still prints "Nø ubt" and Race to 60 "Nø øubt"; the PvP and guild pages print the whole name.
+- **Phone app:** the word "score" before the week's top runs, and guild pages that did not open (the Worker now forwards `/g/<name>/guild.json`), are in #2094.
 
 **Smaller fixes from the same review, not started** (numbers kept; the ones built above are marked):
 
@@ -159,10 +164,10 @@ Done: setup and settings on every kind of server (#2070), a new owner's first ev
 
 | Item | What | Size | Status |
 | --- | --- | --- | --- |
-| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Open |
-| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Open |
-| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Open |
-| OM4 | French for the officer lists that still answer partly in English (`/setup system`, `/officer dungeon`, `/lead season`) | Medium | Built 31 December 2026 as a draft pull request; waits for Kevin's yes, then a bot redeploy. What the addon or a companion wrote itself (a refused run's reason, a delivery error) stays in English |
+| OM1 | One place per setting: `/config welcome`, `roles`, `timezone`, `auto-import` and `weekly-report` set the same things as `/setup start`. Keep the commands, and have each answer point to its screen in setup | Small | Built and merged 31 December 2026 with OM2 (#2118); live with the next bot redeploy |
+| OM2 | `/officer reports posts` with nothing typed posts the guild's statistics in the channel instead of showing which automatic posts are on. Show the switches as buttons, then add it to the menu's Server settings | Small | Built 31 December 2026 (`src/commands/post-switches.ts`), with OM1 (#2118) |
+| OM3 | Buttons for what the menu still asks to type: `/lead create`, `/mod warn`, `/lead award-ep`, `/lead epgp reverse` | Medium | Built 31 December 2026 (`src/commands/officer-forms.ts`), with OM1 and OM2 (#2118). `/mod timeout`, `kick` and `ban` stay typed on purpose |
+| OM4 | French for the officer lists that still answer partly in English (`/setup system`, `/officer dungeon`, `/lead season`) | Medium | Built and merged 31 December 2026 (#2119); live with the next bot redeploy. What the addon or a companion wrote itself (a refused run's reason, a delivery error) stays in English |
 | OM5 | The Officer role made by setup has Manage Events only, so an Officer sees `/lead` but not `/officer`, `/mod`, `/config` or `/organize` until an admin allows the role in Integrations. The checklist says so; Discord lets no bot change it | Kevin's choice | Open |
 | OM6 | A walk on a real new Discord server, with the hosted bot, before inviting many guilds: new servers wait for approval first (`HOSTED_GUILD_IDS`) | Small | Needs a new server |
 
@@ -217,7 +222,7 @@ Suggested 10.4.0, "Raid night": what is merged since 10.3.0 (list above), AN1, A
 | NV1 | Raid supplies: for a planned raid, one shared list of the flasks and food the signed-up raiders need, with what the guild bank holds, today's price, who can craft it, and an "I'll bring it" button in game and in Discord. The website's raid preparation page already has a supplies list with pledges (`src/services/raid-planning.ts`). Nothing is bought, traded or sent. The item list stays a data file, because Blizzard may change consumables | Addon, companion, bot, website | Large | Built (24 December): `/guilded supplies`, the Supplies button on raid posts, `src/services/raid-supplies.ts`. The website page keeps its own pledges on the officer's written plan; joining the two is left for later. Merged 24 December (#1942); needs a bot redeploy with a database step, goes out with 10.4.0 |
 | NV2 | Raid recap window in game after the last boss: kills, tries and the best try per boss, who came, loot. The addon already records pulls and kills (`Modules/RaidProgress.lua`). Private until someone presses Share | Addon | Small to medium | Merged 24 December (#1941), goes out with 10.4.0 |
 | NV3 | Officer quick start: a guild leader path in the first-run setup (add the Discord bot, loot rule, first raid night, a line to share with the guild), addon only at first | Addon | Medium | Built on 26 December, #1965 (Kevin, 25 December: "Start all five"): `Modules/LeaderSetup.lua`, `/guilded setup leader`. Waits for Kevin's look in game and his yes; merge after 10.4.0 is out, so it goes in the version after it. Left for later: a mention on the website's command list with the release |
-| NV4 | Fair bench in game: officers see who sat out lately when they fill the raid. The website works it out already (`src/services/bench-rotation.ts`); advice only | Addon, companion | Small to medium | Waits for Kevin's pick |
+| NV4 | Fair bench in game: officers see who sat out lately when they fill the raid. The website works it out already (`src/services/bench-rotation.ts`); advice only | Addon, companion, bot | Small to medium | Built 31 Dec 2026 (the officers' Raid page, under the raid night check; `Modules/FairBench.lua`, `services/fair-bench-addon.ts`): a draft pull request that waits for Kevin's yes. Shows once the bot and the companion have it and a core has finished raids with attendance |
 | NV5 | Addon check on the Officer page: who runs Guilded and who is on an old version. Today it is one chat line, `/guilded peers` | Addon | Small | Waits for Kevin's pick |
 | HC1 | Hardcore page in the addon: the guild's graveyard and longest-alive board, until now only on Discord (`/leaderboard`), same member switch (`/guilded hardcore off`) | Addon | Small to medium | Built 26 December (Kevin: "Start all five"), waits for his look in game and his yes to merge. `Modules/Graveyard.lua`, `/guilded graveyard [sample]`, checks in [docs/HARDCORE_PAGE_CHECKS.md](docs/HARDCORE_PAGE_CHECKS.md). Addon only, no bot or companion change. Meant for 10.5.0, not the 10.4.0 being tested. Partial by nature: a living character shows only when its player runs Guilded, and a death only when a guildmate with Guilded or the game reported it. Left for the bot: Discord keeps one death per character name, so a character made again under the same name is not on its boards |
 | HC2 | Duels to the death (`/makgora`) kept apart from normal duels in Guilded Duels. Needs a look on a real Hardcore character for what the game reports | Addon, bot | Small, once tested | Waits for Kevin's pick |

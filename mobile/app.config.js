@@ -30,7 +30,8 @@ function gameVariant(config) {
       const name = Array.isArray(plugin) ? plugin[0] : plugin;
       if (name === 'react-native-google-mobile-ads') return [name, { ...plugin[1], androidAppId: GAME_ADMOB_APP_ID }];
       if (name === 'expo-splash-screen') return [name, { image: './assets/game/splash.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: GAME.background }];
-      if (name === 'expo-notifications') return [name, { ...plugin[1], enableRemoteNotifications: false }];
+      // the goblin, not Guilded's G, beside a reminder (scripts/gen-one-color-icons.py)
+      if (name === 'expo-notifications') return [name, { ...plugin[1], icon: './assets/game/notification-icon.png', color: '#7b3fe0', enableRemoteNotifications: false }];
       return plugin;
     });
   // Google Play Games Services (11 December 2026, owner): sign-in, achievements, leaderboards and Recall, once the game has

@@ -136,7 +136,7 @@ const comparedOf = (raw: unknown): { compared?: ComparedCount } => {
 /** Who a row's grades compare the player with, in the website's words (role-board-web.ts comparedText). */
 export function comparedText(count: ComparedCount, role: GradeRoleKey, lang: "en" | "fr"): string {
   const fr = lang === "fr", total = count.class + count.mixed + count.role;
-  const label = { class: fr ? "sa classe" : "own class", mixed: fr ? "en partie sa classe" : "partly own class",
+  const label = { class: fr ? "sa classe" : "own class", mixed: fr ? "classe et rôle" : "class and role",
     role: role === "tank" ? (fr ? "tous les tanks" : "all tanks") : role === "healer" ? (fr ? "tous les soigneurs" : "all healers") : fr ? "tous les DPS" : "all DPS" };
   const one = (["class", "mixed", "role"] as const).find((how) => count[how] === total);
   const how = count.class ? "class" : "mixed";

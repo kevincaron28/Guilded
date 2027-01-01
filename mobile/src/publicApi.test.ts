@@ -100,7 +100,7 @@ describe("(10.0) role grade boards", () => {
     expect(byClass).toMatchObject({ classFrom: 10, classFull: 20, players: [{ compared: { class: 2, mixed: 0, role: 1 } }, { name: "Bee" }] });
     expect(byClass.players[1]!.compared).toBeUndefined();
     expect(comparedText({ class: 2, mixed: 0, role: 1 }, "tank", "en")).toBe("vs own class in 2 of 3");
-    expect(comparedText({ class: 0, mixed: 3, role: 0 }, "tank", "fr")).toBe("comparé à : en partie sa classe");
+    expect(comparedText({ class: 0, mixed: 3, role: 0 }, "tank", "fr")).toBe("comparé à : classe et rôle");
     expect(comparedText({ class: 0, mixed: 0, role: 3 }, "healer", "en")).toBe("vs all healers");
     expect([100, 99.5, 96, 80, 60, 30, 3].map(gradeColor)).toEqual(["#e5cc80", "#e268a8", "#ff8000", "#a335ee", "#0070ff", "#1eff00", "#9d9d9d"]);
   });

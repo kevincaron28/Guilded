@@ -31,7 +31,7 @@ export function gradeHtml(grade: RunGrade, t: T): string {
 }
 
 /** (Version 4) Who one grade compares a player with, in two or three words. */
-export const comparedLabel = (how: GradeCompared, role: GradeRole, t: T): string => how === "class" ? t("Own class", "Sa classe") : how === "mixed" ? t("Partly own class", "En partie sa classe")
+export const comparedLabel = (how: GradeCompared, role: GradeRole, t: T): string => how === "class" ? t("Own class", "Sa classe") : how === "mixed" ? t("Class and role", "Classe et rôle")
   : role === "TANK" ? t("All tanks", "Tous les tanks") : role === "HEALER" ? t("All healers", "Tous les soigneurs") : t("All DPS", "Tous les DPS");
 /** The same for an average over several dungeons: one label when they agree, else in how many of them the class counts. */
 export function comparedText(count: ComparedCount | undefined, role: GradeRole, t: T): string {
@@ -40,7 +40,7 @@ export function comparedText(count: ComparedCount | undefined, role: GradeRole, 
   const one = (["class", "mixed", "role"] as const).find((how) => count[how] === total);
   if (!total) return "";
   if (one) return comparedLabel(one, role, t);
-  const how = count.class ? "class" : "mixed";
+  const how = count.class ? "class" : "mixed"; // what counts in the others is the role
   return `${comparedLabel(how, role, t)} ${t("in", "dans")} ${count[how]} ${t("of", "sur")} ${total}`;
 }
 /** The same inside a line of text, where a phone has no room for the column: "vs own class in 2 of 3". */
@@ -48,9 +48,18 @@ const phoneCompared = (count: ComparedCount, role: GradeRole, t: T): string => {
   const text = comparedText(count, role, t);
   return text && `${t("vs", "comparé à :")} ${escapeHtml(text[0]!.toLowerCase() + text.slice(1))}`;
 };
+/** Under a run's party: which players each comparison holds for, so the table stays as narrow as it was. "" when no grade knows it. */
+export function comparedParty(rows: readonly { name: string; role: GradeRole; compared: GradeCompared }[], t: T): string {
+  const groups = new Map<string, string[]>();
+  for (const how of ["class", "mixed", "role"] as const) for (const row of rows) if (row.compared === how) { const label = comparedLabel(how, row.role, t); groups.set(label, [...(groups.get(label) ?? []), row.name]); }
+  return groups.size ? comparedLine([...groups].map(([label, names]) => [label, names.join(", ")]), t) : "";
+}
+/** "Compared with" and its parts on one line, with the note that explains them. */
+export const comparedLine = (parts: readonly (readonly [string, string])[], t: T): string =>
+  `<p class="muted compared-with"><b>${t("Compared with", "Comparé à")}</b><br>${parts.map(([label, what]) => `${escapeHtml(label)}${t(":", " :")} ${escapeHtml(what)}`).join("<br>")}</p><p class="muted">${escapeHtml(comparedNote(t))}</p>`;
 /** What the "Compared with" labels mean, under every table that shows them. */
-export const comparedNote = (t: T) => t(`Compared with: a grade uses your own class once more than ${ROLE_GRADE_RULES.classFrom} runs of it compare in the dungeon, and only your class from ${ROLE_GRADE_RULES.classFull}. Until then it uses everyone in your role.`,
-  `Comparé à : une note utilise votre propre classe dès que plus de ${ROLE_GRADE_RULES.classFrom} de ses parcours se comparent dans le donjon, et seulement votre classe dès ${ROLE_GRADE_RULES.classFull}. D'ici là, elle utilise tous ceux de votre rôle.`);
+export const comparedNote = (t: T) => t(`A grade uses your own class once more than ${ROLE_GRADE_RULES.classFrom} runs of it compare in the dungeon, and only your class from ${ROLE_GRADE_RULES.classFull}. In between it uses your class and your role, and before that everyone in your role.`,
+  `Une note se base sur votre propre classe dès que plus de ${ROLE_GRADE_RULES.classFrom} de ses parcours se comparent dans le donjon, et seulement sur elle dès ${ROLE_GRADE_RULES.classFull}. Entre les deux, elle se base sur votre classe et votre rôle, et avant cela sur tout votre rôle.`);
 
 /** A dungeon's English name from its route key ("329:service", "109"). */
 export const dungeonOfKey = (key: string): string => routeEnglishName(key) ?? instanceEnglishName(Number(key.split(":")[0])) ?? `#${key}`;

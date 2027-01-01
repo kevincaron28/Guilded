@@ -450,7 +450,7 @@ describe("(31 December 2026) class in the role grades", () => {
     expect(old.rows[0]).not.toHaveProperty("compared");
     const t = (text: string) => text;
     expect([comparedText({ class: 0, mixed: 0, role: 3 }, "TANK", t), comparedText({ class: 0, mixed: 0, role: 3 }, "HEALER", t), comparedText({ class: 0, mixed: 2, role: 1 }, "DPS", t), comparedText({ class: 1, mixed: 0, role: 0 }, "DPS", t), comparedText(undefined, "DPS", t)])
-      .toEqual(["All tanks", "All healers", "Partly own class in 2 of 3", "Own class", ""]);
+      .toEqual(["All tanks", "All healers", "Class and role in 2 of 3", "Own class", ""]);
   });
   it("stores how many runs of the class compared, and rewrites a grade that does not have it yet", async () => {
     const rows = many(12, "s", () => ({}), () => ({})).map((row, i) => ({ ...row, instanceId: 329, competitionData: { players: row.players.map((p) => ({ name: p.character, level: 60 })) }, reporters: 1, endedAt: new Date(Date.UTC(2026, 11, 20, i)),

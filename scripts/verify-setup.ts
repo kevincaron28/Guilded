@@ -294,21 +294,24 @@ for (const french of [false, true]) for (const [label, kept, roles] of [
     deferReply: async () => undefined, editReply: async (body: { content: string }) => { answers.push(body.content); }, message: { edit: async () => { throw new Error("kept its button"); } } } as never);
   assert.match(answers.join("\n"), /Manage Roles[^]*Still missing/, answers.join("\n"));
 }
-// A server from before the welcome: nothing set up, or a signups channel closed to the bot. Each owner is told once (31 December 2026).
-for (const french of [false, true]) for (const closed of [false, true]) {
+// A server from before the welcome: nothing set up, a signups channel closed to the bot, or channels deleted since. Each owner is told once (31 December 2026).
+for (const french of [false, true]) for (const state of ["new", "closed", "deleted"] as const) {
+  const closed = state === "closed";
   await clear();
   const discord = server({ channels: closed ? [{ name: "news" }, { name: "raids", hidden: true }, { name: "log" }] : [{ name: "general" }],
     ...(closed ? { roles: ["Guild Master", "Officer", "Raid Leader", "DKP Officer"].map((name) => ({ name })) } : {}) });
   const id = (name: string) => discord.guild.channels.cache.find((channel) => channel.name === name)!.id;
   const record = await guildService.ensureGuild(FAKE_GUILD_ID, "Test");
-  await guildService.updateSettings(record.id, { language: french ? "fr" : "en", ...(closed ? { notifyChannelId: id("news"), raidSignupChannelId: id("raids"), logChannelId: id("log") } : {}) });
+  await guildService.updateSettings(record.id, { language: french ? "fr" : "en", ...(closed ? { notifyChannelId: id("news"), raidSignupChannelId: id("raids"), logChannelId: id("log") } : {}),
+    // Set up once, then its channels and roles were deleted: only the guide channel is still there.
+    ...(state === "deleted" ? { guideChannelId: id("general"), raidSignupChannelId: "900000000000000071", logChannelId: "900000000000000072" } : {}) });
   const seeded = new Date("2026-12-04T17:00:00Z"), noon = new Date("2027-06-01T16:00:00Z");
   await prisma.setupWelcome.create({ data: { discordGuildId: FAKE_GUILD_ID, welcomedAt: seeded, remindedAt: seeded } });
   for (const [hours, sent] of [[0, 1], [1, 0], [24 * 60, 0]] as const) {
-    assert.equal(await runSetupReminders(prisma, discord.client, () => "approved", halfSetup, new Date(noon.getTime() + hours * 3_600_000)), sent, `closed=${closed} after ${hours} h`);
+    assert.equal(await runSetupReminders(prisma, discord.client, () => "approved", halfSetup, new Date(noon.getTime() + hours * 3_600_000)), sent, `${state} after ${hours} h`);
   }
   const reminder = discord.dms.at(-1)!.body as { embeds: { description: string }[]; components: { components: { custom_id: string }[] }[] };
-  if (process.env["SHOW"]) console.log(`[${french ? "fr" : "en"}] closed=${closed}\n${reminder.embeds[0]!.description}\n`);
+  if (process.env["SHOW"]) console.log(`[${french ? "fr" : "en"}] ${state}\n${reminder.embeds[0]!.description}\n`);
   const screen = JSON.stringify((await setup(discord)).last);
   if (closed) {
     assert.match(reminder.embeds[0]!.description, /#raids/); assert.match(screen, /#raids/);
@@ -319,7 +322,7 @@ for (const french of [false, true]) for (const closed of [false, true]) {
   await handleFinishSetup({ customId: reminder.components[0]!.components[0]!.custom_id, client: discord.client, guildId: null, locale: "en-US", user: { id: discord.guild.ownerId },
     deferReply: async () => undefined, editReply: async (body: { content: string }) => { answers.push(body.content); }, message: { edit: async () => undefined } } as never);
   assert.match(answers.join("\n"), /The basics are ready|L'essentiel est prêt/);
-  assert.equal(await halfSetup(discord.guild), null, "one press finishes a server with nothing set up");
+  assert.equal(await halfSetup(discord.guild), null, `${state}: one press finishes it`);
 }
 await clear();
 await prisma.$disconnect();

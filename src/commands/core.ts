@@ -17,6 +17,7 @@ import { setCoreOfficer } from "../services/core-officers.js";
 import { guildService, memberLang, requireGuildContext } from "./context.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
 import { parseWeeklySchedule } from "../services/core-weekly-time.js";
+import { askHalfDay } from "./core-planning.js";
 
 const coreService = createRaidCoreService(prisma);
 
@@ -193,11 +194,15 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   }
 
   if (subcommand === "create") {
-    const schedule = interaction.options.getString("schedule");
+    let schedule = interaction.options.getString("schedule");
     parseWeeklySchedule(schedule ?? "");
     // Discord work (a role, a category, four channels) can take longer than the 3 s reply window.
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const settings = await guildService.getSettings(guildId);
+    if (schedule) {
+      schedule = await askHalfDay(interaction, interaction.user.id, interaction.id, schedule, settings?.language === "fr" ? "fr" : "en");
+      if (schedule === null) { await interaction.editReply({ content: settings?.language === "fr" ? "Aucun core créé : la question a expiré. Relance la commande." : "No core was created: the question expired. Run the command again.", components: [] }); return; }
+    }
     const created0 = await coreService.create(guildId, interaction.options.getString("name", true), interaction.options.getString("description"), schedule,
       { timezone: settings?.timezone ?? "America/Toronto", createdBy: interaction.user.id });
     const realm = interaction.options.getString("realm")?.trim();
@@ -218,7 +223,8 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
         + (!core.weeklySchedule ? say(` Set the automatic schedule in \`/core edit\`, or create a raid with \`/lead create core:${core.name}\`.`, ` Configure l'horaire automatique dans \`/core edit\`, ou crée un raid avec \`/lead create core:${core.name}\`.`) : "")
         + (made?.categoryId ? say(` Its channels are ready${made.chatChannelId ? ` (<#${made.chatChannelId}>)` : ""}.`, ` Ses salons sont prêts${made.chatChannelId ? ` (<#${made.chatChannelId}>)` : ""}.`) : "")
         + (made?.strategyChannelId ? say(` Its officers write the boss plans in <#${made.strategyChannelId}>, which only this core reads.`, ` Ses officiers écrivent les stratégies de boss dans <#${made.strategyChannelId}>, que seul ce core lit.`) : "")
-        + (discord.error ? say(` Its channels could not be made: ${discord.error} It uses the shared channels until then (\`/core edit\` > Create channels & role).`, ` Ses salons n'ont pas pu être créés : ${discord.error} Il utilise les salons communs en attendant (\`/core edit\` > Créer salons et rôle).`) : "")
+        + (discord.error ? say(` Its channels could not be made: ${discord.error} It uses the shared channels until then (\`/core edit\` > Create channels & role).`, ` Ses salons n'ont pas pu être créés : ${discord.error} Il utilise les salons communs en attendant (\`/core edit\` > Créer salons et rôle).`) : ""),
+      components: []
     });
     return;
   }
@@ -345,7 +351,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       const mode = interaction.options.getString("loot_mode");
       if (mode) data["lootMode"] = mode === "DEFAULT" ? null : mode;
     }
-    const schedule = interaction.options.getString("schedule");
+    let schedule = interaction.options.getString("schedule");
     if (schedule !== null) parseWeeklySchedule(schedule);
     const pool = interaction.options.getString("pool");
     if (settings?.coreLootOnly) {
@@ -362,6 +368,10 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       data["separatePool"] = false;
     }
     if (schedule !== null) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (schedule) {
+      schedule = await askHalfDay(interaction, interaction.user.id, interaction.id, schedule, settings?.language === "fr" ? "fr" : "en");
+      if (schedule === null) { await interaction.editReply({ content: settings?.language === "fr" ? "Rien n'a changé : la question a expiré. Relance la commande." : "Nothing changed: the question expired. Run the command again.", components: [] }); return; }
+    }
     // The method goes through the same save as the core card's button, so the card, the raids and the recruiting post follow.
     const lootMode = data["lootMode"] as string | null | undefined;
     delete data["lootMode"];
@@ -384,7 +394,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       : "";
     const content = (lootNote ? `${lootNote}\n\n` : "") + describeRules(effectiveRules(settings, updated), core.name) + note + (schedule !== null
       ? `\n📅 ${updated.weeklySchedule ? `${updated.schedule} (${updated.weeklyTimezone}) — inscriptions des 6 prochains jours, renouvelées automatiquement.` : "Création automatique arrêtée."} Les raids déjà affichés gardent leurs inscriptions; annule-les avec /lead cancel au besoin.` : "");
-    await interaction.editReply({ content: content.slice(0, 2000) });
+    await interaction.editReply({ content: content.slice(0, 2000), components: [] });
     return;
   }
 

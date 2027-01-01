@@ -11,6 +11,7 @@ import { clearLeaderboardCaches, registerLeaderboardCache } from "./leaderboard-
 // What cannot be hidden: a player nobody linked to a Discord user (they never signed in or linked), because the bot has no one to ask.
 // The first-name-only spelling older uploads used ("Kev" for "Kev Caron") is hidden too, so a bare first name on a hidden character's realm
 // is taken for it; a stranger with the same first name on that realm can be hidden by mistake (privacy errs on the hiding side).
+// The same goes for a name whose first letters the addon cut off: a run stored as "Nø ubt" is hidden with "Nø Ðøubt".
 
 /**
  * The longest a toggle takes to show, in minutes, said in the confirmation. The bot drops its memos at once (leaderboards 60 s, hidden set 30 s,
@@ -37,6 +38,14 @@ export const isHiddenKey = (key: string | null | undefined) => !!key && key.star
 const norm = (text: string) => text.trim().toLowerCase();
 const realmNorm = (text: string | null | undefined) => (text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const firstWord = (name: string) => norm(name).split(/\s+/)[0] ?? "";
+/** One pass of the addon's cut over a name (lost-letters.ts): up to 10.4.0 every word that starts with a letter outside ASCII loses it. */
+export const cutFirstLetters = (name: string) => name.split(" ").map((word) => (word.charCodeAt(0) > 127 ? [...word].slice(1).join("") : word)).join(" ");
+/** A name and every spelling the cut may have stored it under ("Nø Ðøubt", "Nø øubt", "Nø ubt"); a pass that would leave a word empty ends it. */
+function storedSpellings(name: string): string[] {
+  const list = [name.normalize("NFC").trim().replace(/\s+/g, " ")];
+  for (let next = cutFirstLetters(list[0]!); next !== list.at(-1) && next.split(" ").every(Boolean); next = cutFirstLetters(next)) list.push(next);
+  return list[0] === name ? list : [name, ...list];
+}
 
 export interface HiddenIdentity {
   /** Discord user ids that hide. */
@@ -93,7 +102,7 @@ export async function loadHiddenIdentity(db: Pick<PrismaClient, "publicProfileHi
   const keys = new Set<string>(), firsts = new Set<string>(), names = new Set<string>(), blankRealm = new Set<string>();
   for (const row of [...guild, ...web, ...device, ...board]) {
     const r = realmNorm(row.realm);
-    for (const spelled of [row.name, row.displayName ?? ""]) {
+    for (const spelled of [row.name, row.displayName ?? ""].flatMap(storedSpellings)) {
       const n = norm(spelled);
       if (!n) continue;
       keys.add(`${n}|${r}`); names.add(n);

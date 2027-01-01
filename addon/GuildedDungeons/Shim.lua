@@ -80,7 +80,9 @@ end
 
 -- (Guilded Duels) The shared duel and carry modules name Guilded's commands in their lines ("/guilded duels card on | off"). With
 -- Guilded Duels alone those commands are /gduels ones, so its lines say so; with Guilded loaded the lines are Guilded's own.
-local OWN_COMMANDS = { GuildedDuels = { { "/guilded duels", "/gduels" }, { "/guilded carry", "/gduels carry" }, { "/guilded lang", "/gduels lang" } } }
+local OWN_COMMANDS = { GuildedDuels = { { "/guilded duels", "/gduels" }, { "/guilded carry", "/gduels carry" }, { "/guilded lang", "/gduels lang" } },
+  -- (1 January 2027) Guilded Dungeons alone told players to type /guilded carry off, which does not exist there.
+  GuildedDungeons = { { "/guilded dungeon carry", "/gdungeons carry" }, { "/guilded carry", "/gdungeons carry" } } }
 function ns.message(text)
   text = tostring(text)
   local own = OWN_COMMANDS[addonName]

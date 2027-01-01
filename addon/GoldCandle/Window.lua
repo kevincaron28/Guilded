@@ -292,13 +292,15 @@ local function scanSummary(scan)
   return todo, doneN, skip, failed, value, cost
 end
 
+-- The status column is 118 wide: these fit it, and the row's tooltip and the detail panel keep the whole sentence.
+local SHORT_REASONS = { match = "Matches lowest", belowfloor = "Under your floor" }
 local function rowFor(r)
   local d = { id = r.id, link = r.link, name = qualityName(r.id, r.name), dim = r.state == "skip" or r.state == "done", mark = r == ns.currentRow(),
     selected = ns.detailRow ~= nil and r == ns.detailRow and r ~= ns.currentRow() }
   -- A click shows the row in the detail panel (Detail.lua) and makes it the next one; a right-click on a post opens Edit post.
   d.onClick = function() ns.detailRow = r; ns.pickRow(r); ns.refresh() end
   if r.kind == "post" then d.onRightClick = function() ns.detailRow = r; if ns.openPostEdit then ns.openPostEdit(r) end; ns.refresh() end end
-  local reason = r.reason and L(REASONS[r.reason] or r.reason) or ""
+  local reason = r.reason and L(SHORT_REASONS[r.reason] or REASONS[r.reason] or r.reason) or ""
   if r.state == "busy" then reason = L("Waiting for the auction house...") end
   if r.kind == "post" then
     d.a = r.qty and ("x" .. r.qty) or ""
@@ -2030,9 +2032,10 @@ local function build()
   footer.stockOnly, footer.stockFilters = {}, {}
   x = 12
   for _, def in ipairs({ { "all", "All" }, { "dead", "Dead stock" }, { "slow", "Slow" }, { "under", "Under water" } }) do
-    local b = flatButton(window, L(def[2]), 74, 22, function() stockFilter = def[1]; scrollOffset = 0; ns.redraw() end)
+    local w = def[1] == "all" and 48 or 90
+    local b = flatButton(window, L(def[2]), w, 22, function() stockFilter = def[1]; scrollOffset = 0; ns.redraw() end)
     b:SetPoint("BOTTOMLEFT", x, 44)
-    x = x + 78
+    x = x + w + 4
     footer.stockFilters[def[1]] = b
     footer.stockOnly[#footer.stockOnly + 1] = b
   end

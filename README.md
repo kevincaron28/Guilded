@@ -1,5 +1,7 @@
 # Guilded
 
+> **Working on this project?** What is open, what it waits for and the next step: [ROADMAP.md](ROADMAP.md), "Clean stop" (January 1, 2027). Rules and checks: [CLAUDE.md](CLAUDE.md), which is for any AI or person, not only Claude. The phone game Trash Pull: [docs/plans/TRASH_PULL_ROADMAP.md](docs/plans/TRASH_PULL_ROADMAP.md).
+
 Raid and guild management for **WoW Forever**: an in-game addon, a Discord bot and a small
 Windows companion app that connects the two (optional for the addon alone, needed for Discord and website features; Windows only).
 Free for noncommercial use ([license](LICENSE)).
@@ -14,10 +16,8 @@ Free for noncommercial use ([license](LICENSE)).
 Every in-game and Discord command, and who can run it, is in [COMMANDS.md](COMMANDS.md).
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
-Latest release: **8.4.7**: Forever dungeon runs now complete and count (and runs you already did with a
-final-boss kill are recovered after updating), and the directly downloaded companion now updates itself.
-8.4.6 added member ledger sync, the live duel board and the Forever-only focus. See the
-[release notes](docs/V8_4_7_RELEASE_NOTES.md) and [acceptance checklist](docs/V8_4_7_RELEASE_ACCEPTANCE.md).
+Latest release: **10.4.0** (December 31, 2026). See the [release notes](docs/V10_4_0_RELEASE_NOTES.md) and
+[acceptance checklist](docs/V10_4_0_RELEASE_ACCEPTANCE.md).
 Check each channel for its version: the Microsoft Store companion updates separately after certification.
 
 ## Quick start

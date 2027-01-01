@@ -481,3 +481,65 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     expect(s.run(`return NS.raidSignup.localStartLine({ at = 1797382800 })`)).toBe("");
   });
 });
+
+describe("RaidSignup.lua: one sign-up per player, asked before another character's is replaced", () => {
+  const click = (s: LuaSession, status: string) => s.run(`return tostring(NS.raidSignup.answer(NS.raidSignup.events()[1], "${status}", "DPS"))`);
+  // Bea (healer) and Kev belong to the same Discord member.
+  const SAME = `GuildedStandings.players = { { name = "Bea", account = "a1" }, { name = "Kev", account = "a1" }, { name = "Cy", account = "a2" } }; table.remove(GuildedRaids[1].signups)`;
+
+  it("the first click names the other character, the second one replaces it, and it is not asked again", () => {
+    const s = withSignup(SAME);
+    expect(click(s, "ACCEPTED")).toBe("false");
+    expect(s.run(`return tostring(DB.signupAnswers)`)).toBe("nil");
+    expect(s.run(`return CHAT[1]`)).toBe("Bea is signed up for Molten Core as Healer. You have one sign-up per raid: click again to replace it with Kev.");
+    expect(click(s, "ACCEPTED")).toBe("true");
+    expect(click(s, "TENTATIVE")).toBe("true");
+  });
+
+  it("asks again for another answer or after half a minute, and before Can't cancels the other character", () => {
+    const s = withSignup(SAME);
+    expect(click(s, "ACCEPTED")).toBe("false");
+    expect(click(s, "DECLINED")).toBe("false");
+    expect(s.run(`return CHAT[2]`)).toContain("click again to cancel it");
+    s.run(`NOW = NOW + 31`);
+    expect(click(s, "DECLINED")).toBe("false");
+    expect(click(s, "DECLINED")).toBe("true");
+  });
+
+  it("Lead asks too, and saves nothing on the first click", () => {
+    const s = withSignup(SAME);
+    const lead = () => s.run(`local e = NS.raidSignup.events()[1]; e.open = true; return tostring(NS.raidSignup.lead(e))`);
+    expect(lead()).toBe("false");
+    expect(s.run(`return tostring(DB.signupAnswers)`)).toBe("nil");
+    expect(lead()).toBe("true");
+  });
+
+  it("knows an alt from the alts list and from this PC's characters, and leaves other players alone", () => {
+    const other = (extra: string) => {
+      session?.close();
+      return withSignup(`table.remove(GuildedRaids[1].signups); ${extra}`).run(`local o = NS.raidSignup.otherCharacter(NS.raidSignup.events()[1]); return o and o.name or "none"`);
+    };
+    expect(other("")).toBe("none");
+    expect(other(`GuildedPromotion = { alts = { { name = "Kev", main = "Dee" } } }`)).toBe("Dee");
+    expect(other(`DB.myCharacters = { a = { name = "Cy" }, b = { name = "Kev" } }`)).toBe("Cy");
+    expect(other(`GuildedStandings.players = { { name = "Bea", account = "" }, { name = "Kev", account = "" } }`)).toBe("none");
+  });
+});
+
+describe("RaidSignup.lua: what waits for the companion, and classes that add up", () => {
+  it("knows a click the companion has not sent", () => {
+    const s = withSignup("table.remove(GuildedRaids[1].signups)");
+    const unsent = () => s.run(`return tostring(NS.raidSignup.hasUnsent())`);
+    expect(unsent()).toBe("false");
+    s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "ACCEPTED", "DPS")`);
+    expect(unsent()).toBe("true");
+    s.run(`GuildedStandings = nil`);
+    expect(unsent()).toBe("false");
+  });
+
+  it("counts the sign-ups of unknown class", () => {
+    const s = withSignup();
+    expect(s.run(`return NS.raidSignup.classText(NS.raidSignup.counts({ { status = "S", role = "HEALER", class = "PRIEST" }, { status = "S", role = "DPS" }, { status = "M", role = "DPS" } }))`))
+      .toMatch(/^Priest 1 .* 1 of unknown class$/);
+  });
+});

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "./cache";
-import { classColor, classMix, fetchRoleBoard, gradeColor, fetchPublicGuild, type GradeRoleKey, type PublicGuild, type RoleGradeBoard } from "./publicApi";
+import { classColor, classMix, comparedText, fetchRoleBoard, gradeColor, fetchPublicGuild, type GradeRoleKey, type PublicGuild, type RoleGradeBoard } from "./publicApi";
 import { useCachedResource } from "./useCachedResource";
 import { classLabel, roleLabel, type Lang } from "./i18n";
 import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, SegmentedTabs, colors, usePullToRefresh } from "./ui";
@@ -23,7 +23,7 @@ const words = {
   beta: { en: "beta", fr: "bêta" },
   // (27 December 2026) Same words as the website and Discord (role-grades.ts ROLE_GRADES_BETA); the board's own betaNote wins when sent.
   roleBeta: { en: "Beta: role grades are new. Their timings and weights will be adjusted as more runs come in, so grades can still change.", fr: "Bêta : les notes par rôle sont nouvelles. Leurs temps et leurs poids seront ajustés à mesure que d'autres parcours arrivent, alors les notes peuvent encore changer." },
-  roleIntro: { en: "A grade from 0 to 100 compares a player with the same role in the same dungeon this season, from the game's damage meter. It never changes the dungeon rating.", fr: "Une note de 0 à 100 compare un joueur au même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons." },
+  roleIntro: { en: "A grade from 0 to 100 compares a player with the same role, and with their own class once enough runs allow it, in the same dungeon this season, from the game's damage meter. It never changes the dungeon rating.", fr: "Une note de 0 à 100 compare un joueur au même rôle, et à sa propre classe dès qu'assez de parcours le permettent, dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons." },
   tanks: { en: "Tanks", fr: "Tanks" },
   healers: { en: "Healers", fr: "Soigneurs" },
   dps: { en: "DPS", fr: "DPS" },
@@ -59,9 +59,10 @@ export function RoleGradesView({ origin, lang, onPick }: { origin: string; lang:
     {!board && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} style={styles.card} /> : !board ? <ActivityIndicator color={colors.gold} />
       : <Card style={styles.card}>{board.players.length === 0 ? <EmptyState art="pvp" message={w("roleNone", lang)} /> : board.players.slice(0, 50).map((p) => <Row key={`${p.rank}-${p.name}`}
         leading={<><Place origin={origin} rank={p.rank} />{classIconFile(p.className) ? <Image source={{ uri: webPicture(origin, classIconFile(p.className)!) }} style={styles.classIcon} accessible={false} /> : null}</>}
-        name={p.name} nameColor={classColor(p.className)} sub={[classLabel(p.className, lang), p.guild, `${w("best", lang)} ${p.best}`, `${p.dungeons} ${w("dungeonsCount", lang)}`].filter(Boolean).join(" · ")}
+        name={p.name} nameColor={classColor(p.className)} sub={[classLabel(p.className, lang), p.guild, `${w("best", lang)} ${p.best}`, `${p.dungeons} ${w("dungeonsCount", lang)}`, p.compared ? comparedText(p.compared, role, lang) : null].filter(Boolean).join(" · ")}
         trailing={<Text style={[styles.grade, { color: gradeColor(p.grade) }]}>{p.grade}</Text>} onPress={() => onPick({ name: p.name, className: p.className, level: null })} />)}</Card>}
     <Text style={styles.intro}>{w("roleIntro", lang)}</Text>
+    {board?.classFull ? <Text style={styles.intro}>{(lang === "fr" ? "La classe commence à compter après {from} de ses parcours dans un donjon et compte entièrement dès {full}. Le temps du parcours et les morts du groupe sont toujours comparés à tout le rôle." : "The class starts to count after {from} runs of it in a dungeon and counts fully from {full}. Clear time and the party's deaths are always compared with the whole role.").replace("{from}", String(board.classFrom ?? 0)).replace("{full}", String(board.classFull))}</Text> : null}
     <Text style={styles.betaNote}>{board?.betaNote?.[lang] ?? w("roleBeta", lang)}</Text>
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
   </ScrollView>;

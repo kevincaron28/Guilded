@@ -27,3 +27,4 @@ jobs:
           git add -f live-out
           git commit -m "Live pictures" || exit 0
           git push origin HEAD:claude/site-clarity-preview
+

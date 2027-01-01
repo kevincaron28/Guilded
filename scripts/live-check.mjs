@@ -1,30 +1,28 @@
-// Preview branch only: looks at the live site after the 31 December restart. Read-only.
-import { chromium } from "playwright";
+// Preview branch only: which public pages and data still print a cut name. Read-only, slow on purpose.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 const LIVE = "https://guildedwow.com", OUT = "live-out"; rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-const report = { at: new Date().toISOString(), names: [], players: [], pages: [] };
-const browser = await chromium.launch();
-const open = (width, lang) => browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: width === 390 ? 2 : 1, locale: lang === "fr" ? "fr-CA" : "en-US" });
-const withLang = (path, lang) => path + (path.includes("?") ? "&" : "?") + "lang=" + lang;
-const go = async (page, path) => { const res = await page.goto(LIVE + path, { waitUntil: "load", timeout: 40_000 }); await page.waitForTimeout(1200); const no = page.getByRole("button", { name: /^(Decline|Refuser)$/ }); if (await no.count() && await no.first().isVisible()) await no.first().click(); return res?.status(); };
-const look = `(() => { const text = document.querySelector("main,body").innerText; return { no: [...new Set(text.match(/N\\u00f8 \\S+/g) || [])].slice(0, 12), overflow: document.documentElement.scrollWidth - innerWidth, h1: document.querySelector("h1")?.innerText }; })()`;
-// 1. Names
-const NAMES = [["race", "/forever/leaderboards/levels/?q=ubt"], ["race-no", "/forever/leaderboards/levels/?q=N%C3%B8"], ["race-full", "/forever/leaderboards/levels/?q=%C3%90%C3%B8ubt"], ["players", "/forever/leaderboards/characters/?q=ubt"], ["players-full", "/forever/leaderboards/characters/?q=%C3%90%C3%B8ubt"], ["roles", "/forever/leaderboards/roles/?role=dps"], ["player", "/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever"]];
-// 2. Player pages: from the boards
-const scout = await (await open(1280, "en")).newPage(); const links = [];
-for (const path of ["/forever/leaderboards/characters/", "/forever/leaderboards/characters/?bracket=45-59", "/forever/leaderboards/characters/?bracket=15-29"]) { await go(scout, withLang(path, "en")); links.push(...(await scout.$$eval("table a[href*='/leaderboards/character/']", (all) => all.map((a) => a.getAttribute("href").replace(/[?].*/, "")))).slice(0, 14)); }
-const players = [...new Set([...links, "/forever/leaderboards/character/N%C3%B8%20ubt-WoW%20Forever"])];
-const read = `(() => { const out = {}; for (const h of document.querySelectorAll("h2")) { const name = h.textContent.trim(); if (!/^(Best run per dungeon|Meilleur essai par donjon|Recent runs|Essais r\\u00e9cents)$/.test(name)) continue; const rows = []; for (let el = h.nextElementSibling; el && el.tagName !== "H2"; el = el.nextElementSibling) for (const table of el.matches("table") ? [el] : el.querySelectorAll("table")) { const heads = [...table.querySelectorAll("th")].map((c) => c.textContent.trim()); for (const tr of table.querySelectorAll("tr")) { const cells = [...tr.querySelectorAll("td")]; if (!cells.length) continue; rows.push({ dungeon: tr.querySelector("a")?.textContent.trim(), href: tr.querySelector("a")?.getAttribute("href"), heads, cells: cells.map((c) => c.textContent.replace(/\\s+/g, " ").trim()) }); } } out[/^(Best|Meilleur)/.test(name) ? "best" : "runs"] = rows; } return out; })()`;
-for (const path of players) { try { const status = await go(scout, withLang(path, "en")); report.players.push({ path, status, h1: await scout.evaluate("document.querySelector('h1')?.innerText"), ...(await scout.evaluate(read)) }); } catch (error) { report.players.push({ path, failed: String(error).slice(0, 200) }); } await scout.waitForTimeout(700); }
-// A page where the shortest run is not the one shown: the old table would have shown another run.
-const sec = (t) => { const p = (t.match(/\d+:\d\d(?::\d\d)?/) || ["0"])[0].split(":").map(Number); return p.reduce((a, b) => a * 60 + b, 0); };
-const col = (row, re) => row.cells[row.heads.findIndex((h) => re.test(h))] ?? "";
-for (const p of report.players) p.changed = (p.best ?? []).filter((b) => (p.runs ?? []).some((r) => r.dungeon === b.dungeon && sec(col(r, /^Time/)) < sec(col(b, /^Time/)))).map((b) => b.dungeon);
-const chosen = [...report.players].sort((a, b) => (b.changed?.length ?? 0) - (a.changed?.length ?? 0)).slice(0, 3); report.chosen = chosen.map((p) => p.path);
-await Promise.all([390, 1280].flatMap((width) => ["en", "fr"].map(async (lang) => {
-  const page = await (await open(width, lang)).newPage(); const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
-  for (const [name, path] of NAMES) try { const status = await go(page, withLang(path, lang)); const facts = await page.evaluate(look); await page.screenshot({ path: `${OUT}/${name}-${lang}-${width}.jpg`, type: "jpeg", quality: 75 }); report.names.push({ name, lang, width, status, errors: errors.splice(0), ...facts }); } catch (error) { report.names.push({ name, lang, width, failed: String(error).slice(0, 200) }); }
-  for (const [i, p] of chosen.entries()) try { const status = await go(page, withLang(p.path, lang)); const spot = page.locator("h2", { hasText: /^(Best run per dungeon|Meilleur essai par donjon)$/ }).first(); const box = await spot.boundingBox(); const y = (box?.y ?? 0) + await page.evaluate("scrollY") - 40; const facts = await page.evaluate(look), got = await page.evaluate(read); const height = await page.evaluate("document.documentElement.scrollHeight");
-    await page.screenshot({ path: `${OUT}/best${i}-${lang}-${width}.jpg`, type: "jpeg", quality: 75, fullPage: true, clip: { x: 0, y, width, height: Math.min(width === 390 ? 1700 : 1100, height - y) } }); report.pages.push({ path: p.path, lang, width, status, errors: errors.splice(0), ...facts, best: got.best?.map((b) => [b.dungeon, ...b.cells.slice(2)].join(" | ")) }); } catch (error) { report.pages.push({ path: p.path, lang, width, failed: String(error).slice(0, 200) }); }
-})));
-await browser.close(); writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
+const ua = { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36", "accept-language": "en-US" };
+const MAX = 420, seen = new Set(), queue = [];
+const add = (path) => { const clean = path.replace(/&amp;/g, "&").replace(/#.*/, "").replace(/[?&]lang=(en|fr)/, ""); if (!seen.has(clean) && seen.size < 4000) { seen.add(clean); queue.push(clean); } };
+const L = "/forever/leaderboards";
+["/", "/forever/", "/quebec-gold/", "/g/quebec-gold/", L + "/", L + "/dungeons/", L + "/characters/", L + "/characters/?q=ubt&season=s1", L + "/characters/?q=ubt&season=all", L + "/characters/?q=ubt", L + "/guilds/", L + "/guild/quebec-gold", L + "/guild/quebec-gold?period=week", L + "/guild/quebec-gold?season=s1", L + "/levels/?q=N%C3%B8", L + "/levels/?q=N%C3%B8&source=armory", L + "/roles/?role=dps", L + "/roles/?role=tank", L + "/roles/?role=healer", L + "/pvp/", L + "/duels/", L + "/raids/", L + "/compare/", "/forever/players/", "/forever/recruitment/", "/forever/recruitment/guilds/", L + "/character/N%C3%B8%20ubt-WoW%20Forever", L + "/character/N%C3%B8%20%C3%B8ubt-WoW%20Forever",
+  ...["boards.json?dungeons=1&limit=50", "boards.json?player=N%C3%B8%20ubt&detail=1", "boards.json?player=N%C3%B8%20%C3%90%C3%B8ubt&detail=1", "summary.json", "levels.json", "roles.json", "duels.json", "pvp.json", "raids.json", "dungeon-runs.json"].map((f) => L + "/" + f)].forEach(add);
+for (const id of [33, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 289, 329, 349, 389, 429]) { add(`${L}/dungeon-runs.json?dungeon=${id}`); add(`${L}/dungeons/?dungeon=${id}&season=all`); }
+const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, "\u0001").replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, "&");
+const cased = (w, up) => { const f = w.charAt(0); return f.toLowerCase() !== f.toUpperCase() && f === (up ? f.toUpperCase() : f.toLowerCase()); };
+const cut = (n) => { const w = n.split(" "); return w.length === 2 && w.some((x) => cased(x, true)) && w.some((x) => cased(x, false)); };
+const report = { at: new Date().toISOString(), pages: [], names: {} };
+while (queue.length && report.pages.length < MAX) {
+  const path = queue.shift(); let body = "", status = 0;
+  try { const res = await fetch(LIVE + path, { headers: ua }); status = res.status; body = await res.text(); } catch (e) { status = String(e).slice(0, 60); }
+  const isJson = path.includes(".json"), hits = new Set(), t = isJson ? body : text(body);
+  for (const m of t.matchAll(/Nø [^\s\u0001",·<]+/gu)) if (!/^Nø (Ðøubt|Ðøg|Ðøt|Ðtøx)/.test(m[0])) hits.add(m[0]);
+  const names = isJson ? [...body.matchAll(/"(?:name|player|character|winner|loser|displayName)":"([^"]+)"/g)].map((m) => m[1]) : [...body.matchAll(/<a[^>]*\/character\/[^>]*>([\s\S]*?)<\/a>/g)].map((m) => text(m[1]).replace(/\u0001/g, "").trim());
+  for (const n of names) if (cut(n)) hits.add(n);
+  report.pages.push({ path, status, hits: [...hits] }); for (const h of hits) (report.names[h] ??= []).push(path);
+  if (!isJson && status === 200) for (const m of body.matchAll(/href="(\/forever\/leaderboards\/(?:run|dungeons|duels|raids|pvp|guild|roles|characters|levels|week|compare)[^"]*|\/forever\/players\/[^"]*)"/g)) {
+    const p = m[1]; if (/card\.png|compare|sitemap|source=armory/.test(p)) continue;
+    if (/\/run\//.test(p) && !/N%C3%B8|dungeons|guild|^\/forever\/leaderboards\/$/.test(path)) continue; add(p); }
+  await new Promise((r) => setTimeout(r, 250));
+}
+report.left = queue.length; writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));

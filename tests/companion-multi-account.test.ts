@@ -117,11 +117,11 @@ describe("the engine runs every account", () => {
   });
 });
 
-describe("setup and Repair no longer stop at several accounts", () => {
+describe("first setup and Repair never guess between several accounts", () => {
   const dirs: string[] = [];
   afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-  it("start with the newest account; the others are offered", () => {
+  it("ask which one is the member's; the others are offered after", () => {
     const root = mkdtempSync(join(tmpdir(), "qg-multi-")); dirs.push(root);
     for (const name of ["WOW1", "WOW2"]) {
       const folder = join(root, "World of Warcraft", "_forever_", "WTF", "Account", name, "SavedVariables");
@@ -130,18 +130,38 @@ describe("setup and Repair no longer stop at several accounts", () => {
     }
     const accounts = detect.accountsUnder(join(root, "World of Warcraft"));
     expect(detect.pickSavedVariables(accounts.filter((a: { exists: boolean }) => a.exists))).toBeNull();
-    const first = detect.pickPrimaryAccount(accounts.filter((a: { exists: boolean }) => a.exists));
-    expect(first).toBeTruthy();
+    // One clearly newer than the other is no reason to guess: it may be the other person's.
+    utimesSync(accounts[1].path, 1000, 1000);
+    const again = detect.accountsUnder(join(root, "World of Warcraft"));
+    expect(detect.pickOwnAccount(again)).toBeNull();
+    expect(detect.accountsToChoose(again).map((a: { account: string }) => a.account).sort()).toEqual(["WOW1", "WOW2"]);
+    // An install that moved: the account watched so far is found again by its name.
+    expect(detect.pickOwnAccount(again, join("X:", "WTF", "Account", "WOW2", "SavedVariables", "Guilded.lua")).account).toBe("WOW2");
+    const first = again[0];
     const others = newAccounts({ watchFile: first.path }, accounts);
     expect(others).toHaveLength(1);
     expect(others[0]!.account).not.toBe(first.account);
+  });
+
+  it("a single account needs no question; a played one without Guilded data counts, an empty folder does not", () => {
+    const root = mkdtempSync(join(tmpdir(), "qg-single-")); dirs.push(root);
+    const account = (name: string) => join(root, "_forever_", "WTF", "Account", name);
+    mkdirSync(join(account("WOW1"), "SavedVariables"), { recursive: true });
+    writeFileSync(join(account("WOW1"), "SavedVariables", "Guilded.lua"), "GuildedDB = {}\n");
+    mkdirSync(account("EMPTY"), { recursive: true });
+    expect(detect.pickOwnAccount(detect.accountsUnder(root)).account).toBe("WOW1");
+    mkdirSync(join(account("WOW2"), "91", "Guldal-Foecrusher"), { recursive: true });
+    expect(detect.pickOwnAccount(detect.accountsUnder(root))).toBeNull();
+    // Nothing found, or one fresh account: as before.
+    expect(detect.pickOwnAccount([])).toBeNull();
+    expect(detect.pickOwnAccount([{ path: join(account("EMPTY"), "SavedVariables", "Guilded.lua"), account: "EMPTY", game: "_forever_", exists: false, modifiedMs: 0, hasDatabase: false }]).account).toBe("EMPTY");
   });
 
   it("the main process offers accounts, answers only about files it found, and packages the module", () => {
     const main = readFileSync("companion-app/main.cjs", "utf8");
     expect(main).toContain("otherAccount: otherAccount()");
     expect(main).toContain("engineModules.chooseAccount(config, file, on, foundAccounts)");
-    expect(main).toContain("pick: (entries) => pickPrimaryAccount(");
+    expect(main).toContain("pick: (entries) => pickOwnAccount(entries, config.watchFile)");
     const security = readFileSync("companion-app/ipc-security.cjs", "utf8");
     expect(security).toContain('"set-account"');
     expect(readFileSync("companion-app/package.json", "utf8")).toContain('"wow-accounts.mjs"');

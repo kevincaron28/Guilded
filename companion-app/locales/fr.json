@@ -890,7 +890,6 @@
   "Your WoW folder is chosen and still there.": "Votre dossier WoW est choisi et toujours présent.",
   "Found your WoW account folder again: {0}": "Dossier de compte WoW retrouvé : {0}",
   "Your WoW folder is chosen; WoW has not saved Guilded data there yet.": "Votre dossier WoW est choisi ; WoW n’y a pas encore enregistré de données Guilded.",
-  "Several WoW accounts were found. Press Choose folder and pick yours.": "Plusieurs comptes WoW ont été trouvés. Appuyez sur Choisir le dossier et sélectionnez le vôtre.",
   "Found World of Warcraft, but no account folder yet. Start WoW, log in once, then press Repair again.": "World of Warcraft trouvé, mais pas encore de dossier de compte. Lancez WoW, connectez-vous une fois, puis appuyez de nouveau sur Réparer.",
   "No World of Warcraft folder was found. Press Choose folder and pick it yourself.": "Aucun dossier World of Warcraft trouvé. Appuyez sur Choisir le dossier et sélectionnez-le vous-même.",
   "The Guilded addon is installed and up to date.": "L’addon Guilded est installé et à jour.",
@@ -1352,5 +1351,11 @@
   "Added. It syncs from now on.": "Ajouté. Il est synchronisé désormais.",
   "OK. Nothing from it is sent. You can change this under Advanced > WoW accounts.": "OK. Rien n’en est envoyé. Vous pouvez changer d’avis sous Avancé > Comptes WoW.",
   "WoW account {0} was added and syncs.": "Le compte WoW {0} est ajouté et se synchronise.",
-  "WoW account {0} does not sync.": "Le compte WoW {0} ne se synchronise pas."
+  "WoW account {0} does not sync.": "Le compte WoW {0} ne se synchronise pas.",
+  "Several WoW accounts were found. Go back to the main window and choose yours.": "Plusieurs comptes WoW ont été trouvés. Revenez à la fenêtre principale et choisissez le vôtre.",
+  "Found, with {0} accounts": "Trouvé, avec {0} comptes",
+  "Choose yours below.": "Choisissez le vôtre ci-dessous.",
+  "Waiting for you to choose your WoW account": "En attente : choisissez votre compte WoW",
+  "Which WoW account is yours?": "Quel compte WoW est le vôtre ?",
+  "Nothing is sent until you choose. If another one is yours too, you can add it right after.": "Rien n’est envoyé tant que vous n’avez pas choisi. Si un autre est aussi à vous, vous pourrez l’ajouter juste après."
 }

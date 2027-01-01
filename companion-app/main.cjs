@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawn, execFile } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
-const { detectSavedVariables, pickSavedVariables, pickPrimaryAccount, pickerStart, accountsUnder, charactersIn, searchWow } = require("./detect-wow.cjs");
+const { detectSavedVariables, accountsToChoose, pickOwnAccount, pickerStart, accountsUnder, charactersIn, searchWow } = require("./detect-wow.cjs");
 const updates = require("./update-check.cjs");
 const idleUpdate = require("./idle-update.cjs");
 const rollback = require("./update-rollback.cjs");
@@ -586,6 +586,9 @@ let savedFileCheck = 0;
 // with Guilded's data is offered in the window; nothing from it is sent before Add (companion/wow-accounts.mjs).
 // foundAccounts: every account folder of the install with its characters, for the window's list.
 let foundAccounts = [];
+// First setup with several accounts: the member chooses; nothing is read or sent before (detect-wow.cjs accountsToChoose).
+let setupAccounts = [];
+const setupChoices = () => (config.watchFile || config.wowEnabled === false ? [] : setupAccounts.map((entry) => ({ file: entry.path, account: entry.account, characters: entry.characters })));
 function findAccounts() {
   if (config.wowEnabled === false || !config.watchFile || typeof engineModules?.newAccounts !== "function") return [];
   try {
@@ -602,7 +605,7 @@ const french = () => language() === "fr";
 
 async function refreshSavedFile() {
   const ticket = ++savedFileCheck;
-  let result = null, addonSeen = null;
+  let result = null, addonSeen = null, several = [];
   if (config.wowEnabled !== false && config.watchFile) {
     try {
       result = await engineModules.checkSavedFile(config.watchFile, { ignore: config.liveFolderDeclined ?? [] });
@@ -616,7 +619,9 @@ async function refreshSavedFile() {
     // Nothing chosen yet: a fresh PC whose AddOns folder is empty never saves a Guilded.lua to
     // choose. Check the WoW install the app finds so the Problems panel can say so.
     try {
-      const found = detectSavedVariables(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions())[0];
+      const entries = detectSavedVariables(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions());
+      const found = entries[0];
+      if (!pickOwnAccount(entries)) several = accountsToChoose(entries);
       if (found) { result = { addon: await engineModules.checkInstalledAddon(found.path) }; addonSeen = result.addon; }
       else {
         // WoW installed but never started with this account (Guilded Setup on a fresh PC): the
@@ -634,6 +639,7 @@ async function refreshSavedFile() {
   savedFile = result;
   savedFileChecked = true;
   foundAccounts = findAccounts();
+  setupAccounts = several;
   if (engine) { const now = currentState(); trayAndWindowFollow(now.state, now.problems); }
   const candidate = savedFile?.candidate;
   // The app mostly lives in the tray: say it once per folder outside the window too.
@@ -704,7 +710,7 @@ function onState(raw) {
   refreshUpdate(state);
   const status = health(state);
   const found = problems(state);
-  win?.webContents.send("state", { state, health: status, update, updateNotice: updateNotice(), savedFile, problems: found, addonAction: addonAction(), otherAccount: otherAccount(), accountRows: accountRowsFor(state) });
+  win?.webContents.send("state", { state, health: status, update, updateNotice: updateNotice(), savedFile, problems: found, addonAction: addonAction(), otherAccount: otherAccount(), setupAccounts: setupChoices(), accountRows: accountRowsFor(state) });
   if (tray) {
     // Only problems the member can fix turn the tray red; Guilded's outages stay amber.
     const own = linkIdentity.memberProblems(found);
@@ -769,7 +775,7 @@ function createWindow() {
 
 // The tray status line and the window's "open by itself" rule share the window's own model (redo C3).
 function statusInput(state, found) {
-  return { config, state, problems: found, savedFile, addonAction: addonAction(), wowRunning, update, updateNotice: updateNotice(), otherAccount: otherAccount() };
+  return { config, state, problems: found, savedFile, addonAction: addonAction(), wowRunning, update, updateNotice: updateNotice(), otherAccount: otherAccount(), setupAccounts: setupChoices() };
 }
 function statusWords(text) {
   const [key, ...values] = Array.isArray(text) ? text : [];
@@ -1110,7 +1116,7 @@ app.on("before-quit", event => {
   }
 });
 
-registerIpc("get-all", () => ({ otherAccount: otherAccount(), focus: { poeTracking: engineModules.poeTracking === true }, config: require("./ipc-security.cjs").rendererConfig(config), language: language(), logs, ...currentState(), storePackage: STORE_PACKAGE, autostart: autostartOn(), version: app.getVersion() }));
+registerIpc("get-all", () => ({ otherAccount: otherAccount(), setupAccounts: setupChoices(), focus: { poeTracking: engineModules.poeTracking === true }, config: require("./ipc-security.cjs").rendererConfig(config), language: language(), logs, ...currentState(), storePackage: STORE_PACKAGE, autostart: autostartOn(), version: app.getVersion() }));
 
 
 registerIpc("set-language", (_event, value) => {
@@ -1330,9 +1336,8 @@ async function zeroSetupStep() {
     if (!config.watchFile) {
       try {
         const detected = await detectSavedVariables(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions());
-        const found = detected.filter((entry) => entry.exists);
-        const chosen = pickPrimaryAccount(found) || (found.length === 0 ? pickSavedVariables(detected.filter((entry) => !/beta/i.test(entry.game))) : null);
-        // Not found (or several accounts): the window offers one folder picker; nothing else to choose.
+        const chosen = pickOwnAccount(detected);
+        // Not found: the window offers the folder picker. Several accounts: it asks which one is the member's.
         if (chosen) await applyZeroSetup({ watchFile: chosen.path });
       } catch (error) {
         pushLog({ time: new Date().toISOString(), level: "warn", message: E("The WoW folder could not be searched: {0}", error instanceof Error ? error.message : String(error)) });
@@ -1810,7 +1815,7 @@ registerIpc("repair", async () => {
     watchFile: () => config.watchFile || null,
     watchedFileExists: async () => { try { await fs.promises.access(path.dirname(config.watchFile)); return true; } catch { return fs.existsSync(path.dirname(path.dirname(config.watchFile))); } },
     searchWow: () => searchWow(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions()),
-    pick: (entries) => pickPrimaryAccount(entries.filter((entry) => entry.exists)) || pickSavedVariables(entries.filter((entry) => !/beta/i.test(entry.game))),
+    pick: (entries) => pickOwnAccount(entries, config.watchFile),
     setWatchFile: async (file) => { config = { ...config, watchFile: file, wowEnabled: true }; await saveConfig(); await engine?.configure(config); },
     addonDecision: async () => { await refreshSavedFile(); return { ...addonInstallerModule().decideAddonInstall({ addon: savedFile?.addon, companionVersion: app.getVersion(), wowRunning: process.platform === "win32" ? await wowIsRunning() : false, wowEnabled: config.wowEnabled !== false }), installed: savedFile?.addon?.version ?? null, companion: app.getVersion() }; },
     settingsSave: () => storeConfig.status(),
@@ -1830,12 +1835,12 @@ registerIpc("repair", async () => {
 });
 registerIpc("set-online", (_event, value) => { online = value; if (engine) onState(engine.state()); return true; });
 // Folder picker (8.5, track F3): opens at the WoW install folder and finds the account folders
-// below whatever the member picks. The account that is clearly the one is saved and watched at once;
-// with several, the window lists them and the member can pick another (use-wow-account).
+// below whatever the member picks. A single account is saved and watched at once; with several, the
+// window lists them and the member picks theirs (use-wow-account).
 // The accounts of the last pick: use-wow-account takes one of these, never any path from the window.
 let pickedAccounts = [];
 const samePath = (a, b) => String(a ?? "").replaceAll("\\", "/").toLowerCase() === String(b ?? "").replaceAll("\\", "/").toLowerCase();
-const accountChoices = () => (pickedAccounts.length > 1 ? pickedAccounts.map((entry) => ({ path: entry.path, account: entry.account, game: entry.game, exists: entry.exists, savedAt: entry.modifiedMs ? new Date(entry.modifiedMs).toISOString() : null, chosen: samePath(entry.path, config.watchFile) })) : []);
+const accountChoices = () => (pickedAccounts.length > 1 ? pickedAccounts.map((entry) => ({ path: entry.path, account: engineModules.accountLabel({ account: entry.account, characters: charactersIn(path.dirname(path.dirname(entry.path)), entry.game) }), game: entry.game, exists: entry.exists, savedAt: entry.modifiedMs ? new Date(entry.modifiedMs).toISOString() : null, chosen: samePath(entry.path, config.watchFile) })) : []);
 /** Watches this account's saved file from now on: saved, synced, and said in one line. */
 async function useAccount(entry) {
   const declined = Array.isArray(config.accountsDeclined) ? config.accountsDeclined.filter((file) => !samePath(file, entry.path)) : undefined;
@@ -1851,6 +1856,9 @@ async function useAccount(entry) {
     : T("WoW folder saved for the account {0}. Log in to WoW with Guilded enabled, then type /reload.", entry.account);
 }
 registerIpc("use-wow-account", async (_event, file) => {
+  // First setup's question: answered in the main window, no list to show afterwards.
+  const first = config.watchFile ? null : setupAccounts.find((candidate) => samePath(candidate.path, file));
+  if (first) return { ok: true, message: await useAccount(first), accounts: [] };
   const entry = pickedAccounts.find((candidate) => samePath(candidate.path, file));
   if (!entry) return { ok: false, message: T("Press Choose folder again."), accounts: [] };
   const message = await useAccount(entry);
@@ -1870,7 +1878,7 @@ registerIpc("pick-wow-folder", async () => {
   const withData = pickedAccounts.filter((entry) => entry.exists);
   // The account already watched stays, unless it never saved and another one has.
   const current = pickedAccounts.find((entry) => samePath(entry.path, config.watchFile) && (entry.exists || !withData.length));
-  const chosen = current || pickPrimaryAccount(withData) || (pickedAccounts.length === 1 ? pickedAccounts[0] : null);
+  const chosen = current || pickOwnAccount(pickedAccounts) || (pickedAccounts.length === 1 ? pickedAccounts[0] : null);
   if (!chosen) return { canceled: false, ok: false, message: T("Several WoW accounts were found. Choose yours below."), accounts: accountChoices() };
   const message = await useAccount(chosen);
   return { canceled: false, ok: true, message, accounts: accountChoices() };

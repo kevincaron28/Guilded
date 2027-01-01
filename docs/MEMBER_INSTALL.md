@@ -144,8 +144,8 @@ Leave the companion in the tray while playing. New game data reaches disk on
 `/reload` or logout. Open each crafting profession normally: recipe detection is
 automatic; `/guilded recipes mine` is only a way to inspect the stored result.
 
-**Several WoW accounts on one PC (WoW1, WoW2…).** When Guilded has
-saved data on another account of the same WoW, the companion finds it and shows its characters. Nothing from
+**Several WoW accounts on one PC (WoW1, WoW2…).** At first setup
+the companion asks which one is yours. Later, when Guilded has saved data on another account of the same WoW, the companion finds it and shows its characters. Nothing from
 it is sent until you press **Add**. If someone else plays on it, press **Not mine**. **See accounts** (or
 **Advanced > WoW accounts**) opens the list to add one later or turn one off.
 Log in once on a new account and `/reload` so WoW saves its data.
@@ -246,8 +246,8 @@ résultat après la synchro. **Mettre à jour** ouvre l'installateur de la nouve
 version, qui montre sa progression et redémarre le compagnon; si une mise à jour
 ne se termine pas, le prochain démarrage propose de lancer l'installateur.
 
-**Plusieurs comptes WoW sur un PC (WoW1, WoW2…) :** quand Guilded a
-enregistré des données sur un autre compte du même WoW, le compagnon le trouve et montre ses personnages. Rien
+**Plusieurs comptes WoW sur un PC (WoW1, WoW2…) :** à la première
+installation, le compagnon demande lequel est le vôtre. Ensuite, quand Guilded a enregistré des données sur un autre compte du même WoW, le compagnon le trouve et montre ses personnages. Rien
 n'en est envoyé tant que vous n'appuyez pas sur **Ajouter**. Si quelqu'un d'autre y joue, appuyez sur **Pas à
 moi**. **Voir les comptes** (ou **Avancé → Comptes WoW**) ouvre la liste pour en ajouter un ou en arrêter un. Connectez-vous une fois sur un nouveau compte et faites `/reload`.
 

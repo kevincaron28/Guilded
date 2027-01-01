@@ -52,6 +52,8 @@ le Store.
 
 ## Plusieurs comptes WoW sur un même PC
 
+À la première installation, le compagnon demande quel compte est le vôtre ; avec un seul, il ne demande rien.
+
 Quand Guilded a enregistré des données sur un autre compte, le compagnon le trouve et montre ses
 personnages. Rien n’en est envoyé tant que vous n’appuyez pas sur **Ajouter**. Si quelqu’un d’autre y joue,
 appuyez sur **Pas à moi**. À partir de deux comptes, la ligne **Comptes WoW** montre qui se synchronise, et

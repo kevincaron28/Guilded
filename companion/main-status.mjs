@@ -29,7 +29,8 @@ export function shortGamePath(file) {
 const line = (id, tone, text, detail = null, button = null) => ({ id, tone, text, detail, button });
 const has = (problems, id) => problems.find((problem) => problem.id === id) ?? null;
 
-function wowLine({ config, problems, savedFile }) {
+function wowLine({ config, problems, savedFile, setupAccounts = [] }) {
+  if (setupAccounts.length) return line("wow", "warn", ["Found, with {0} accounts", setupAccounts.length], ["Choose yours below."]);
   const path = shortGamePath(config.watchFile);
   const none = has(problems, "saved-file-missing");
   if (config.wowEnabled === false) return line("wow", "warn", ["World of Warcraft is switched off."], null, { action: "pick-wow-folder", label: "Choose folder" });
@@ -54,7 +55,8 @@ function addonLine({ problems, savedFile, addonAction = null, wowRunning = false
 }
 
 /** The last upload time is a value ({ ago: iso }) the window words ("2 min ago"). */
-function syncLine({ config, state, problems }) {
+function syncLine({ config, state, problems, setupAccounts = [] }) {
+  if (setupAccounts.length) return line("sync", "warn", ["Waiting for you to choose your WoW account"], null);
   const offline = has(problems, "bot-unreachable");
   if (offline) return line("sync", "warn", [offline.data.offline ? "This PC is offline" : "Guilded's server is not answering"], ["Your data waits here and is sent as soon as it is back."], { action: "retry", label: "Try again" });
   if (has(problems, "upload-rejected")) return line("sync", "bad", ["Guilded refused the last sync"], null, { action: "problems", label: "See why" });
@@ -128,12 +130,13 @@ function updateNoticeItem(notice, now) {
   return null;
 }
 
-function needsYou({ config, state, problems, savedFile, update, otherAccount, updateNotice = null, now = Date.now() }) {
+function needsYou({ config, state, problems, savedFile, update, otherAccount, setupAccounts = [], updateNotice = null, now = Date.now() }) {
   const item = (id, tone, text, detail, buttons) => ({ id, tone, text, detail, buttons });
   const save = has(problems, "settings-not-saved");
   if (save) return item("settings-not-saved", "bad", ["Your settings could not be saved."], ["Restart Windows, then open the companion again."], [{ action: "problems", label: "See how to fix" }]);
   const disk = has(problems, "disk-space-low");
   if (disk) return item("disk-space-low", "bad", ["Not enough disk space: {0} MB free.", disk.data.freeMb], ["Free some space; the companion carries on."], [{ action: "storage", label: "Open Storage settings" }]);
+  if (setupAccounts.length) return item("choose-wow-account", "warn", ["Which WoW account is yours?"], ["Nothing is sent until you choose. If another one is yours too, you can add it right after."], setupAccounts.map((entry) => ({ action: "use-wow-account", label: accountLabel(entry), value: entry.file })));
   const unreadable = has(problems, "saved-file-unreadable");
   if (unreadable) {
     return item("saved-file-unreadable", "bad", ["The companion cannot read Guilded's saved file."],
@@ -166,7 +169,7 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
  *   config?: Record<string, any>, state?: Record<string, any>, problems?: { id: string, data?: Record<string, any> }[],
  *   savedFile?: Record<string, any> | null, addonAction?: { action?: string } | null, wowRunning?: boolean,
  *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { file?: string, account?: string, characters?: string[] } | null,
- *   accounts?: Record<string, any>[],
+ *   accounts?: Record<string, any>[], setupAccounts?: { file: string, account: string, characters?: string[] }[],
  *   me?: { account?: { displayName?: string | null, username?: string } } | null
  * }} [input]
  */
@@ -174,7 +177,7 @@ export function mainStatus(input = {}) {
   const config = input.config ?? {};
   const state = input.state ?? {};
   const problems = (input.problems ?? []).map((problem) => ({ id: problem.id, data: problem.data ?? {} }));
-  const shared = { config, state, problems, savedFile: input.savedFile ?? null, addonAction: input.addonAction ?? null, wowRunning: input.wowRunning === true, me: input.me ?? null };
+  const shared = { config, state, problems, savedFile: input.savedFile ?? null, addonAction: input.addonAction ?? null, wowRunning: input.wowRunning === true, setupAccounts: input.setupAccounts ?? [], me: input.me ?? null };
   const lines = [wowLine(shared), addonLine(shared), syncLine(shared), accountLine(shared), ...accountsLine(input.accounts)];
   const needs = needsYou({ ...shared, update: input.update ?? null, otherAccount: input.otherAccount ?? null, updateNotice: input.updateNotice ?? null, now: input.now ?? Date.now() });
   const worst = [...lines.map((entry) => entry.tone), needs?.tone ?? "ok"].reduce((a, b) => (RANK[b] > RANK[a] ? b : a), "ok");

@@ -9,7 +9,9 @@ answer; 3) up to 5 Battle.net accounts per member; 4) companion part first.
 
 **Changed (owner, 1 January 2027):** a further account is found by itself and shown with its characters, but
 still syncs only after the member presses **Add** (adding it without asking was tried and dropped: a shared PC
-would claim someone else's characters). **Not mine** is remembered. The window has a **WoW accounts** line as
+would claim someone else's characters). **Not mine** is remembered. First setup and
+Repair no longer start with the newest account when several were played: the window asks "Which WoW account
+is yours?" and nothing is read or sent before (`accountsToChoose`, `pickOwnAccount`). The window has a **WoW accounts** line as
 soon as there are two, and its list can add an account later, turn one off, and shows accounts that have
 characters but no Guilded data yet.
 

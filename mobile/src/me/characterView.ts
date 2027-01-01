@@ -2,13 +2,10 @@
 // Pure, so it is tested without the screen.
 import type { Lang } from "../i18n";
 import { DEFAULT_WEB_ORIGIN } from "../links";
-import type { CharacterRun, DuelRecord, DungeonStanding } from "./characterData";
+import type { BracketRank, CharacterRun, DuelRecord, DungeonStanding } from "./characterData";
 
-export interface CharacterSummary { best: { rank: number; name: string } | null; rating: number | null; runs: number }
-export function characterSummary(standing: DungeonStanding | null, duels: DuelRecord | null): CharacterSummary {
-  const best = (standing?.brackets ?? []).reduce<{ rank: number; name: string } | null>((top, b) => (!top || b.rank < top.rank ? { rank: b.rank, name: b.name } : top), null);
-  return { best, rating: duels ? duels.rating : null, runs: standing?.runs.length ?? 0 };
-}
+/** The level range the page opens on: the highest one this character is ranked in (the server lists them from the lowest). */
+export const leadBracket = (standing: DungeonStanding | null): BracketRank | null => standing?.brackets[standing.brackets.length - 1] ?? null;
 
 /** "Top 12%" as a whole number from 1 to 100, or null without a field size. */
 export function topPercent(rank: number, of: number): number | null {
@@ -52,9 +49,9 @@ export function websiteSearchUrl(name: string): string | null {
 }
 
 export const CHAR_WORDS = {
-  summaryRank: { en: "best rank", fr: "meilleur rang" },
-  summaryRating: { en: "duel rating", fr: "cote en duel" },
-  summaryRuns: { en: "recent runs", fr: "donjons récents" },
+  score: { en: "DUNGEON SCORE", fr: "SCORE DE DONJON" },
+  counted: { en: "best {n} dungeons added up", fr: "{n} meilleurs donjons additionnés" }, counted1: { en: "1 dungeon counted so far", fr: "1 donjon compté pour l'instant" },
+  next: { en: "Easiest next points", fr: "Prochains points les plus faciles" },
   top: { en: "Top {n}%", fr: "Top {n} %" },
   bests: { en: "BEST AT EACH DUNGEON", fr: "MEILLEUR PAR DONJON" },
   fastest: { en: "fastest {time}", fr: "plus rapide {time}" },

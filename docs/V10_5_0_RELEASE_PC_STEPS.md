@@ -46,7 +46,7 @@ node scripts/release/build-zips.mjs --apply --gather-only --out "$OUTW" 2>&1 | t
 ls /d/GuildedRelease/guilded-10.5.0-release-files | wc -l; git rev-parse HEAD; echo BUILD_DONE
 ```
 
-Good when it says `"selfTest":"ok"` and `BUILD_DONE`, and the folder holds 15 zips, the installer under two names and `SHA256SUMS` (18 files).
+Good when it says `"selfTest":"ok"` and `BUILD_DONE`, and the folder holds 15 zips, the installer under two names and `SHA256SUMS`. The release itself has 21 files: these and the three zips without a WoW version in their name.
 
 ## 2. GitHub release (public)
 
@@ -127,7 +127,7 @@ Look at the state of 10.4.0.0 first. If it is still in certification, leave it a
 |---|---|
 | The bot's `/health` | ok, 10.5.0 |
 | The release post on Kevin's test server or his own server | One post, with five lines |
-| github.com, the Guilded releases page | 10.5.0 is Latest, 18 files |
+| github.com, the Guilded releases page | 10.5.0 is Latest, 21 files |
 | guildedwow.com, home and download pages | 10.5.0, January 1, 2027 |
 | The companion on this PC | It offers or installs 10.5.0, then brings the 10.5.0 addon (with WoW closed) |
 | CurseForge | Three projects with five new files each, approved or under review; GoldCandle 0.9.1 beta in its own project |

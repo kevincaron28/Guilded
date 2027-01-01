@@ -28,14 +28,14 @@ The **My character** tab checks your gear for missing enchants and empty slots, 
 
 ## Guild: who you play with
 
-<figure><a href="/images/addon/02-guild-overview.webp"><img src="/images/addon/02-guild-overview.webp" alt="The Guild overview page with classes and levels" width="778" height="585" loading="lazy"></a><figcaption>Guild overview: classes and levels of the whole guild.</figcaption></figure>
+<figure><a href="/images/addon/23-guild-overview.webp"><img src="/images/addon/23-guild-overview.webp" alt="The Guild overview page with classes and levels" width="927" height="705" loading="lazy"></a><figcaption>Guild overview: classes and levels of the whole guild.</figcaption></figure>
 
 The overview counts the classes and levels of the whole guild, from the game’s own list. The other tabs are the EP/GP
 **Standings**, the guild’s dungeon ranking, the role grades and the **Duels** board.
 
 ## Dungeons: your season
 
-<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="The dungeon season page with a score and the next improvement" width="420" height="488" loading="lazy"></a><figcaption>Your season score and the best next improvement.</figcaption></figure>
+<figure><a href="/images/addon/24-dungeon-season.webp"><img src="/images/addon/24-dungeon-season.webp" alt="The dungeon season page with a score and the next improvement" width="927" height="705" loading="lazy"></a><figcaption>Your season score and the best next improvement.</figcaption></figure>
 
 Your season score is on top, with the dungeon that would raise it the most. Each row shows your best run and the
 [target time](/guide/words/#target). The other tabs list your recent runs and the guild’s open groups, which you can join from

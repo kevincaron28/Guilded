@@ -28,14 +28,14 @@ L’onglet **Mon personnage** cherche les enchantements manquants et les emplace
 
 ## Guilde : avec qui vous jouez
 
-<figure><a href="/images/addon/02-guild-overview.webp"><img src="/images/addon/02-guild-overview.webp" alt="La vue de la guilde avec les classes et les niveaux" width="778" height="585" loading="lazy"></a><figcaption>Vue de la guilde : les classes et les niveaux de toute la guilde.</figcaption></figure>
+<figure><a href="/images/addon/23-guild-overview.webp"><img src="/images/addon/23-guild-overview.webp" alt="La vue de la guilde avec les classes et les niveaux" width="927" height="705" loading="lazy"></a><figcaption>Vue de la guilde : les classes et les niveaux de toute la guilde.</figcaption></figure>
 
 La vue de la guilde compte les classes et les niveaux de toute la guilde, d’après la liste du jeu. Les autres onglets sont le
 **Classement** EP/GP, le classement des donjons de la guilde, les notes par rôle et le tableau des **Duels**.
 
 ## Donjons : votre saison
 
-<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="La page de saison de donjons avec un score et la prochaine amélioration" width="420" height="488" loading="lazy"></a><figcaption>Votre score de saison et la meilleure prochaine amélioration.</figcaption></figure>
+<figure><a href="/images/addon/24-dungeon-season.webp"><img src="/images/addon/24-dungeon-season.webp" alt="La page de saison de donjons avec un score et la prochaine amélioration" width="927" height="705" loading="lazy"></a><figcaption>Votre score de saison et la meilleure prochaine amélioration.</figcaption></figure>
 
 Votre score de saison est en haut, avec le donjon qui le ferait monter le plus. Chaque ligne montre votre meilleur essai et le
 [temps cible](/guide/words/?lang=fr#target-fr). Les autres onglets montrent vos derniers essais et les groupes ouverts de la guilde, que

@@ -9,6 +9,9 @@
 <li>Sous Windows, le plus simple est de laisser le <a href="/guide/companion/?lang=fr">compagnon Guilded</a> installer l’addon pour vous. Il trouve votre dossier WoW, installe Guilded et le garde à jour. Si vous l’utilisez, passez à <a href="#verifier">Vérifier qu’il est chargé</a>.</li>
 </ul>
 </div>
+<h2 id="curseforge">L’installer avec l’application CurseForge</h2>
+<p>Appuyez sur <strong>Install</strong> sur la <a href="https://www.curseforge.com/wow/addons/guilded">page de Guilded</a>, puis lancez WoW.</p>
+<figure class="shot-video"><a href="/images/addon/install-steps.gif"><img src="/images/addon/install-steps.webp" alt="Installer Guilded, étape par étape" width="1080" height="900" loading="lazy"></a><figcaption>Les étapes en 16 secondes. Cliquez l’image pour les lancer.</figcaption></figure>
 <h2 id="etapes">L’installer à la main</h2>
 <ol>
 <li><strong>Récupérez les fichiers.</strong> Téléchargez le zip de Guilded sur la <a href="/download/?lang=fr">page de téléchargement</a>.</li>

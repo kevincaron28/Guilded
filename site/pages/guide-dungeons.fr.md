@@ -59,7 +59,12 @@ précédentes restent consultables dans les [archives](/leaderboards/?lang=fr).
 compare aux joueurs du même rôle dans le même donjon et la même tranche de niveaux cette saison (100 est le meilleur) : les DPS
 sur les dégâts par seconde et les interruptions, les soigneurs sur le peu de morts du groupe, les soins par seconde et les
 dissipations, les tanks sur le temps du parcours, les morts du groupe, leur part des dégâts subis et les interruptions, et tous
-les rôles sur le peu de dégâts évitables subis (dès Guilded 10.1.0, quand assez d'essais les portent). Chacune de vos morts coûte 5. Un essai est noté dès que 20 joueurs de son rôle et de son donjon se comparent. La note ne change jamais
+les rôles sur le peu de dégâts évitables subis (dès Guilded 10.1.0, quand assez d'essais les portent). Ce qui dépend de votre classe (dégâts, soins,
+dissipations, interruptions et part des dégâts subis d'un tank) est comparé à **votre propre classe** dès qu'assez d'essais le
+permettent : la classe commence à compter après 10 de ses essais dans un donjon et compte entièrement dès 20. Les paladins et les
+chasseurs n'ont pas d'interruption : cette partie est donc retirée pour eux. Seuls certains druides, prêtres et démonistes en ont une
+(un talent ou un familier) : pour eux, elle ne compte que si elle monte la note. Chacune de vos morts coûte 5. Un essai
+reçoit une note provisoire, marquée ~, dès 10 joueurs de son rôle dans le donjon et une note complète dès 20. La note ne change jamais
 le score, qui reste basé sur le temps pour tout le groupe. Voir les [classements par rôle](/leaderboards/roles/?lang=fr),
 `/leaderboard tableau: Notes par rôle` dans Discord, ou la page Notes par rôle de l’addon.
 

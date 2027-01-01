@@ -68,9 +68,9 @@ export const scoreSteps = (t: T, rules: Pick<BracketedRules, "curve">): string =
 /** The one formula, from the season's curve. */
 export function scoreFormula(t: T, lang: "en" | "fr", rules: Pick<BracketedRules, "curve">): string {
   const e = curveExponent(rules);
-  if (e === 1) return t("Score = 200 × target time ÷ your time, rounded. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ votre temps, arrondi. Il ne descend jamais sous 50 ni ne dépasse 400.");
+  if (e === 1) return t("Score = 200 × target time ÷ your time, rounded. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ ton temps, arrondi. Il ne descend jamais sous 50 ni ne dépasse 400.");
   const power = lang === "fr" ? String(e).replace(".", ",") : String(e);
-  return t(`Score = 200 × (target time ÷ your time) to the power ${power}, rounded. It never goes below 50 or above 400.`, `Score = 200 × (temps cible ÷ votre temps) à la puissance ${power}, arrondi. Il ne descend jamais sous 50 ni ne dépasse 400.`);
+  return t(`Score = 200 × (target time ÷ your time) to the power ${power}, rounded. It never goes below 50 or above 400.`, `Score = 200 × (temps cible ÷ ton temps) à la puissance ${power}, arrondi. Il ne descend jamais sous 50 ni ne dépasse 400.`);
 }
 
 /**

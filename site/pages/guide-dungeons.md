@@ -55,8 +55,11 @@ Beside the score, each player's run gets a **role grade from 0 to 100**, read fr
 you with players of the same role in the same dungeon and level band this season (100 is the best): DPS on damage per second
 and interrupts, healers on how few deaths the group had, healing per second and dispels, tanks on clear time, group deaths,
 their share of the damage taken and interrupts, and every role on how little avoidable damage they took (from Guilded 10.1.0,
-once enough runs carry it). Each of your own deaths costs 5. A run is graded once 20 players of its role
-and dungeon compare. The grade never changes the score, which stays based on time for the whole group. See the
+once enough runs carry it). What depends on your class (damage, healing, dispels, interrupts and a tank's share of the
+damage taken) is compared with **your own class** as soon as enough runs allow it: the class starts to count after 10 of its runs
+in a dungeon and counts fully from 20. Paladins and hunters have no interrupt, so that part is left out for them.
+Only some druids, priests and warlocks have one (a talent or a pet), so for them it counts only when it raises the grade. Each of
+your own deaths costs 5. A run gets an early grade, marked ~, from 10 players of its role in the dungeon and a full one from 20. The grade never changes the score, which stays based on time for the whole group. See the
 [role boards](/leaderboards/roles/), `/leaderboard board: Role grades` in Discord, or the Role grades page in the addon.
 
 ## If a run is missing

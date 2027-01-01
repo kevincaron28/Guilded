@@ -82,6 +82,16 @@ export function lastSignupChange(signup: { status: string; signedUpAt: Date; can
 }
 
 const ACTIVE = new Set(["SIGNED_UP", "WAITLISTED"]);
+
+// (1 January 2027) A second character clicked Sign up before it was linked to this member: the click was a stranger's to the
+// game and to the bot, so it must not replace the sign-up the member already has with another character. A click made once
+// the character is linked still wins (the addon asks before it replaces).
+async function clickedBeforeLink(database: PrismaClient, existing: { characterId?: string | null; status: string }, job: SignupAnswerJob): Promise<boolean> {
+  if (existing.status === "CANCELLED" || !job.characterId || existing.characterId === job.characterId) return false;
+  const character = await database.character?.findUnique({ where: { id: job.characterId }, select: { createdAt: true, isMain: true } });
+  if (!character || character.createdAt.getTime() <= Date.parse(job.at)) return false;
+  return Boolean(existing.characterId) || !character.isMain;
+}
 export const LEAD_REQUEST_MS = 24 * 3_600_000;
 
 // Melee or ranged picked in game: a hybrid's damage spec of that kind is kept for this raid when the recorded spec says otherwise.
@@ -108,6 +118,7 @@ async function applyAnswers(database: PrismaClient, guildId: string, jobs: reado
     if (!raid) { summary.failed++; continue; }
     const existing = await database.raidSignup.findUnique({ where: { raidId_memberId: { raidId: job.raidId, memberId: job.memberId } } });
     if (existing && at <= lastSignupChange(existing)) { summary.unchanged++; continue; }
+    if (existing && await clickedBeforeLink(database, existing, job)) { summary.unchanged++; continue; }
     const inCore = raid.coreId ? await database.raidCoreMember.count({ where: { coreId: raid.coreId, memberId: job.memberId } }) > 0 : false;
     // A core's raid is private (core-privacy.ts): a click of somebody who left the core, or was never in it, does not let them in.
     if (job.insidersOnly && isPrivateRaid(raid) && !inCore && (!existing || existing.status === "CANCELLED")) { summary.failed++; continue; }

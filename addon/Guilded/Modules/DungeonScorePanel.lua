@@ -156,6 +156,30 @@ function view.seasonFor(stamp)
   return nil
 end
 
+-- (1 January 2027) One run, recorded by several group members under ids of their own, was listed once per copy. Nobody is in two
+-- runs at a time: copies of one dungeon whose times overlap are one run. The completed copy is shown, else the longest one.
+function view.oncePerRun(list)
+  local out = {}
+  local function span(run)
+    local to = tonumber(run.endedAt) or 0
+    return tonumber(run.startedAt) or to - (tonumber(run.durationSec) or 0), to
+  end
+  local function better(a, b)
+    if (a.state == "COMPLETED") ~= (b.state == "COMPLETED") then return a.state == "COMPLETED" end
+    return (tonumber(a.durationSec) or 0) > (tonumber(b.durationSec) or 0)
+  end
+  for _, run in ipairs(list) do
+    local from, to = span(run)
+    local same
+    for i, kept in ipairs(out) do
+      local keptFrom, keptTo = span(kept)
+      if kept.name == run.name and to > 0 and from < keptTo and keptFrom < to then same = i; break end
+    end
+    if not same then out[#out + 1] = run elseif better(run, out[same]) then out[same] = run end
+  end
+  return out
+end
+
 function view.runModel()
   local db = ns.getDb and ns.getDb() or {}
   local dungeon = db.dungeon or {}
@@ -167,7 +191,7 @@ function view.runModel()
     end
   end
   table.sort(recent, function(a, b) return (a.endedAt or 0) > (b.endedAt or 0) end)
-  return { current = dungeon.current, recent = recent }
+  return { current = dungeon.current, recent = view.oncePerRun(recent) }
 end
 
 -- Layout (9.1): three tabs under the title, each with 2-3 actions in view; rarer actions sit in
@@ -988,7 +1012,7 @@ end
 -- aside so the two do not draw over each other (9.5.5).
 function view.openInFinder(from)
   if InCombatLockdown and InCombatLockdown() then return end
-  view.open(from and from.mode)
+  view.open(from and from.mode or "season")
   -- The finder's page opens on the tab this one showed (Guild board is a season tab with the ranking on).
   local shown = view.pane or view.window
   if from and shown and shown.setTab and shown:IsShown() then shown.setTab(view.tabOf(from)) end

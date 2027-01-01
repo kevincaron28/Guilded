@@ -603,7 +603,7 @@ function M.buildPage(page, ui)
         block.text:Hide(); block.mine:Hide(); block.tank:Hide(); block.heal:Hide(); block.dps:Hide(); block.leave:Hide(); block.invite:Hide()
       end
     end
-    view.empty:SetText(#groups == 0 and L("No open guild groups known yet. Post one with the pinned button in Discord or on the phone; the companion brings them here.") or "")
+    view.empty:SetText(#groups == 0 and L("No open guild groups known yet. Press Post a group below, or post one in Discord or on the phone; the companion brings those here.") or "")
     if #groups > PER_PAGE then view.prev:Show(); view.next:Show() else view.prev:Hide(); view.next:Hide() end
   end
   local elapsed = 0
@@ -772,7 +772,11 @@ ns.commandHandlers["groups"] = function(args)
     else M.invite(entry) end
     return
   end
-  if #groups == 0 then say(L("No open guild groups known yet. Post one with the pinned button in Discord or on the phone; the companion brings them here.")) return end
+  if #groups == 0 then
+    say(L("No open guild groups known yet. Press Post a group below, or post one in Discord or on the phone; the companion brings those here."))
+    if ns.openToolsPage then ns.openToolsPage("Guild groups") end -- the page with the Post a group button
+    return
+  end
   for i, entry in ipairs(groups) do
     local mine = M.mineText(entry)
     say((lineFor(entry, i):gsub("\n", " - ")) .. (mine ~= "" and (" (" .. mine .. ")") or ""))

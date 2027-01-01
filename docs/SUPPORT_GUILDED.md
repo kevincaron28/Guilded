@@ -4,11 +4,12 @@
 
 Guilded is an independent project by [**KCaron**](https://kcaron.top/): a WoW addon, a Discord bot and a
 companion that help guilds stay connected. The addon is free for noncommercial
-use, and approved guilds can use the small hosted bot pilot for free.
+use. The hosted bot is free too: every server gets Guilded Lite right away, and
+approved servers get all of Guilded.
 
 Running the shared service takes resources. An optional coffee helps fund **bot hosting,
 the PostgreSQL database, backups and ongoing maintenance**, so we can keep offering
-Guilded at no cost to players and approved pilot guilds.
+Guilded at no cost to players and guilds.
 
 <div class="actions"><a class="button" href="https://ko-fi.com/wowguilded">Buy me a coffee · CA$3 →</a></div>
 
@@ -30,9 +31,9 @@ before completing payment.
 No payment is required to download the addon, request bot access or ask for help.
 Tips support the project; they are not a purchase of technical support or hosted
 access. A contribution does not buy approval, priority, extra permissions or
-guaranteed uptime. **KCaron must approve each Discord server before it can use
-the hosted bot**, and places depend on available capacity.
-[Request free pilot access](HOSTED_PILOT.md).
+guaranteed uptime. **Guilded Lite works as soon as you add the bot**; full Guilded
+needs an approval, and places depend on available capacity.
+[How the free hosted bot works](HOSTED_PILOT.md).
 
 You can also help by reporting clear bugs and sharing feedback through
 [GitHub issues](https://github.com/kevincaron28/Guilded/issues). Thank you for
@@ -58,8 +59,8 @@ le montant, la devise et si le paiement se répète avant de confirmer sur Ko-fi
 
 Aucun paiement n'est requis pour télécharger l'addon, demander l'accès au bot ou
 obtenir de l'aide. Le soutien ne donne ni accès automatique, ni priorité, ni
-permissions supplémentaires, ni garantie de disponibilité. **KCaron doit approuver
-chaque serveur Discord avant son activation** dans le pilote gratuit.
+permissions supplémentaires, ni garantie de disponibilité. **Guilded Lite fonctionne
+dès que vous ajoutez le bot** ; Guilded complet demande une approbation, selon les places.
 Les signalements de bugs et vos commentaires sont aussi précieux. Merci !
 
 </section>

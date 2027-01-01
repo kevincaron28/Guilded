@@ -2710,12 +2710,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       };
       const mine = all.flatMap((run) => { const p = (run.players as LeaderPlayer[]).find(isWanted); return p ? [{ run, p }] : []; });
       const runs = [...mine].sort((a, b) => b.run.endedAt.getTime() - a.run.endedAt.getTime()).slice(0, 10)
-        .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
+        .map(({ run, p }) => { const score = rateRun(run, rules, p).score; return { runId: run.runId, dungeon: localDungeonName(run, ctx.lang), bracket: score ? bracketName(ctx, score.bracket) : null, points: score?.points ?? null, durationSec: run.durationSec, endedAt: run.endedAt.toISOString() }; });
       // Each dungeon and wing with the season's best run there, as on the website's player page: the phone used to work it out from the ten newest runs.
       const bests = () => {
         const as = new Map(mine.map(({ run, p }) => [run, p]));
         const pointsOf = (run: LeaderRun) => rateRun(run, rules, as.get(run)!).score;
-        return bestRunPerDungeon(mine.map(({ run }) => run), pointsOf).map(({ run }) => ({ dungeon: localDungeonName(run, ctx.lang), points: pointsOf(run)?.points ?? null, durationSec: run.durationSec }));
+        return bestRunPerDungeon(mine.map(({ run }) => run), pointsOf).map(({ run }) => ({ runId: run.runId, dungeon: localDungeonName(run, ctx.lang), points: pointsOf(run)?.points ?? null, durationSec: run.durationSec }));
       };
       return { brackets, runs, ...(detail ? { next: next(), bests: bests() } : {}) };
     })() : undefined;

@@ -652,6 +652,7 @@ describe("leaderboard and personal pages", () => {
     const bests = detailed.player.bests!;
     expect(new Set(bests.map((row) => row.dungeon)).size).toBe(bests.length);
     const counted = detailed.player.brackets.flatMap((row) => row.counted!);
+    for (const row of bests) expect(row).toHaveProperty("runId");
     for (const run of counted) expect(bests.find((row) => row.dungeon === run.dungeon)?.points ?? 0).toBeGreaterThanOrEqual(run.points);
   });
 

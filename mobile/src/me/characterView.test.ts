@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestByDungeon, bestRunIndex, cw, dungeonBests, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
+import { bestByDungeon, bestRunIndex, cw, dungeonBests, leadBracket, runUrl, topPercent, websiteSearchUrl, winRate } from "./characterView";
 import type { CharacterRun, DuelRecord } from "./characterData";
 
 const run = (dungeon: string, points: number | null, durationSec: number): CharacterRun => ({ dungeon, bracket: null, points, durationSec, endedAt: "2026-12-20T10:00:00Z" });
@@ -11,6 +11,11 @@ describe("character page", () => {
     expect(leadBracket(standing)?.key).toBe("60");
     expect(leadBracket({ ...standing, brackets: [] })).toBeNull();
     expect(leadBracket(null)).toBeNull();
+  });
+  it("links a run to its page, and nothing without an id", () => {
+    expect(runUrl("https://guildedwow.com", "abc-123", "fr")).toBe("https://guildedwow.com/leaderboards/run/abc-123?lang=fr");
+    expect(runUrl("https://guildedwow.com", undefined, "en")).toBeNull();
+    expect(runUrl("https://guildedwow.com", "../admin", "en")).toBeNull();
   });
   it("turns a rank into a top percent", () => {
     expect(topPercent(12, 100)).toBe(12);

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { cacheKey } from "../cache";
 import { classLabel, formatWhen, t, type Lang } from "../i18n";
 import { Card, ClassName, EmptyState, LastUpdated, RankNumber, RetryCard, StatTile, colors, useOnPull } from "../ui";
@@ -12,7 +12,7 @@ import { CharacterSheetCard } from "../stats/CharacterSheetCard";
 import { BackLine } from "../stats/ScoreParts";
 import { ShareButton } from "../v1/quick/ShareButton";
 import { characterShareMessage, characterShareUrl } from "../v1/quick/share";
-import { RUN_ROWS, bestRunIndex, cw, dungeonBests, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
+import { RUN_ROWS, bestRunIndex, cw, dungeonBests, runUrl, leadBracket, topPercent, websiteSearchUrl, winRate } from "./characterView";
 
 // "My character" (phone app 0.6.0), opened from My characters on the Me tab and from every ranking: the dungeon score first, then gear
 // (folded), the other level ranges, recent rated runs, the duel record and a line about badges. Public numbers from the leaderboards (boards.json and duels.json with ?player=).
@@ -98,24 +98,25 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
         </> : null}
         {data.standing && data.standing.runs.length ? <>
           <Text style={common.label}>{w("runs", lang)}</Text>
-          <Card>{shownRuns.map((run, i) => <View key={`${run.endedAt}-${i}`} style={[common.row, i === bestRun && styles.bestRow]}>
+          <Card>{shownRuns.map((run, i) => <RunRow key={`${run.endedAt}-${i}`} url={runUrl(origin, run.runId, lang)} lang={lang} style={[common.row, i === bestRun && styles.bestRow]}>
             <View style={{ flex: 1 }}>
               <Text style={[common.body, i === bestRun && { color: colors.gold }]}>{run.dungeon}{i === bestRun ? ` · ${cw(lang, "bestRun")}` : ""}</Text>
               <Text style={common.muted}>{[formatWhen(run.endedAt, lang), run.bracket, runTime(run.durationSec)].filter(Boolean).join(" · ")}</Text>
             </View>
             <Text style={[common.body, { color: i === bestRun ? colors.gold : run.points ? colors.green : colors.muted }]}>{run.points ?? w("unrated", lang)}</Text>
-          </View>)}
+          </RunRow>)}
+          {runs.some((run) => run.runId) ? <Text style={common.muted}>{cw(lang, "tapRun")}</Text> : null}
           {!allRuns && runs.length > RUN_ROWS ? <Pressable onPress={() => setAllRuns(true)} accessibilityRole="button" style={common.textButton}><Text style={common.textButtonLabel}>{cw(lang, "showAll", { n: runs.length })}</Text></Pressable> : null}
           </Card>
           {bests.length > 1 ? <>
             <Text style={common.label}>{cw(lang, "bests")}</Text>
-            <Card>{bests.map((d) => <View key={d.dungeon} style={common.row}>
+            <Card>{bests.map((d) => <RunRow key={d.dungeon} url={runUrl(origin, d.runId, lang)} lang={lang} style={common.row}>
               <View style={{ flex: 1 }}>
                 <Text style={common.body}>{d.dungeon}</Text>
                 {d.fastest > 0 ? <Text style={common.muted}>{cw(lang, d.sameRun ? "inTime" : "fastest", { time: runTime(d.fastest) })}</Text> : null}
               </View>
               <Text style={[common.body, { color: d.points ? colors.green : colors.muted }]}>{d.points ?? w("unrated", lang)}</Text>
-            </View>)}</Card>
+            </RunRow>)}</Card>
           </> : null}
         </> : null}
         <Text style={common.label}>{w("duels", lang)}</Text>
@@ -137,6 +138,11 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
     </Pressable> : null}
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
   </>;
+}
+
+/** A run's row; a tap opens its page on the website when the server gave its id. */
+function RunRow({ url, lang, style, children }: { url: string | null; lang: Lang; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  return url ? <Pressable onPress={() => void Linking.openURL(url).catch(() => {})} accessibilityRole="link" accessibilityHint={cw(lang, "openRun")} style={style}>{children}</Pressable> : <View style={style}>{children}</View>;
 }
 
 /** The score this page opens on (leaderboard upgrade 3, 31 December 2026): its place, the runs it adds up, then the easiest next points. */

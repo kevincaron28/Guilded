@@ -85,6 +85,7 @@ import { lootRulesForAddon } from "./services/loot-rules-export.js";
 import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
 import { groupPostResults, groupsForAddon } from "./services/finder-addon.js";
 import { raidCheckForAddon } from "./services/raid-check-addon.js";
+import { fairBenchForAddon } from "./services/fair-bench-addon.js";
 import { raidSupplies, suppliesForAddon } from "./services/raid-supplies.js";
 import { goldCandleData } from "./services/goldcandle-prices.js";
 import { publicRaids } from "./services/public-raids.js";
@@ -729,7 +730,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     ]);
     return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies, groups, viewers }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents, groupPosts, raidCheck, fairBench] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -744,7 +745,9 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     // (23 Dec 2026) This member's groups posted from the addon and the bot's answers (posted / refused / waiting), never empty-failing.
     groupPostResults(prisma, guild.id, access.memberId),
     // (24 Dec 2026) Officers only: the raid night check for the addon's Raid page (raid-check-addon.ts), read once per guild and shared.
-    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null)
+    access.officer ? standingsFeed.shared(guild.id, "raidCheck", () => raidCheckForAddon(prisma, goldCandleData, guild.id)).catch(() => null) : Promise.resolve(null),
+    // (31 Dec 2026) Officers only: who of the next core raids' sign-ups sat out lately (fair-bench-addon.ts), read once per guild and shared.
+    access.officer ? standingsFeed.shared(guild.id, "fairBench", () => fairBenchForAddon(prisma, guild.id)).catch(() => null) : Promise.resolve(null)
   ]);
   // Every addon turns each raid of `raids` into an in-game event that the whole guild sees, and passes the list on to guildmates without
   // a companion. So a private core raid is never in it, whatever the addon's version: it goes apart (`coreRaids`), and only to
@@ -785,6 +788,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       ...(access.officer && raidCheck ? { raidCheck } : {}),
+      ...(access.officer && fairBench ? { fairBench } : {}),
       ...(supplies ? { raidSupplies: supplies } : {}),
       bank,
       ...(Object.keys(groupPosts).length ? { groupPosts } : {}),

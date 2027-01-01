@@ -14,7 +14,7 @@ const columns = async () => Number((await db.$queryRawUnsafe(`select count(*)::i
 const rest = async () => createHash("sha256").update(JSON.stringify(await db.$queryRawUnsafe(`select to_jsonb(p) - 'roleGrade' - 'roleGradeOf' - 'roleGradeClassOf' as row from "DungeonRunPlayer" p order by id`))).digest("hex");
 try {
   if (step === "seed") {
-    await db.guild.create({ data: { id: "1", name: "Made up" } });
+    await db.guild.create({ data: { id: "1", discordId: "1", name: "Made up" } });
     await db.officialSeason.create({ data: { number: 2, name: "Made up", gameEdition: "forever", startsAt: new Date("2026-12-09T23:00:00Z") } });
     for (let i = 0; i < 40; i += 1) await db.dungeonRun.create({ data: { guildId: "1", runRef: `r${i}`, instanceId: 329, dungeonName: "Made up", state: "COMPLETED", protocolVersion: 2, valid: true, durationSec: 1800 + i * 10, meterSec: 1200,
       endedAt: new Date(Date.UTC(2026, 11, 12, i)), players: { create: [

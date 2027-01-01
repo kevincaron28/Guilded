@@ -36,8 +36,8 @@ jobs:
           git -C /tmp/now log --oneline -1; git -C /tmp/next log --oneline -1
           for v in now next; do (cd /tmp/$v && npm ci >/dev/null && cp "$GITHUB_WORKSPACE/scripts/way-back.ts" scripts/); done
       - name: 1. Today's version starts and writes runs
-        run: cd /tmp/now && node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts seed
+        run: cd /tmp/now && PATH="$PWD/node_modules/.bin:$PATH" node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts seed
       - name: 2. The update starts, adds the column and grades again
-        run: cd /tmp/next && node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts next
+        run: cd /tmp/next && PATH="$PWD/node_modules/.bin:$PATH" node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts next
       - name: 3. Today's version starts again on the new database
-        run: cd /tmp/now && rm -f backups/.migrations-applied && node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts back
+        run: cd /tmp/now && rm -f backups/.migrations-applied && PATH="$PWD/node_modules/.bin:$PATH" node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts back

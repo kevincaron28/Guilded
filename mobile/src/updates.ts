@@ -5,16 +5,16 @@ type LaunchUpdate = "disabled" | "current" | "downloaded" | "unavailable";
 let launchUpdate: Promise<LaunchUpdate> | undefined;
 
 /** Run once before showing interactive screens; reload only a newly fetched update. */
-export function prepareLaunchUpdate(): Promise<LaunchUpdate> {
-  return launchUpdate ??= boundedLaunchUpdate();
+export function prepareLaunchUpdate(limitMs = 8_000): Promise<LaunchUpdate> {
+  return launchUpdate ??= boundedLaunchUpdate(limitMs);
 }
 
-async function boundedLaunchUpdate(): Promise<LaunchUpdate> {
+async function boundedLaunchUpdate(limitMs: number): Promise<LaunchUpdate> {
   if (__DEV__ || Platform.OS === "web" || !Updates.isEnabled) return "disabled";
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<LaunchUpdate>((resolve) => {
-    timer = setTimeout(() => { expired = true; resolve("unavailable"); }, 8_000);
+    timer = setTimeout(() => { expired = true; resolve("unavailable"); }, limitMs);
   });
   try {
     return await Promise.race([checkLaunchUpdate(() => expired), deadline]);

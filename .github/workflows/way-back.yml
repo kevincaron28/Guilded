@@ -1,0 +1,43 @@
+name: Way back of the role grade column
+# Preview branch only, never merged: main's bot version on an empty database, then this update, then main's version again. Made-up data only.
+on:
+  push:
+    branches: [claude/role-grades-preview]
+    paths: ['.github/workflows/way-back.yml', 'scripts/way-back.ts']
+permissions:
+  contents: read
+jobs:
+  way-back:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: guilded_release_test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DISCORD_TOKEN: placeholder
+      DISCORD_CLIENT_ID: '123'
+      DISCORD_GUILD_ID: '456'
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/guilded_release_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Both versions, each with its own client
+        run: |
+          git worktree add -q /tmp/now origin/main
+          git worktree add -q /tmp/next origin/claude/role-grades-by-class
+          git -C /tmp/now log --oneline -1; git -C /tmp/next log --oneline -1
+          for v in now next; do (cd /tmp/$v && npm ci >/dev/null && cp "$GITHUB_WORKSPACE/scripts/way-back.ts" scripts/); done
+      - name: 1. Today's version starts and writes runs
+        run: cd /tmp/now && node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts seed
+      - name: 2. The update starts, adds the column and grades again
+        run: cd /tmp/next && node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts next
+      - name: 3. Today's version starts again on the new database
+        run: cd /tmp/now && rm -f backups/.migrations-applied && node scripts/db-update-start.mjs && npx tsx scripts/way-back.ts back

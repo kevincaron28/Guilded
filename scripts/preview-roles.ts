@@ -72,7 +72,7 @@ for (const width of [390, 1280]) for (const lang of ["en", "fr"]) {
     await page.screenshot({ path: `${OUT}/${tag}-${name}-${lang}-${width}.jpg`, type: "jpeg", quality: 74 });
     await page.screenshot({ path: `${OUT}/${tag}-${name}-${lang}-${width}-long.jpg`, type: "jpeg", quality: 60, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(f.height, width === 390 ? 3600 : 2400) } });
     if (name === "player" || name === "run") { const at = await page.evaluate((what) => { const h = [...document.querySelectorAll("h2")].find((el) => new RegExp(what).test(el.textContent ?? "")); return h ? Math.round(h.getBoundingClientRect().top + scrollY) : 0; }, name === "player" ? "Role grades|Notes par" : "Party|Groupe");
-      await page.screenshot({ path: `${OUT}/${tag}-${name}-${lang}-${width}-grades.jpg`, type: "jpeg", quality: 78, fullPage: true, clip: { x: 0, y: Math.max(0, at - 12), width, height: 640 } }); }
+      await page.screenshot({ path: `${OUT}/${tag}-${name}-${lang}-${width}-grades.jpg`, type: "jpeg", quality: 78, fullPage: true, clip: { x: 0, y: Math.max(0, at - 12), width, height: 900 } }); }
   }
   await context.close();
 }
@@ -84,7 +84,7 @@ if (app) for (const lang of ["en", "fr"]) for (const width of [390, 320]) {
     await page.getByText(lang === "fr" ? "FR" : "EN", { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(500);
     await page.getByText(lang === "fr" ? "Passer" : "Skip", { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(2500); await page.screenshot({ path: `${OUT}/app-open-${lang}-${width}.jpg`, type: "jpeg", quality: 60 });
     await page.getByText("Stats", { exact: true }).last().click({ timeout: 8000 }); await page.waitForTimeout(1200);
-    await page.getByText(lang === "fr" ? "Plus" : "More", { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(800); await page.screenshot({ path: `${OUT}/app-more-${lang}-${width}.jpg`, type: "jpeg", quality: 60 });
+    await page.getByText(lang === "fr" ? /^Plus/ : /^More/).first().click({ timeout: 8000 }); await page.waitForTimeout(800); await page.screenshot({ path: `${OUT}/app-more-${lang}-${width}.jpg`, type: "jpeg", quality: 60 });
     await page.getByText(lang === "fr" ? /Notes par r/ : /Role grades/).first().click({ timeout: 8000 }); await page.waitForTimeout(1500);
     for (const [role, label] of [["dps", "DPS"], ["tanks", "Tanks"], ["healers", lang === "fr" ? "Soigneurs" : "Healers"]] as const) { await page.getByText(label, { exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(1200); await page.screenshot({ path: `${OUT}/app-${role}-${lang}-${width}.jpg`, type: "jpeg", quality: 74 }); }
   } catch (error) { console.log("app stop", lang, width, String(error).slice(0, 300)); await page.screenshot({ path: `${OUT}/app-stopped-${lang}-${width}.jpg`, type: "jpeg", quality: 60 }); }

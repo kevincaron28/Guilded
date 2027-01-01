@@ -69,6 +69,7 @@ import { TrashPullHub } from "./services/trash-pull-hub.js";
 import { recallFromEnv } from "./services/play-games-recall.js";
 import { packsFromEnv } from "./services/trash-pull-packs.js";
 import { PrismaStore } from "./services/trash-pull-store.js";
+import { PrismaRaceStore, RaceService } from "./services/trash-pull-race.js";
 import { acceptWebSocket } from "./services/ws-lite.js";
 import { createHash } from "node:crypto";
 import { config } from "./config.js";
@@ -2372,7 +2373,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   // Trash Pull co-op (services/coop-relay.ts): the one WebSocket path; any other upgrade is refused.
   const COOP_PATH = "/api/v1/coop/ws";
   // The hub (services/trash-pull-hub.ts) wraps the relay: accounts, friends, lobbies, matchmaking.
-  const coop = new TrashPullHub(new PrismaStore(prisma), { relay: new CoopRelay(), recall: recallFromEnv(), packs: packsFromEnv() });
+  const store = new PrismaStore(prisma);
+  const coop = new TrashPullHub(store, { relay: new CoopRelay(), recall: recallFromEnv(), packs: packsFromEnv(), race: new RaceService(new PrismaRaceStore(prisma), (ids) => store.players(ids)) });
   setInterval(() => coop.tick(), 33).unref(); // one step of a fight (coop-relay.ts STEP_MS)
   server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (new URL(request.url ?? "/", "http://localhost").pathname !== COOP_PATH) { socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"); return; }

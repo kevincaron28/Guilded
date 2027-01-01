@@ -5360,6 +5360,41 @@ model TrashPullPack {
   @@index([playerId])
 }
 
+// Trash Pull's weekly crypt race (services/trash-pull-race.ts): the week's crypt, each player's counted tries and the sum of their best three.
+// Eight weeks are kept; deleting the online account deletes a player's rows.
+model TrashPullRace {
+  week String @id
+  seed Int
+  hero String
+}
+
+model TrashPullRaceTry {
+  id        String   @id
+  week      String
+  playerId  String
+  n         Int
+  startedAt DateTime
+  // Null until the run comes in. The opening is its first twelve turns, to tell a copied run.
+  score     Int?
+  opening   String?
+
+  @@unique([week, playerId, n])
+  @@index([week, opening])
+  @@index([playerId])
+}
+
+model TrashPullRaceEntry {
+  week     String
+  playerId String
+  best     Int[]
+  total    Int
+  at       DateTime
+
+  @@id([week, playerId])
+  @@index([week, total])
+  @@index([playerId])
+}
+
 // Friend edges, one row per direction: "asked" (from asked to), "friend" (both rows), "blocked" (from blocked to).
 // Trash Pull 1.1: anonymous play counts per UTC day and event (services/trash-pull-counter.ts). No player, device or address.
 model TrashPullPlayCount {

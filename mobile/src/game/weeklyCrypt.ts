@@ -2,15 +2,12 @@
 // from the week's seed, with tougher monsters and a tougher Crypt Lord. The first finished run of the week pays an ember
 // chest; the week's best score is kept on the phone. It never reaches the daily board or the bot: the daily crypt is unchanged.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createDailyRun, dayKey, fnv1a32, type HeroId, type RunState } from "../play/engine";
+import { createWeeklyCrypt, dayKey, fnv1a32, type HeroId, type RunState } from "../play/engine";
 import type { Account } from "../campaign/account";
 import { SHINY_PAY, earnShinies } from "./shinies";
 
 /** Embers for the week's first finished weekly crypt. */
 export const WEEKLY_CHEST = 60;
-/** How much tougher than a daily crypt: monsters' Health and damage, and the Crypt Lord's Health (percent points). */
-export const WEEKLY_HARDER = { foeHp: 30, foeDmg: 20, bossHp: 6 };
-
 /** The week of a moment: the Monday (YYYY-MM-DD) of its Dungeon day, so the week turns with the daily crypt. */
 export function weekKey(now: Date): string {
   const day = dayKey(now);
@@ -21,12 +18,7 @@ export function weekKey(now: Date): string {
 export const weeklySeed = (week: string): number => fnv1a32(`trashpull-weekly:${week}`) || 1;
 
 /** The week's crypt for a hero: the daily rush from the week's seed, made tougher. */
-export function createWeeklyRun(week: string, hero: HeroId): RunState {
-  const run = createDailyRun(weeklySeed(week), hero);
-  const mods = run.mods!;
-  run.mods = { ...mods, foeHp: mods.foeHp + WEEKLY_HARDER.foeHp, foeDmg: mods.foeDmg + WEEKLY_HARDER.foeDmg, bossHp: mods.bossHp + WEEKLY_HARDER.bossHp };
-  return run;
-}
+export const createWeeklyRun = (week: string, hero: HeroId): RunState => createWeeklyCrypt(weeklySeed(week), hero);
 
 export interface WeeklyRecord { week: string; best: number; chest: boolean }
 const KEY = "trashpull.weekly.v1";

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
-import { WEEKLY_CHEST, WEEKLY_HARDER, createWeeklyRun, finishWeekly, parseWeekly, weekKey, weeklySeed } from "./weeklyCrypt";
+import { WEEKLY_CHEST, createWeeklyRun, finishWeekly, parseWeekly, weekKey, weeklySeed } from "./weeklyCrypt";
 import { choose, createDailyRun, scoreOf, step } from "../play/engine";
 import { newAccount } from "../campaign/account";
 

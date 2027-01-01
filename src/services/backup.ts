@@ -87,6 +87,8 @@ export const BACKUP_KEYS: Record<string, readonly string[]> = {
   TrashPullFriend: ["fromId", "toId"],
   TrashPullPlayCount: ["day", "event"],
   TrashPullPack: ["hash"],
+  TrashPullRace: ["week"],
+  TrashPullRaceEntry: ["week", "playerId"],
   RaidAllianceGuild: ["allianceId", "guildId"],
   RaidAlliancePost: ["raidId", "guildId"],
   RaidAllianceAttendance: ["raidId", "memberId"]

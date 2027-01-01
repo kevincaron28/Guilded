@@ -55,7 +55,7 @@ Bot and website:
 - Automatic posts on one screen, and less to type for officers (#2118). Officer lists answer in French on French servers (#2119).
 - The setup reminder reaches every unfinished server once (#2120). A server the owner removed stays removed (#2078).
 - For the phone app: open raids, raid supplies, best runs, gank log and guild health (#2156, #2157, #2165, #2166).
-- Website: boss times on run pages (#2150), whole names and best runs on player pages, each dungeon once per guild (#2139), "tu" on the French leaderboards (#2128), hidden profiles also hide old spellings (#2138).
+- Website: boss times on run pages (#2150), whole names and best runs on player pages, each dungeon once per guild (#2139), every player named on run cards (#2171), "tu" on the French leaderboards (#2128), hidden profiles also hide old spellings (#2138).
 
 Database: 20270517090000_open_raids_leaders_only, 20270518090000_raid_planned_end and 20270519120000_role_grade_class. Each adds one column; the live bot already has them (322d1924 and later).
 

@@ -131,6 +131,7 @@ Look at the state of 10.4.0.0 first. If it is still in certification, leave it a
 | guildedwow.com, home and download pages | 10.5.0, January 1, 2027 |
 | The companion on this PC | It offers or installs 10.5.0, then brings the 10.5.0 addon (with WoW closed) |
 | CurseForge | Three projects with five new files each, approved or under review; GoldCandle 0.9.1 beta in its own project |
+| The second WoW account in that companion | If it asks about it, leave Add or Not mine to Kevin |
 | Partner Center | 10.5.0.0 in certification |
 
 ## If something is wrong afterwards

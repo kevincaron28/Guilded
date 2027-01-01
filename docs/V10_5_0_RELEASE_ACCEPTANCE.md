@@ -20,9 +20,10 @@ Status: prepared 1 January 2027. Kevin typed "release" that day, for these fixes
 - The new window layouts of #2168 that came after that test, the list of who runs which version (#2115, needs two guildmates on different versions) and the fair bench (#2116, needs the new companion and a core with finished raids).
 - The Windows notification of #2164 while the game is full screen.
 
+- #2169 (441ecc53): the packaged installer on Windows, the real server, and the window 100 px taller on Windows. Tried: the real app on Linux against a stand-in server, and a separate copy on Kevin's PC with copies of both accounts.
+
 ## Checks owed before the release
 
-- #2169 on Kevin's PC with both WoW accounts: first setup, Add, Not mine, on and off, restarts.
 - `npx tsc --noEmit -p .`, `npx eslint .`, `node addon/Guilded/validate-addon.mjs`, `npx vitest run`, the zips and the Windows package: the pull request's CI.
 
 ## Checks owed after the deploy

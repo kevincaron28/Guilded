@@ -2994,6 +2994,15 @@ local function noteGuildLeft()
 end
 ns.noteGuildLeft = noteGuildLeft
 
+-- This character left the guild the loaded data belongs to and is in no guild now. The companion's file is shared by every
+-- character on this PC, so after a /reload it brings that guild's raids back: what reads them asks here. A character that
+-- was never in a guild is not meant (a Discord server can run raids without one).
+function ns.hasLeftGuild()
+  local me = playerName()
+  local entry = db and type(db.roster) == "table" and type(me) == "string" and db.roster[me]
+  return type(entry) == "table" and entry.inGuild == false and entry.leftAt ~= nil and inNoGuild()
+end
+
 local function checkGuildLeftSoon(delays)
   if leftCheckPending or not db or type(db.guildKey) ~= "string" or not (C_Timer and C_Timer.After) then return end
   delays = delays or LEFT_CHECK_SECONDS

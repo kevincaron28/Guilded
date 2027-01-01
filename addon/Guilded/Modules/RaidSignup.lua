@@ -328,6 +328,60 @@ function M.openText(entry)
   return table.concat(parts, DOT)
 end
 
+-- One sign-up per player and raid: another character of this player that already has it, as { name, role }, or nil. Known from
+-- the standings (the same Discord member), the alts list, this PC's own characters, and a click not sent yet.
+function M.otherCharacter(entry)
+  local myName = me()
+  if type(entry) ~= "table" or not entry.raidId or not myName then return nil end
+  local d = db()
+  local mains, accounts, own = {}, {}, {}
+  for _, row in ipairs(type(GuildedPromotion) == "table" and type(GuildedPromotion.alts) == "table" and GuildedPromotion.alts or {}) do
+    local alt, main = short(row.name), short(row.main)
+    if alt and main then mains[alt] = main end
+  end
+  for _, row in ipairs(type(GuildedStandings) == "table" and type(GuildedStandings.players) == "table" and GuildedStandings.players or {}) do
+    local name = type(row) == "table" and short(row.name)
+    if name and type(row.account) == "string" and row.account ~= "" then accounts[name] = row.account end
+  end
+  for _, info in pairs(d and type(d.myCharacters) == "table" and d.myCharacters or {}) do
+    local name = type(info) == "table" and short(info.name)
+    if name then own[name] = true end
+  end
+  for _, row in ipairs(entry.rows or {}) do
+    local name = not row.mine and short(row.name)
+    if name and name ~= myName and (own[name] or (accounts[name] and accounts[name] == accounts[myName])
+      or (mains[name] or name) == (mains[myName] or myName)) then return { name = row.name, role = row.role } end
+  end
+  local answer = answerFor(entry.raidId)
+  local clicker = answer and short(answer.name)
+  if clicker and clicker ~= myName and answer.status ~= "DECLINED" and not ns.util.listKnowsClick(answer, standingsStamp(), GRACE) then
+    return { name = answer.name, role = answer.role }
+  end
+  return nil
+end
+
+-- The first click only says whose sign-up it would replace; the same click again within half a minute does it, and this
+-- character is not asked about that raid again until the next /reload.
+local CONFIRM_SECONDS = 30
+local asked, replaced = nil, {}
+local function mayReplace(entry, status)
+  local other = not replaced[entry.raidId or ""] and M.otherCharacter(entry)
+  if not other then return true end
+  if asked and asked.raidId == entry.raidId and asked.status == status and epoch() - asked.at <= CONFIRM_SECONDS then
+    asked = nil
+    replaced[entry.raidId] = true
+    return true
+  end
+  asked = { raidId = entry.raidId, status = status, at = epoch() }
+  local role = L(ROLE_TEXT[other.role] or "DPS")
+  if status == "DECLINED" then
+    say(string.format(L("%s is signed up for %s as %s. You have one sign-up per raid: click again to cancel it."), other.name, entry.title, role))
+  else
+    say(string.format(L("%s is signed up for %s as %s. You have one sign-up per raid: click again to replace it with %s."), other.name, entry.title, role, me()))
+  end
+  return false
+end
+
 -- Lead an open raid: signs the player up when they are not (with the selected role) and asks the bot to make them the leader.
 function M.lead(entry)
   if not active() or type(entry) ~= "table" or not entry.raidId then return false end
@@ -336,6 +390,7 @@ function M.lead(entry)
     if short(entry.lead) == me() then say(L("You already lead this raid.")) else say(string.format(L("%s already leads this raid."), entry.lead)) end
     return false
   end
+  if not mayReplace(entry, "ACCEPTED") then return false end
   local mine = entry.mine
   local current = answerFor(entry.raidId)
   if not (mine and (mine.status == "S" or mine.status == "W")) and not (current and current.status == "ACCEPTED") then
@@ -362,6 +417,7 @@ function M.answer(entry, status, role, extra)
   if status ~= "ACCEPTED" and status ~= "TENTATIVE" and status ~= "DECLINED" then return false end
   role = role or M.role()
   if not ROLE_TEXT[role] then role = "DPS" end
+  if entry.raidId and not mayReplace(entry, status) then return false end
   local at = epoch()
   if entry.raidId then
     -- "Can't" drops a pending Lead request; another answer keeps it.
@@ -519,7 +575,7 @@ function M.buildPage(page, ui)
         block.text:Hide(); block.yes:Hide(); block.maybe:Hide(); block.no:Hide(); block.mine:Hide(); block.lead:Hide()
       end
     end
-    view.empty:SetText(#events == 0 and L("No upcoming raids known yet. The companion brings them with the standings; Read calendar adds the game's own events.") or "")
+    view.empty:SetText(#events == 0 and ns.hasLeftGuild and ns.hasLeftGuild() and L("This character left the guild, so its raids are not shown.") or #events == 0 and L("No upcoming raids known yet. The companion brings them with the standings; Read calendar adds the game's own events.") or "")
     if #events > PER_PAGE then view.prev:Show(); view.next:Show() else view.prev:Hide(); view.next:Hide() end
   end
   local elapsed = 0

@@ -26,7 +26,6 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 #home { overflow-y: auto; }
 #home > * { flex-shrink: 0; }
 .needs { border: 1px solid var(--warn); border-radius: 8px; padding: 9px 12px; background: var(--panel); }
-.needs[data-tone="ok"] { border-color: var(--ok); }
 .needs[data-tone="bad"] { border-color: var(--bad); }
 .needs p { margin: 0 0 2px; font-weight: 600; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }

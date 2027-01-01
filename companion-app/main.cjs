@@ -583,36 +583,19 @@ async function maybeStoreUpdate({ manual = false } = {}) {
 let savedFile = null;
 let savedFileCheck = 0;
 // Several WoW accounts (docs/plans/MULTI_ACCOUNT.md): another account folder of the same install
-// with Guilded's data is added by itself, and the window says so once (companion/wow-accounts.mjs).
+// with Guilded's data is offered in the window; nothing from it is sent before Add (companion/wow-accounts.mjs).
 // foundAccounts: every account folder of the install with its characters, for the window's list.
 let foundAccounts = [];
 function findAccounts() {
-  if (config.wowEnabled === false || !config.watchFile || typeof engineModules?.addFoundAccounts !== "function") return [];
+  if (config.wowEnabled === false || !config.watchFile || typeof engineModules?.newAccounts !== "function") return [];
   try {
     return accountsUnder(path.dirname(path.dirname(path.dirname(config.watchFile))), savedNames(), engineModules.isOtherEditionFolder)
       .map((entry) => ({ ...entry, characters: charactersIn(path.dirname(path.dirname(entry.path)), entry.game) }));
   } catch { return []; }
 }
-const charactersOf = (file) => foundAccounts.find((entry) => samePath(entry.path, file))?.characters ?? [];
 function otherAccount() {
-  const added = engineModules?.announcedAccount?.(config);
-  return added ? { account: added.account, characters: charactersOf(added.path) } : null;
-}
-async function addAccounts() {
-  if (!engine) return;
-  const result = engineModules.addFoundAccounts(config, foundAccounts);
-  if (!result.added.length) return;
-  config = result.config;
-  await saveConfig();
-  for (const entry of result.added) pushLog({ time: new Date().toISOString(), level: "info", message: E("WoW account {0} found and added, from {1}.", entry.account, entry.path) });
-  if (await engine.configure(config)) engine.uploadNow();
-  // The app mostly lives in the tray: say it outside the window too (no names while streaming).
-  if (Notification.isSupported()) {
-    const names = result.added.map((entry) => engineModules.accountLabel({ account: entry.account, characters: charactersOf(entry.path) })).join(", ");
-    const notice = new Notification({ title: T("WoW account added"), body: savedFile?.streamerMode?.ids ? T("Click to see it, or to say it is not yours.") : T("{0} syncs by itself now. Click to see it, or to say it is not yours.", names), icon: asset("icon.png") });
-    notice.on("click", showWindow);
-    notice.show();
-  }
+  const offered = engineModules?.newAccounts?.(config, foundAccounts)[0];
+  return offered ? { file: offered.path, account: offered.account, characters: foundAccounts.find((entry) => samePath(entry.path, offered.path))?.characters ?? [] } : null;
 }
 let lastUploadAt = null;
 const french = () => language() === "fr";
@@ -651,7 +634,6 @@ async function refreshSavedFile() {
   savedFile = result;
   savedFileChecked = true;
   foundAccounts = findAccounts();
-  await addAccounts();
   if (engine) { const now = currentState(); trayAndWindowFollow(now.state, now.problems); }
   const candidate = savedFile?.candidate;
   // The app mostly lives in the tray: say it once per folder outside the window too.
@@ -1154,24 +1136,10 @@ registerIpc("switch-live-folder", async () => {
   await refreshSavedFile();
   return { ok: started, path: candidate.path };
 });
-// "WoW account added": OK keeps it; Not mine stops it for good. The file is the one this process
-// added, never a path from the window.
-async function answerOtherAccount(yes) {
-  const asked = engineModules.announcedAccount(config);
-  if (!asked) return { ok: false, account: null };
-  config = engineModules.settleAccount(config, asked.path, yes);
-  await saveConfig();
-  if (!yes) pushLog({ time: new Date().toISOString(), level: "info", message: E("WoW account {0} is not synced (not this member's).", asked.account) });
-  const ok = yes ? true : await engine.configure(config);
-  onState(engine.state());
-  return { ok, account: engineModules.accountLabel({ account: asked.account, characters: charactersOf(asked.path) }) };
-}
 // Settings › Your WoW folder (plan step 2): a line per account, with a switch beside each further one.
 function accountRowsFor(state) {
   try { return typeof engineModules?.accountRows === "function" ? engineModules.accountRows(config, state?.accounts ?? [], foundAccounts) : []; } catch { return []; }
 }
-registerIpc("account-yes", () => answerOtherAccount(true));
-registerIpc("account-no", () => answerOtherAccount(false));
 
 registerIpc("open-storage-settings", () => shell.openExternal("ms-settings:storagesense"));
 registerIpc("open-update", () => shell.openExternal(STORE_PACKAGE ? updates.STORE_LISTING : update?.url || updates.RELEASES_PAGE));
@@ -1786,12 +1754,13 @@ async function installAddonNow({ refresh = true, force = false } = {}) {
     if (engine) onState(engine.state());
   }
 }
+// Add, Not mine and the switches of the accounts list. Only a file this process found or already knows is accepted.
 registerIpc("set-account", async (_event, { file, on }) => {
-  const next = engineModules.switchAccount(config, file, on);
+  const next = engineModules.chooseAccount(config, file, on, foundAccounts);
   if (next === config) return { ok: false };
-  config = engineModules.settleAccount(next, file, true); // answered here: the "added" card goes
+  config = next;
   await saveConfig();
-  pushLog({ time: new Date().toISOString(), level: "info", message: on ? E("WoW account {0} syncs again.", engineModules.accountName(file)) : E("WoW account {0} was switched off.", engineModules.accountName(file)) });
+  pushLog({ time: new Date().toISOString(), level: "info", message: on ? E("WoW account {0} was added and syncs.", engineModules.accountName(file)) : E("WoW account {0} does not sync.", engineModules.accountName(file)) });
   const started = await engine.configure(config);
   if (on && started) engine.uploadNow();
   await refreshSavedFile();

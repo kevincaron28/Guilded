@@ -81,7 +81,7 @@ describe("mainStatus: four lines and one needs-you line", () => {
     const both = pick({ problems: [{ id: "disk-space-low", data: { freeMb: 100 } }, { id: "settings-not-saved" }], otherAccount: { account: "Other" } });
     expect(both?.id).toBe("settings-not-saved");
     expect(pick({ problems: [{ id: "disk-space-low", data: { freeMb: 100 } }], otherAccount: { account: "Other" } })?.id).toBe("disk-space-low");
-    expect(pick({ otherAccount: { account: "Other" } })).toMatchObject({ id: "new-wow-account", buttons: [{ action: "account-yes" }, { action: "account-no" }] });
+    expect(pick({ otherAccount: { account: "Other" } })).toMatchObject({ id: "new-wow-account", buttons: [{ action: "account-add" }, { action: "account-not-mine" }] });
     expect(pick({ state: { device: { status: "choose", guild: { name: "QG" } } } })?.id).toBe("choose-server");
     expect(pick({ state: { device: { status: "no-guild", guild: { name: "QG" } } } })?.id).toBe("guild-not-set-up");
     expect(pick({ savedFile: { ...okAddon, candidate: { path: "x" } } })?.id).toBe("folder-moved");
@@ -89,9 +89,9 @@ describe("mainStatus: four lines and one needs-you line", () => {
     expect(pick({})).toBeNull();
   });
 
-  it("says an account was added without opening the window or turning amber", () => {
-    const status = mainStatus({ config: signedIn, savedFile: okAddon, otherAccount: { account: "WOW2", characters: ["Guldal Foecrusher"] } });
-    expect(status).toMatchObject({ openWindow: false, needsYou: { tone: "ok", text: ["WoW account added: {0}", "Guldal Foecrusher"] } });
+  it("offers a found account by its character, and each button names that account", () => {
+    const status = mainStatus({ config: signedIn, savedFile: okAddon, otherAccount: { file: "F2", account: "WOW2", characters: ["Guldal Foecrusher"] } });
+    expect(status).toMatchObject({ openWindow: true, needsYou: { tone: "warn", text: ["New WoW account found: {0}", "Guldal Foecrusher"], buttons: [{ value: "F2" }, { value: "F2" }] } });
   });
 
   it("has a WoW accounts line from two accounts on", () => {

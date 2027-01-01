@@ -130,7 +130,7 @@ The companion is a Windows desktop app (one window plus a notification-area menu
    typed in the window: the companion uses the hosted setup and the Discord sign-in only.
 4. If the game folder is not found, the window says so and offers **Choose WoW folder**: pick the folder that holds
    `_forever_`. **Advanced** shows the saved file it uses (your account's `SavedVariables` folder, `Guilded.lua`).
-   Do not select the addon code in `Interface/AddOns`. Several WoW accounts on this PC sync by themselves: see below.
+   Do not select the addon code in `Interface/AddOns`. Several WoW accounts on this PC: see below.
 5. In WoW, `/reload`. The **Last sync** line turns green with the time, and the message that your character is linked
    shows under **Advanced > Activity**.
 6. Let the companion refresh standings, then `/reload` again: the addon loads and
@@ -144,10 +144,10 @@ Leave the companion in the tray while playing. New game data reaches disk on
 `/reload` or logout. Open each crafting profession normally: recipe detection is
 automatic; `/guilded recipes mine` is only a way to inspect the stored result.
 
-**Several WoW accounts on one PC (WoW1, WoW2…).** Each syncs by itself. When
-Guilded has saved data on another account of the same WoW, the companion adds it and tells you once. If
-someone else plays on it with their own Discord, press **Not mine**: it stops for good. The **WoW accounts**
-line shows who syncs, and **See accounts** opens the list (**Advanced > WoW accounts**), with a checkbox for each.
+**Several WoW accounts on one PC (WoW1, WoW2…).** When Guilded has
+saved data on another account of the same WoW, the companion finds it and shows its characters. Nothing from
+it is sent until you press **Add**. If someone else plays on it, press **Not mine**. **See accounts** (or
+**Advanced > WoW accounts**) opens the list to add one later or turn one off.
 Log in once on a new account and `/reload` so WoW saves its data.
 
 Signing in on another companion adds a device; your other companions stay
@@ -246,11 +246,10 @@ résultat après la synchro. **Mettre à jour** ouvre l'installateur de la nouve
 version, qui montre sa progression et redémarre le compagnon; si une mise à jour
 ne se termine pas, le prochain démarrage propose de lancer l'installateur.
 
-**Plusieurs comptes WoW sur un PC (WoW1, WoW2…) :** chacun se synchronise tout
-seul. Quand Guilded a enregistré des données sur un autre compte du même WoW, le compagnon l'ajoute et vous
-le dit une fois. Si quelqu'un d'autre y joue avec son propre Discord, appuyez sur **Pas à moi** : il s'arrête
-pour de bon. La ligne **Comptes WoW** montre qui se synchronise, et **Voir les comptes** ouvre la liste
-(**Avancé → Comptes WoW**), avec une case pour chacun. Connectez-vous une fois sur un nouveau compte et faites `/reload`.
+**Plusieurs comptes WoW sur un PC (WoW1, WoW2…) :** quand Guilded a
+enregistré des données sur un autre compte du même WoW, le compagnon le trouve et montre ses personnages. Rien
+n'en est envoyé tant que vous n'appuyez pas sur **Ajouter**. Si quelqu'un d'autre y joue, appuyez sur **Pas à
+moi**. **Voir les comptes** (ou **Avancé → Comptes WoW**) ouvre la liste pour en ajouter un ou en arrêter un. Connectez-vous une fois sur un nouveau compte et faites `/reload`.
 
 Vous n'avez pas besoin du jeton du bot. Ne partagez jamais un code à usage unique
 de `/character link`.

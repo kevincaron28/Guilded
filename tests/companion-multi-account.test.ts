@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createProfileEngine, planProfiles } from "../companion/profile-engine.mjs";
-import { accountFiles, accountLabel, accountName, accountRows, addFoundAccounts, announcedAccount, answerAccount, MAX_ACCOUNTS, newAccounts, settleAccount, switchAccount } from "../companion/wow-accounts.mjs";
+import { accountFiles, accountLabel, accountName, accountRows, answerAccount, chooseAccount, MAX_ACCOUNTS, newAccounts, switchAccount } from "../companion/wow-accounts.mjs";
 
-// docs/plans/MULTI_ACCOUNT.md: sync every WoW account folder found. Since 1 January 2027 a further one
-// is added by itself and said once, with a Not mine button.
+// docs/plans/MULTI_ACCOUNT.md: sync every WoW account folder found. A further one is found by
+// itself but syncs only after the member presses Add.
 const require = createRequire(import.meta.url);
 const detect = require("../companion-app/detect-wow.cjs");
 
@@ -53,7 +53,7 @@ describe("which accounts are new", () => {
     expect(newAccounts({}, entries)).toEqual([]);
   });
 
-  it("yes adds it; no is remembered and never added by itself", () => {
+  it("yes adds it; no is remembered and never offered again", () => {
     const yes = answerAccount({ watchFile: wow1 }, wow2, true);
     expect(yes["watchFiles"]).toEqual([wow2]);
     expect(newAccounts(yes, [entry(wow1), entry(wow2)])).toEqual([]);
@@ -66,34 +66,34 @@ describe("which accounts are new", () => {
   });
 });
 
-describe("adding by itself", () => {
-  it("adds every new account, announces each once, and OK keeps it", () => {
-    const { config, added } = addFoundAccounts({ watchFile: wow1 }, [entry(wow1), entry(wow2), entry(wow3)]);
-    expect(added.map((a) => a.account)).toEqual(["WOW2", "WOW3"]);
-    expect(accountFiles(config)).toEqual([wow1, wow2, wow3]);
-    expect(announcedAccount(config)).toEqual({ path: wow2, account: "WOW2" });
-    const ok = settleAccount(config, wow2, true);
-    expect(announcedAccount(ok)?.account).toBe("WOW3");
-    expect(accountFiles(ok)).toEqual([wow1, wow2, wow3]);
-    // A second look adds nothing and changes nothing.
-    expect(addFoundAccounts(ok, [entry(wow1), entry(wow2), entry(wow3)])).toEqual({ config: ok, added: [] });
+describe("Add and Not mine", () => {
+  const entries = [entry(wow1), entry(wow2), entry(wow3)];
+  it("a found account syncs only after Add, and one answer is about one account", () => {
+    const start = { watchFile: wow1 };
+    expect(accountFiles(start)).toEqual([wow1]);
+    const added = chooseAccount(start, wow2, true, entries);
+    expect(accountFiles(added)).toEqual([wow1, wow2]);
+    expect(newAccounts(added, entries).map((a) => a.account)).toEqual(["WOW3"]);
+    // A second click on the same button changes nothing: it never answers for the next account.
+    expect(accountFiles(chooseAccount(added, wow2, true, entries))).toEqual([wow1, wow2]);
   });
 
-  it("Not mine stops it for good; an earlier no is respected", () => {
-    const entries = [entry(wow1), entry(wow2)];
-    const no = settleAccount(addFoundAccounts({ watchFile: wow1 }, entries).config, wow2, false);
+  it("Not mine is remembered, and can be changed in the list", () => {
+    const no = chooseAccount({ watchFile: wow1 }, wow2, false, entries);
     expect(accountFiles(no)).toEqual([wow1]);
-    expect(announcedAccount(no)).toBeNull();
-    expect(addFoundAccounts(no, entries).added).toEqual([]);
-    expect(addFoundAccounts({ watchFile: wow1, accountsDeclined: [wow2] }, entries).added).toEqual([]);
+    expect(newAccounts(no, entries).map((a) => a.account)).toEqual(["WOW3"]);
+    expect(accountFiles(chooseAccount(no, wow2, true, entries))).toEqual([wow1, wow2]);
   });
 
-  it("stops at the limit, and never announces an account that no longer syncs", () => {
-    const many = Array.from({ length: 12 }, (_, index) => entry(file(`WOW${index + 1}`)));
-    expect(accountFiles(addFoundAccounts({ watchFile: wow1 }, many).config)).toHaveLength(MAX_ACCOUNTS);
-    expect(addFoundAccounts({ watchFile: wow1 }, many).added).toHaveLength(MAX_ACCOUNTS - 1);
-    expect(announcedAccount({ watchFile: wow1, accountsNew: [wow2] })).toBeNull();
-    expect(announcedAccount({ watchFile: wow1, watchFiles: [wow2], accountsNew: [wow2], wowEnabled: false })).toBeNull();
+  it("refuses a file the companion did not find", () => {
+    const start = { watchFile: wow1 };
+    expect(chooseAccount(start, file("WOW9"), true, entries)).toBe(start);
+    expect(chooseAccount(start, "C:/Other/WTF/Account/X/SavedVariables/Guilded.lua", true, entries)).toBe(start);
+  });
+
+  it("the list offers it, and says it is not synced", () => {
+    const rows = accountRows({ watchFile: wow1 }, [], [entry(wow1), entry(wow2, { characters: ["Guldal Foecrusher"] })]);
+    expect(rows.map((row) => [accountLabel(row), row.on, row.offered])).toEqual([["WOW1", true, false], ["Guldal Foecrusher", false, true]]);
   });
 });
 
@@ -121,7 +121,7 @@ describe("setup and Repair no longer stop at several accounts", () => {
   const dirs: string[] = [];
   afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-  it("start with the newest account; the others are added", () => {
+  it("start with the newest account; the others are offered", () => {
     const root = mkdtempSync(join(tmpdir(), "qg-multi-")); dirs.push(root);
     for (const name of ["WOW1", "WOW2"]) {
       const folder = join(root, "World of Warcraft", "_forever_", "WTF", "Account", name, "SavedVariables");
@@ -137,18 +137,15 @@ describe("setup and Repair no longer stop at several accounts", () => {
     expect(others[0]!.account).not.toBe(first.account);
   });
 
-  it("the main process adds accounts, answers from its own added file, and packages the module", () => {
+  it("the main process offers accounts, answers only about files it found, and packages the module", () => {
     const main = readFileSync("companion-app/main.cjs", "utf8");
-    expect(main).toContain('registerIpc("account-yes", () => answerOtherAccount(true));');
-    expect(main).toContain('registerIpc("account-no", () => answerOtherAccount(false));');
     expect(main).toContain("otherAccount: otherAccount()");
-    expect(main).toContain("engineModules.addFoundAccounts(config, foundAccounts)");
+    expect(main).toContain("engineModules.chooseAccount(config, file, on, foundAccounts)");
     expect(main).toContain("pick: (entries) => pickPrimaryAccount(");
     const security = readFileSync("companion-app/ipc-security.cjs", "utf8");
-    expect(security).toContain('"account-no"');
-    expect(security).toContain('"account-yes"');
+    expect(security).toContain('"set-account"');
     expect(readFileSync("companion-app/package.json", "utf8")).toContain('"wow-accounts.mjs"');
-    // The window says it through the status model's needs-you line, with OK and Not mine.
+    // The window says it through the status model's needs-you line, with Add and Not mine.
     expect(readFileSync("companion/main-status.mjs", "utf8")).toContain('"new-wow-account"');
   });
 });

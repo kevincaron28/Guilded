@@ -13,8 +13,6 @@ contextBridge.exposeInMainWorld("companion", {
   repair: () => ipcRenderer.invoke("repair"),
   onSignInRestarted: (callback) => ipcRenderer.on("sign-in-restarted", (_event, started) => callback(started)),
   switchLiveFolder: () => ipcRenderer.invoke("switch-live-folder"),
-  accountYes: () => ipcRenderer.invoke("account-yes"),
-  accountNo: () => ipcRenderer.invoke("account-no"),
   uploadNow: () => ipcRenderer.invoke("upload-now"),
   deviceChooseServer: (discordId) => ipcRenderer.invoke("device-choose-server", discordId),
   exportSheets: (table) => ipcRenderer.invoke("export-sheets", table),

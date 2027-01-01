@@ -145,6 +145,7 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
       ? item("parked-record-damaged", "bad", ["A saved list of runs for other guilds is damaged."], ["Those runs are not sent until it is fixed. Restart the companion; if this stays, tell your officer."], [])
       : item("parked-record-damaged", "warn", ["A saved list of runs for other guilds was damaged and has been reset."], ["Some runs of other guilds may be sent again. A copy was kept next to it as a .bad file."], []);
   }
+  if (otherAccount?.account) return item("new-wow-account", "warn", ["New WoW account found: {0}", accountLabel(otherAccount)], ["Nothing from it is sent until you add it. Add it only if you are the one who plays it."], [{ action: "account-add", label: "Add", value: otherAccount.file }, { action: "account-not-mine", label: "Not mine", value: otherAccount.file }]);
   if (state.device?.status === "choose") return item("choose-server", "warn", ["Choose your guild's Discord server."], ["Several servers set up your guild {0}.", state.device.guild?.name ?? ""], [{ action: "choose-server", label: "Choose server" }]);
   if (state.device?.status === "no-guild" && state.device.guild?.name) {
     return item("guild-not-set-up", "warn", ["Your guild {0} isn't set up on Discord yet.", state.device.guild.name], ["Ask an officer to run /setup on your guild's Discord."], [{ action: "copy-officer-message", label: "Copy a message for your officer" }]);
@@ -157,8 +158,6 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
     if (outdated?.data.unfinished) return item("companion-update", "warn", ["The update did not finish."], ["Version {0}", outdated.data.latest ?? ""], [{ action: "install-update", label: "Try again" }]);
     return item("companion-update", "warn", ["A new version is out."], ["Version {0}", outdated?.data.latest ?? update?.version ?? ""], [{ action: outdated?.data.store ? "open-store" : "install-update", label: "Update" }]);
   }
-  // Already added and syncing: news with a way out, so it comes after everything that needs an answer.
-  if (otherAccount?.account) return item("new-wow-account", "ok", ["WoW account added: {0}", accountLabel(otherAccount)], ["It syncs by itself from now on. If someone else plays on it, press Not mine."], [{ action: "account-yes", label: "OK" }, { action: "account-no", label: "Not mine" }]);
   return null;
 }
 
@@ -166,7 +165,7 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, up
  * @param {{
  *   config?: Record<string, any>, state?: Record<string, any>, problems?: { id: string, data?: Record<string, any> }[],
  *   savedFile?: Record<string, any> | null, addonAction?: { action?: string } | null, wowRunning?: boolean,
- *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { account?: string, characters?: string[] } | null,
+ *   update?: { version?: string } | null, updateNotice?: { kind: string, retryAt?: string } | null, now?: number, otherAccount?: { file?: string, account?: string, characters?: string[] } | null,
  *   accounts?: Record<string, any>[],
  *   me?: { account?: { displayName?: string | null, username?: string } } | null
  * }} [input]
@@ -185,7 +184,7 @@ export function mainStatus(input = {}) {
     lines,
     needsYou: needs,
     // The window opens by itself when something needs the member (redo plan §5, decision 3).
-    openWindow: Boolean(needs && needs.tone !== "ok") || lines.some((entry) => entry.tone === "bad"),
+    openWindow: Boolean(needs) || lines.some((entry) => entry.tone === "bad"),
     tone: worst,
     syncNow: { enabled: (linked || device) && Boolean(config.watchFile) && state.syncPhase !== "uploading", busy: state.syncPhase === "uploading" }
   };

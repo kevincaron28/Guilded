@@ -11,6 +11,8 @@ const run = (runId: string, durationSec: number, encounters: unknown[], over: Pa
   evidence: { startedAt: new Date(NOW.getTime() - durationSec * 1000), completedBy: "final boss", encounters },
   players: [{ character: "Kev", realm: "Doomhowl", className: "Warrior", role: "TANK", level: 16, minLevel: 16, presentSec: durationSec }], ...over
 });
+// Two bosses, then the group left.
+const early = (runId: string, durationSec: number) => run(runId, durationSec, CHASM.slice(0, 2), { evidence: { startedAt: NOW, completedBy: "left the dungeon", encounters: CHASM.slice(0, 2) } });
 const pick = (runs: LeaderRun[], points: Record<string, number> = {}) =>
   bestRunPerDungeon(runs, (r) => points[r.runId] === undefined ? null : { key: r.routeKey ?? String(r.instanceId), bracket: "60", points: points[r.runId]!, penaltyPercent: 0 });
 const ids = (rows: { run: LeaderRun }[]) => rows.map((row) => row.run.runId).sort();
@@ -18,15 +20,15 @@ const ids = (rows: { run: LeaderRun }[]) => rows.map((row) => row.run.runId).sor
 describe("best run per dungeon on a player's page", () => {
   it("never lets a short, unfinished run hide a full, scored one", () => {
     const full = run("full", 1500, CHASM);
-    const short = run("short", 300, CHASM.slice(0, 2), { evidence: { startedAt: NOW, completedBy: "left the dungeon", encounters: CHASM.slice(0, 2) } });
+    const short = early("short", 300);
     const rules = publicRules(), score = (r: LeaderRun) => rateRun(r, rules, r.players[0]).score;
     expect(score(full)).not.toBeNull();
     for (const runs of [[full, short], [short, full]]) expect(ids(bestRunPerDungeon(runs, score))).toEqual(["full"]);
   });
   it("takes the most points, then a full clear, then the fastest", () => {
     expect(ids(pick([run("fast", 900, CHASM), run("more", 1000, CHASM)], { fast: 210, more: 240 }))).toEqual(["more"]);
-    expect(ids(pick([run("part", 300, CHASM.slice(0, 2)), run("slow", 1800, CHASM), run("full", 1500, CHASM)]))).toEqual(["full"]);
-    expect(ids(pick([run("only", 300, CHASM.slice(0, 2))]))).toEqual(["only"]);
+    expect(ids(pick([early("part", 300), run("skip", 600, [CHASM[3]]), run("slow", 1800, CHASM), run("full", 1500, CHASM)]))).toEqual(["full"]);
+    expect(ids(pick([early("only", 300)]))).toEqual(["only"]);
     expect(pick([run("key", 300, CHASM, { challenge: {} as never })])).toEqual([]);
   });
   it("gives each wing its own row, and hides a run too short to tell its wing when a wing is there", () => {

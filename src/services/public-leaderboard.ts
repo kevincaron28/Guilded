@@ -30,6 +30,7 @@ import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
 import { instanceEnglishName } from "./dungeon-name-table.js";
 import { localDungeonName } from "./dungeon-names.js";
+import { completionReason } from "./dungeon-rating.js";
 import { characterId, characterScores, DEFAULT_OFFICIAL, fullClear, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, scoreBasis, type PublicPeriod, type RunScore, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { breadcrumbs } from "./site-header.js";
 import { EMBLEM_CSS, classEmblem, roleEmblem } from "./class-emblem.js";
@@ -484,6 +485,8 @@ export function dungeonRecords(runs: readonly LeaderRun[], rules: BracketedRules
   return [...rows.values()];
 }
 
+/** A run that ended with the final boss and is not known to have skipped one. The boss list alone counts the final boss as killed (bossTally), so a run that stopped early is told by how it ended. */
+const wholeRun = (run: LeaderRun) => fullClear(run) && (!run.evidence || !completionReason(run.evidence.completedBy));
 /** One row of "Best run per dungeon" on a player's page; `wing` is the dungeon page's own key for a wing. */
 export interface BestRunRow { run: LeaderRun; wing: string | null }
 /**
@@ -496,7 +499,7 @@ export function bestRunPerDungeon(runs: readonly LeaderRun[], scoreOf: (run: Lea
   for (const run of runs) {
     if (run.challenge) continue;
     const score = scoreOf(run), route = run.routeKey ?? score?.key ?? "";
-    const row = { run, wing: route.includes(":") ? route.split(":")[1]! : null, points: score?.points ?? -1, full: fullClear(run) };
+    const row = { run, wing: route.includes(":") ? route.split(":")[1]! : null, points: score?.points ?? -1, full: wholeRun(run) };
     const held = best.get(wingKey(run));
     if (!held || (row.points - held.points || Number(row.full) - Number(held.full) || held.run.durationSec - run.durationSec || held.run.endedAt.getTime() - run.endedAt.getTime()) > 0) best.set(wingKey(run), row);
   }
@@ -1964,7 +1967,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const scoreLine = current.map((row) => `${row.points} (${bracketName(ctx, row.bracket)})`).join(", ");
     const shownName = me?.displayName || me?.character || duelSide?.name || name;
     const classWords = [(me?.className ?? duelSide?.className) ? classLabel((me?.className ?? duelSide?.className)!, lang) : null, me?.role ? roleLabel(me.role, lang).toLowerCase() : null].filter(Boolean).join(" ");
-    const topRun = best.map((row) => row.run).filter(fullClear).sort((a, b) => a.durationSec - b.durationSec)[0];
+    const topRun = best.map((row) => row.run).filter(wholeRun).sort((a, b) => a.durationSec - b.durationSec)[0];
     const description = scoreLine
       ? t(`${shownName}${classWords ? `, ${classWords}` : ""}: dungeon score ${scoreLine}${topRun ? `, best clear ${localDungeonName(topRun, lang)} in ${time(topRun.durationSec)}` : ""}. WoW Forever leaderboards on Guilded.`,
         `${shownName}${classWords ? `, ${classWords}` : ""} : score de donjon ${scoreLine}${topRun ? `, meilleur essai ${localDungeonName(topRun, lang)} en ${time(topRun.durationSec)}` : ""}. Classements WoW Forever sur Guilded.`)

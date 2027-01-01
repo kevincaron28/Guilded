@@ -125,3 +125,19 @@ describe("the header band (approved banner art)", () => {
   });
 });
 
+describe("a new question about WoW accounts", () => {
+  it("does not listen for a moment, so a double click never adds the next account", () => {
+    const source = js.slice(js.indexOf("const ACCOUNT_QUESTION_HOLD_MS"), js.indexOf("\nfunction render()"));
+    let now = 10_000;
+    const hold = new Function("Date", "setTimeout", "render", `${source}; return holdAccountQuestion;`)({ now: () => now }, () => 0, () => {}) as (needs: object | null) => boolean;
+    const question = (file: string) => ({ id: "new-wow-account", buttons: [{ value: file }, { value: file }] });
+    expect(hold(question("A"))).toBe(true);
+    now += 1600;
+    expect(hold(question("A"))).toBe(false);
+    expect(hold(question("B"))).toBe(true);
+    now += 1600;
+    expect(hold(question("B"))).toBe(false);
+    expect(hold({ id: "addon-missing", buttons: [{}] })).toBe(false);
+    expect(hold(null)).toBe(false);
+  });
+});

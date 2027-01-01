@@ -36,6 +36,19 @@ const endSyncNote = (now = Date.now()) => { if (!syncNote) return; const step = 
 const startSyncNote = (message) => { say(message); syncNote = { startedAt: Date.now(), sawUploading: snapshot.state?.syncPhase === 'uploading' }; setTimeout(() => endSyncNote(), window.guildedSyncNote.SYNC_NOTE_GRACE_MS + 500); };
 const say = (message, ok = true) => { syncNote = null; const notice = $('notice'); notice.textContent = message ? M(message) : ''; notice.hidden = !message; notice.dataset.ok = ok ? 'true' : 'false'; };
 
+// The next account's question takes the place of the one just answered, so the second click of a double
+// click would add an account nobody chose. A new question about accounts waits a moment before it listens.
+const ACCOUNT_QUESTION_HOLD_MS = 1500;
+let accountQuestion = '', accountQuestionAt = 0;
+function holdAccountQuestion(needs) {
+  const asked = needs && ['new-wow-account', 'choose-wow-account'].includes(needs.id) ? JSON.stringify([needs.id, needs.buttons.map((button) => button.value)]) : '';
+  if (asked !== accountQuestion) {
+    accountQuestion = asked; accountQuestionAt = Date.now();
+    if (asked) setTimeout(render, ACCOUNT_QUESTION_HOLD_MS + 20);
+  }
+  return Boolean(asked) && Date.now() - accountQuestionAt < ACCOUNT_QUESTION_HOLD_MS;
+}
+
 function render() {
   const status = window.guildedMainStatus({
     config: snapshot.config, state: snapshot.state || {}, problems: snapshot.problems || [], savedFile: snapshot.savedFile,
@@ -57,13 +70,13 @@ function render() {
     button.hidden = !entry.button;
     if (entry.button) { button.textContent = T(entry.button.label); button.onclick = () => run(entry.button.action); }
   }
-  const needs = status.needsYou;
+  const needs = status.needsYou, held = holdAccountQuestion(needs);
   $('needs').hidden = !needs;
   if (needs) {
     $('needs').dataset.tone = needs.tone;
     $('needsText').textContent = words(needs.text);
     $('needsDetail').textContent = words(needs.detail);
-    $('needsButtons').replaceChildren(...needs.buttons.map((button) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'small'; el.textContent = T(button.label); el.onclick = () => run(button.action, button.value); return el; }));
+    $('needsButtons').replaceChildren(...needs.buttons.map((button) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'small'; el.textContent = T(button.label); el.disabled = held; el.onclick = () => run(button.action, button.value); return el; }));
   }
   $('btnSync').disabled = !status.syncNow.enabled;
   $('btnSync').textContent = status.syncNow.busy ? T('Sending your data…') : T('Sync now');

@@ -166,6 +166,10 @@ export function parseUnlinkedAnswer(entry: string): { name: string; className?: 
   return { name: text, ...(tag ? { className: tag[1] } : {}), tentative, lead };
 }
 
+/** The in-game names on a raid (answers of characters linked to nobody), once each, as shown on the post. */
+export const gameNamesOf = (calendarUnlinked: readonly string[] | null | undefined) =>
+  [...new Map((calendarUnlinked ?? []).map(entry => parseUnlinkedAnswer(entry).name.trim().slice(0, 40)).filter(Boolean).map(name => [samePersonKey(name), name])).values()];
+
 // The unlinked lead heads the "answered in game" list, marked with a crown, whatever they answered in game.
 function withUnlinkedLead(list: string[], name: string, className?: string): string[] {
   const own = list.map(parseUnlinkedAnswer).find(entry => entry.name === name);
@@ -606,7 +610,7 @@ const SIGNUP_RAIDS = 8;
 
 // The upcoming Discord raids for the addon. The caller splits off the private core raids (core-privacy.ts raidViewers): only the
 // public ones may become in-game events, which the whole guild sees.
-export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid"> & Partial<Pick<PrismaClient, "raidSamePerson">>, guildId: string, now = new Date(), timezone?: string | null) {
+export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid"> & Partial<Pick<PrismaClient, "raidSamePerson" | "character">>, guildId: string, now = new Date(), timezone?: string | null) {
   const raids = await database.raid.findMany({
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
@@ -626,7 +630,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       }
     }
   });
-  const marks = await samePeopleOf(database, guildId);
+  const marks = await samePeopleOf(database, guildId, raids.slice(0, SIGNUP_RAIDS).flatMap(raid => gameNamesOf(raid.calendarUnlinked)));
   return raids.map((raid, index) => {
     const near = index < SIGNUP_RAIDS;
     const signups = near ? withGameRows(addonSignupRows((raid.signups ?? []).filter(signup => signup.status !== "CANCELLED")), withoutNamedDoubles(raid.calendarUnlinked, raid.signups, sameNamesFor(marks, raid.signups))) : [];

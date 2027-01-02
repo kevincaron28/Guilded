@@ -27,6 +27,7 @@ try {
   run("node", ["--import", "tsx", "scripts/verify-raid-planning.ts"]);
   run("node", ["--import", "tsx", "scripts/verify-setup.ts"]);
   run("node", ["--import", "tsx", "scripts/verify-finder-raids.ts"]);
+  run("node", ["--import", "tsx", "scripts/verify-raid-one-player.ts"]);
   const backup = join(temp, "rehearsal.dump");
   run("pg_dump", ["--format=custom", "--no-owner", "--file", backup]);
   run("psql", ["-v", "ON_ERROR_STOP=1", "-c", 'UPDATE "EpgpTransaction" SET "epAmount" = 999 WHERE "createdBy" = \'release-test\';']);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { gameNamesOf, handleOfficerButton, handleOfficerSelect, type OfficerDeps } from "../src/commands/officer-tools.js";
-import { withoutNamedDoubles } from "../src/services/calendar-sync.js";
+import { handleOfficerButton, handleOfficerSelect, type OfficerDeps } from "../src/commands/officer-tools.js";
+import { gameNamesOf, withoutNamedDoubles } from "../src/services/calendar-sync.js";
 import { officerId } from "../src/services/officer-buttons.js";
 import { sameNamesFor, samePeopleOf } from "../src/services/raid-same-person.js";
 

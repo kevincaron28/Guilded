@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, escapeMarkdown, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
   type ButtonInteraction, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction
 } from "discord.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -25,7 +25,8 @@ import { officerId, officerModalId, parseOfficerId, parseOfficerModalId, type Of
 import { guildService } from "./context.js";
 import { notSignedText, notSignedYet } from "../services/raid-signup-extras.js";
 import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
-import { parseUnlinkedAnswer } from "../services/calendar-sync.js";
+import { gameNamesOf } from "../services/calendar-sync.js";
+import { looseGameNames } from "../services/raid-mine.js";
 import { samePersonKey } from "../services/raid-same-person.js";
 import { runCorePlayerEditor } from "./core-players.js";
 import { hostedPilot } from "../hosted-pilot.js";
@@ -205,7 +206,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
     const refreshed = async () => deps.refreshRaid(interaction, guildId, raid.id);
     switch (id.action) {
       case "menu":
-        await interaction.reply({ content: `${raidLine(raid, lang)}${isPrivateRaid(raid) ? ` · ${pick(lang, "🔒 core only", "🔒 core seulement")}` : ""}`, components: raidMenu(raid, lang), flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: `${raidLine(raid, lang)}${isPrivateRaid(raid) ? ` · ${pick(lang, "🔒 core only", "🔒 core seulement")}` : ""}${raid.status === "PLANNED" ? await looseGameHint(deps, guildId, raid, lang).catch(() => "") : ""}`, components: raidMenu(raid, lang), flags: MessageFlags.Ephemeral });
         return;
       case "edit": {
         if (raid.status !== "PLANNED") { await reply(interaction, pick(lang, "Only planned raids can be edited.", "Seuls les raids prévus peuvent être modifiés.")); return; }
@@ -458,9 +459,17 @@ const select = (customId: string, placeholder: string, options: { label: string;
   new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder.slice(0, 150))
     .addOptions(options.slice(0, 25).map(option => ({ label: option.label.slice(0, 100), value: option.value.slice(0, 100), ...(option.description ? { description: option.description.slice(0, 100) } : {}) }))));
 
-/** The in-game names on a raid (answers of characters linked to nobody), once each, as shown on the post. */
-export const gameNamesOf = (calendarUnlinked: readonly string[] | null | undefined) =>
-  [...new Map((calendarUnlinked ?? []).map(entry => parseUnlinkedAnswer(entry).name.trim().slice(0, 40)).filter(Boolean).map(name => [samePersonKey(name), name])).values()];
+/** The officer menu's quiet hint: in-game answers nobody is linked to, which may be someone already signed up on Discord. "" when none. */
+async function looseGameHint(deps: OfficerDeps, guildId: string, raid: { id: string; calendarUnlinked?: string[] | null }, lang: "en" | "fr"): Promise<string> {
+  if (!raid.calendarUnlinked?.length) return "";
+  const signups = await deps.db.raidSignup.findMany({ where: { raidId: raid.id, status: { not: "CANCELLED" } },
+    select: { memberId: true, status: true, characterId: true, characterName: true, member: { select: { displayName: true, characters: { take: 1, select: { id: true } } } } } });
+  const names = signups.length ? await looseGameNames(deps.db, guildId, raid.calendarUnlinked, signups) : [];
+  if (!names.length) return "";
+  const shown = names.slice(0, 10).map(name => escapeMarkdown(name)).join(", ") + (names.length > 10 ? `, +${names.length - 10}` : "");
+  return `\n-# ${pick(lang, `🎮 In game, linked to nobody: ${shown}. If one of them also signed up on Discord, press Same person so they count once.`,
+    `🎮 En jeu, liés à personne : ${shown}. Si l'un d'eux s'est aussi inscrit sur Discord, appuie sur Même personne pour qu'il compte une seule fois.`)}`;
+}
 
 export async function samePersonStart(deps: OfficerDeps, guildId: string, raid: { id: string; title: string; calendarUnlinked?: string[] | null }, lang: "en" | "fr") {
   const names = gameNamesOf(raid.calendarUnlinked);

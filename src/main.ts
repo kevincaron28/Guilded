@@ -68,7 +68,8 @@ import { isExpiredInteraction, replyWithCommandError } from "./commands/context.
 import { ALLIANCE_ATTENDANCE_PREFIX, handleAllianceAttendanceSelect, handleAllianceSignupButton } from "./commands/raid-alliance.js";
 import { ALLIANCE_SIGNUP_PREFIX } from "./services/raid-alliance-posts.js";
 import { handleRaidSupplies, RAID_SUPPLY_PREFIX } from "./commands/raid-supplies.js";
-import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { handleRaidClassSelect, handleRaidMineSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { RAID_MINE_PREFIX } from "./services/raid-mine.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
 import { handleOfficerPanel, isCoreRecruitId, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
@@ -1595,6 +1596,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     } catch (error) {
       reportInteractionError("Raid class and role choice", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not save your class and role.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith(RAID_MINE_PREFIX)) {
+    try {
+      await handleRaidMineSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Raid in-game answer choice", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not save your answer.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

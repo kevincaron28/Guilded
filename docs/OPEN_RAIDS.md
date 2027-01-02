@@ -111,7 +111,7 @@ community points balance review, 7 Dec 2026; the owner can change them).
 ## One player shown twice (14 December 2026)
 
 A player who signs up on Discord with no character linked ("Frank") and also answers the in-game event with a character
-linked to nobody ("Frank Shifter 🎮") is one player. Two rules keep them on the post once:
+linked to nobody ("Frank Shifter 🎮") is one player. Four rules keep them on the post once:
 
 - Automatic: when the Discord name is the character's whole name or first name, the 🎮 answer is left out. This runs when the
   post, the phone roster and the addon's list are drawn (`withoutNamedDoubles` in `src/services/calendar-sync.ts`), so a
@@ -120,6 +120,28 @@ linked to nobody ("Frank Shifter 🎮") is one player. Two rules keep them on th
   later raids (`RaidSamePerson`, `src/services/raid-same-person.ts`) and can be undone from the same menu. It is not a character
   link: nothing goes on the member's profile, so players who don't want to link keep that choice. The stored in-game answers
   are not changed; the mark only hides the answer while that member has a sign-up on the raid.
+- The player's own word (1 January 2027, `src/services/raid-mine.ts`): someone signed up on Discord with one character while another
+  of theirs, linked to nobody, answers in game. Nothing the bot sees proves it: the names differ, a companion also uploads what
+  guildmates did (`guildmate-relay.ts`), and two friends look the same as one player with two accounts. So the private answer under a
+  role button, and the Class & role panel, list the raid's 🎮 answers the bot knows and ask "Is one of these characters you?". A yes
+  is the same link as Link a character in `/character list`, with a Not mine button; "None of these" is a BLOCKED claim per name shown, so it is not asked
+  again. No message is sent, no pair is ever suggested to a player, and no answer changes nothing. The Officer menu names the 🎮
+  answers left over, next to Same person.
+  - **How often.** A sign-up reply asks a player about each character once, ever, on any raid (an ASKED claim, shared with the "Is this
+    your character?" private message, so the two never both ask). Choosing a spec or class in that same reply keeps the menu it
+    had. Afterwards only the Class & role panel, which the player opens themselves, still has the menu, without the question, until
+    they say yes or none. A raid whose 🎮 answers are all known, or that has none, asks nothing.
+  - **A false claim.** Only names on that raid's own 🎮 list, linked to nobody, can be picked. A pick is a "named" link: reported, not
+    confirmed, and never proof. Characters at an officer rank of the WoW guild (`knownOfficerLevel`, or a rank mapped to the same
+    Discord role as one) are not listed, unless the player already has one, because an in-game rank can give a Discord role
+    (`rank-roles.ts`). Each pick writes one line in the officers' log. The real player gets it back without an officer as soon as their
+    own companion sends that character (`contestCharacter`, with an undo by private message); naming it instead sends the question to
+    the officers. An officer uses `/character unlink` (that member is never offered it again) or `/character move`. The one who
+    picked it has Not mine, and Link a character in `/character list` takes back a "none of these".
+  - **Private core raids.** The question follows `visibleRaidWhere`: a core raid that isn't recruiting names its 🎮 answers only to its
+    core and those already down for it, and nobody else can pick from it.
+- Already linked: the stored answers keep a name as "linked to nobody" until the next calendar read. `samePeopleOf` also looks up who
+  each name is linked to by now, so the player shows once at once.
 
 ## Research notes
 

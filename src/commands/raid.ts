@@ -9,7 +9,7 @@ import {
   type ButtonInteraction, type ChatInputCommandInteraction, type StringSelectMenuInteraction, type Guild as DiscordGuild, type GuildMember,
   MessageFlags,
 } from "discord.js";
-import { RaidAttendanceStatus, RaidBossStatus, RaidRole } from "../generated/prisma/client.js";
+import { RaidAttendanceStatus, RaidBossStatus, RaidRole, type Character } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { loadCardTimeZone } from "../services/card-format.js";
 import { notifications, notify } from "../services/notify.js";
@@ -51,6 +51,7 @@ import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "..
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { RAID_SUPPLY_PREFIX } from "./raid-supplies.js";
 import { gameNamesOf, gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
+import { raidLevelMarks, signupLevelProblem, UnderLevelError, type LevelProblem } from "../services/raid-level.js";
 import { answerMine, askMine, RAID_MINE_PREFIX } from "../services/raid-mine.js";
 import { notMineRow } from "../services/companion-link-dm.js";
 import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
@@ -334,10 +335,14 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     // (10 Dec 2026) Who is already saved to this raid this reset, from their addon's lockouts (a raid named in the title or the core's size).
     const saved = await savedForRaid(guildId, raid.title, core?.raidSize ?? null, everyone.map((signup) => signup.characterName ?? (signup.character?.memberId === signup.memberId ? signup.character.name : null)))
       .catch((error: unknown) => { console.warn("Raid lockouts not read", error); return []; });
+    // (2 Jan 2027) Who is known to be under the raid's level, in-game answers too. A failed read marks nobody.
+    const low = raid.status === "PLANNED" ? await raidLevelMarks(prisma, guildId, raid.title, currentEdition(), everyone, gameNamesOf(raid.calendarUnlinked))
+      .catch((error: unknown) => { console.warn("Raid levels not read", error); return null; }) : null;
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
             ...(saved.length ? { saved } : {}),
       coreOnly: isPrivateRaid(raid),
+      ...(low?.levels.size ? { minLevel: low.min } : {}),
       askMine: raid.status === "PLANNED" && signupExtrasOf(guildSettings).classRole,
       ...(raid.open || (raid.lootMethod && !core) ? { openRaid: { open: raid.open, loot: raidLootLine(lang, raid, null), leader: leaderName } } : {}),
       signups: [...everyone.map((signup): SignupRow => {
@@ -351,7 +356,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
       }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId, gameNamesOf(raid.calendarUnlinked)), everyone))),
       // Alliance raids (10.1): the other guilds' sign-ups, tagged with their guild.
-      ...await allianceSignupRows(prisma, raidId)],
+      ...await allianceSignupRows(prisma, raidId)].map((row): SignupRow => low?.levels.has(row.memberId) ? { ...row, tooLow: low.levels.get(row.memberId)! } : row),
       core: core ? { name: core.name, loot: raidLootLine(lang, raid, core, guildSettings?.lootMode), members: core.members.map((m) => {
         const character = m.character?.memberId === m.memberId ? m.character : null;
         return { memberId: m.memberId, characterId: m.characterId, character, backupCharacterIds: m.backups.map(backup => backup.characterId), displayName: coreSpotLabel(m), role: m.role, bench: m.bench,
@@ -890,32 +895,74 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
     if (settings?.characterSignups && !picked) return;
     const character = picked === "none" ? null : picked;
     if (!interaction.replied && !interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const signup = await raidService.signup(raidId, guild.id, member.id, role, action === "MAYBE" ? "MAYBE" : "AVAILABLE", character?.id, true, picked === "none").catch((error: unknown) => {
-      if (error instanceof SignupsClosedError) return error;
-      throw error;
-    });
-    if (signup instanceof SignupsClosedError) {
-      content = closedText(lang, signup);
-    } else {
-      await tellBumped(interaction.client, signup.bumped);
-      await tellPromoted(interaction, signup.promoted);
-      // A role button is a choice: it is remembered for the next raids (per character, or per member).
-      if (action !== "MAYBE") await rememberRaidRole(prisma, guild.id, member.id, role, signup.characterId).catch(() => undefined);
-      const roleText = t(lang, `role.${role}` as const);
-      const replies: Record<string, string> = {
-        SIGNED_UP: t(lang, "reply.signedUp", { role: roleText }),
-        MAYBE: t(lang, "reply.maybe", { role: roleText }),
-        WAITLISTED: t(lang, "reply.waitlisted", { role: roleText })
-      };
-      content = (character ? `**${displayCharacterName(character)} — ${character.realm}** : ` : "") + (replies[signup.status] ?? "Signup saved.") + await clashNote(raidId, guild.id, member.id, lang);
-      const menus = await signupMenus(raidId, guild.id, member.id, lang);
-      components = menus.components;
-      if (menus.unknownClass) content += `\n${t(lang, "reply.pickClass")}`;
-      if (menus.mineText) content += `\n\n${menus.mineText}`;
-    }
+    ({ content, components } = await saveRaidAnswer(interaction, { raidId, guildId: guild.id, memberId: member.id, lang, role, maybe: action === "MAYBE", character, classOnly: picked === "none" }));
   }
   if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components });
   else await interaction.reply({ content, components, flags: MessageFlags.Ephemeral });
+  await syncSignupEmbed(interaction.guild, guild.id, raidId);
+}
+
+// Saves a role or Maybe answer and words the private reply: a role button, or another character picked after the raid's level refused one.
+async function saveRaidAnswer(interaction: ButtonInteraction | StringSelectMenuInteraction, answer: { raidId: string; guildId: string; memberId: string; lang: Lang; role: RaidRole; maybe: boolean;
+  character: Pick<Character, "id" | "name" | "displayName" | "realm"> | null; classOnly: boolean }): Promise<{ content: string; components: ActionRowBuilder<StringSelectMenuBuilder>[] }> {
+  const { raidId, guildId, memberId, lang, role, character } = answer;
+  const signup = await raidService.signup(raidId, guildId, memberId, role, answer.maybe ? "MAYBE" : "AVAILABLE", character?.id, true, answer.classOnly).catch((error: unknown) => {
+    if (error instanceof SignupsClosedError || error instanceof UnderLevelError) return error;
+    throw error;
+  });
+  if (signup instanceof SignupsClosedError) return { content: closedText(lang, signup), components: [] };
+  // Nothing was saved and an earlier answer stays: say why, and offer their own characters that can go (services/raid-level.ts).
+  if (signup instanceof UnderLevelError) return levelReply(lang, raidId, role, signup.problem, false);
+  await tellBumped(interaction.client, signup.bumped);
+  await tellPromoted(interaction, signup.promoted);
+  // A role button is a choice: it is remembered for the next raids (per character, or per member).
+  if (!answer.maybe) await rememberRaidRole(prisma, guildId, memberId, role, signup.characterId).catch(() => undefined);
+  const roleText = t(lang, `role.${role}` as const);
+  const replies: Record<string, string> = {
+    SIGNED_UP: t(lang, "reply.signedUp", { role: roleText }),
+    MAYBE: t(lang, "reply.maybe", { role: roleText }),
+    WAITLISTED: t(lang, "reply.waitlisted", { role: roleText })
+  };
+  let content = (character ? `**${displayCharacterName(character)} — ${character.realm}** : ` : "") + (replies[signup.status] ?? "Signup saved.") + await clashNote(raidId, guildId, memberId, lang);
+  const menus = await signupMenus(raidId, guildId, memberId, lang);
+  let components = menus.components;
+  if (menus.unknownClass) content += `\n${t(lang, "reply.pickClass")}`;
+  if (menus.mineText) content += `\n\n${menus.mineText}`;
+  // A place they already had with a character under the raid's level (answered in game, or before this rule) is theirs to keep or change.
+  if (!answer.maybe) {
+    const title = (await prisma.raid.findFirst({ where: { id: raidId, guildId }, select: { title: true } }))?.title ?? "";
+    const problem = await signupLevelProblem(prisma, guildId, memberId, signup.characterId, title, currentEdition()).catch(() => null);
+    if (problem) {
+      const asked = levelReply(lang, raidId, role, problem, true);
+      content += `\n\n${asked.content}`;
+      components = [...components, ...asked.components];
+    }
+  }
+  return { content, components };
+}
+
+// "El Corsair is level 48, and Hyjal Summit needs level 60": with a menu of the player's own characters that can go, if any.
+export const RAID_LEVEL_PREFIX = "raidlevel:"; // + raid id : role
+function levelReply(lang: Lang, raidId: string, role: RaidRole, problem: LevelProblem, kept: boolean) {
+  const about = { name: displayCharacterName({ name: problem.name, displayName: null }), level: problem.level, raid: problem.raid, min: problem.min };
+  const lines = [t(lang, kept ? "level.kept" : "level.refused", about), t(lang, problem.fitting.length ? "level.pickOther" : "level.noOther", about), ...(kept ? [] : [t(lang, "level.maybe", about)])];
+  return { content: lines.join("\n"), components: problem.fitting.length ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(`${RAID_LEVEL_PREFIX}${raidId}:${role}`).setPlaceholder(t(lang, "level.prompt"))
+    .addOptions(problem.fitting.map(character => ({ label: character.name.slice(0, 100), value: character.id, description: `${lang === "fr" ? CLASS_NAMES_FR[character.className] ?? character.className : character.className} ${character.level}`.slice(0, 100) }))))] : [] };
+}
+
+export async function handleRaidLevelSelect(interaction: StringSelectMenuInteraction): Promise<void> {
+  const [raidId, role] = interaction.customId.slice(RAID_LEVEL_PREFIX.length).split(":");
+  const characterId = interaction.values[0];
+  if (!interaction.guild || !raidId || !characterId || !role || !["TANK", "HEALER", "DPS"].includes(role)) return;
+  await interaction.deferUpdate();
+  const guild = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
+  const member = await guildService.ensureMember(guild.id, interaction.user.id,
+    (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
+  const lang = asLang((await guildService.getSettings(guild.id))?.language);
+  const character = await prisma.character.findFirst({ where: { id: characterId, memberId: member.id, member: { guildId: guild.id } } });
+  if (!character) { await interaction.editReply({ content: t(lang, "ask.gone"), components: [] }); return; }
+  await interaction.editReply(await saveRaidAnswer(interaction, { raidId, guildId: guild.id, memberId: member.id, lang, role: role as RaidRole, maybe: false, character, classOnly: false }));
   await syncSignupEmbed(interaction.guild, guild.id, raidId);
 }
 

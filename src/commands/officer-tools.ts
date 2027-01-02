@@ -26,6 +26,8 @@ import { guildService } from "./context.js";
 import { notSignedText, notSignedYet } from "../services/raid-signup-extras.js";
 import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
 import { gameNamesOf } from "../services/calendar-sync.js";
+import { guildEdition } from "../services/game-edition.js";
+import { raidLevelMarks, raidLevelOf } from "../services/raid-level.js";
 import { looseGameNames } from "../services/raid-mine.js";
 import { samePersonKey } from "../services/raid-same-person.js";
 import { runCorePlayerEditor } from "./core-players.js";
@@ -206,7 +208,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
     const refreshed = async () => deps.refreshRaid(interaction, guildId, raid.id);
     switch (id.action) {
       case "menu":
-        await interaction.reply({ content: `${raidLine(raid, lang)}${isPrivateRaid(raid) ? ` · ${pick(lang, "🔒 core only", "🔒 core seulement")}` : ""}${raid.status === "PLANNED" ? await looseGameHint(deps, guildId, raid, lang).catch(() => "") : ""}`, components: raidMenu(raid, lang), flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: `${raidLine(raid, lang)}${isPrivateRaid(raid) ? ` · ${pick(lang, "🔒 core only", "🔒 core seulement")}` : ""}${raid.status === "PLANNED" ? await looseGameHint(deps, guildId, raid, lang).catch(() => "") + await tooLowHint(deps, guildId, raid, lang).catch(() => "") : ""}`, components: raidMenu(raid, lang), flags: MessageFlags.Ephemeral });
         return;
       case "edit": {
         if (raid.status !== "PLANNED") { await reply(interaction, pick(lang, "Only planned raids can be edited.", "Seuls les raids prévus peuvent être modifiés.")); return; }
@@ -469,6 +471,20 @@ async function looseGameHint(deps: OfficerDeps, guildId: string, raid: { id: str
   const shown = names.slice(0, 10).map(name => escapeMarkdown(name)).join(", ") + (names.length > 10 ? `, +${names.length - 10}` : "");
   return `\n-# ${pick(lang, `🎮 In game, linked to nobody: ${shown}. If one of them also signed up on Discord, press Same person so they count once.`,
     `🎮 En jeu, liés à personne : ${shown}. Si l'un d'eux s'est aussi inscrit sur Discord, appuie sur Même personne pour qu'il compte une seule fois.`)}`;
+}
+
+/** The officer menu's line on who is known to be under the raid's level (services/raid-level.ts). "" when nobody. They are never removed by the bot. */
+async function tooLowHint(deps: OfficerDeps, guildId: string, raid: { id: string; title: string; calendarUnlinked?: string[] | null }, lang: "en" | "fr"): Promise<string> {
+  if (!raidLevelOf(raid.title, "forever")) return "";
+  const signups = await deps.db.raidSignup.findMany({ where: { raidId: raid.id, status: { not: "CANCELLED" } }, select: { memberId: true, characterId: true, status: true, characterName: true, member: { select: { displayName: true } } } });
+  const low = await raidLevelMarks(deps.db, guildId, raid.title, await guildEdition(deps.db, guildId), signups, gameNamesOf(raid.calendarUnlinked));
+  if (!low?.levels.size) return "";
+  const names = [...low.levels].map(([id, level]) => {
+    const signup = signups.find(row => row.memberId === id);
+    return `${escapeMarkdown(signup ? signup.characterName ?? signup.member.displayName : `${id.slice("game:".length)} 🎮`)} (${level})`;
+  });
+  const shown = names.slice(0, 10).join(", ") + (names.length > 10 ? `, +${names.length - 10}` : "");
+  return `\n-# ${pick(lang, `⬆️ Under level ${low.min}: ${shown}. They keep their place until you move or remove them with Signups.`, `⬆️ Sous le niveau ${low.min} : ${shown}. Ils gardent leur place tant que tu ne les déplaces ou retires pas avec Inscrits.`)}`;
 }
 
 export async function samePersonStart(deps: OfficerDeps, guildId: string, raid: { id: string; title: string; calendarUnlinked?: string[] | null }, lang: "en" | "fr") {

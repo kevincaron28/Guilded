@@ -12,7 +12,7 @@ import { discordEnd } from "./raid-time.js";
 // missing. Pure, so it can be tested without Discord.
 
 // kind: melee or ranged for a DPS player whose spec is known (services/dps-kind.ts).
-export interface SignupRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; displayName: string; role: RaidRole; status: string; late?: boolean; kind?: DpsKind | null; roleGuessed?: boolean; fromGame?: boolean; }
+export interface SignupRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; displayName: string; role: RaidRole; status: string; late?: boolean; kind?: DpsKind | null; roleGuessed?: boolean; fromGame?: boolean; /** Known to be under the raid's level (raid-level.ts): the level. */ tooLow?: number; }
 export interface CoreRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; backupCharacterIds?: string[]; displayName: string; role: RaidRole; bench: boolean; kind?: DpsKind | null; }
 
 export interface SignupEmbedInput {
@@ -38,6 +38,8 @@ export interface SignupEmbedInput {
   saved?: readonly string[] | undefined;
   // (1 Jan 2027) The post has the Class & role button, where a player can say that an in-game answer (🎮) is theirs (raid-mine.ts).
   askMine?: boolean | undefined;
+  // (2 Jan 2027) The raid's minimum level, for the line that explains the ⬆️ marks.
+  minLevel?: number | undefined;
 }
 
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
@@ -90,7 +92,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
   const { lang, raid, signups, core } = input;
   const now = input.now ?? new Date();
   const label = (row: SignupRow | CoreRow) => characterDisplayLine(row.displayName, row.character, lang, input.classEmojis, now)
-    + ("late" in row && row.late ? " ⏰" : "") + ("roleGuessed" in row && row.roleGuessed ? " ❔" : "");
+    + ("late" in row && row.late ? " ⏰" : "") + ("roleGuessed" in row && row.roleGuessed ? " ❔" : "") + ("tooLow" in row && row.tooLow ? ` ⬆️ ${row.tooLow}` : "");
   const roleName = (role: RaidRole) => t(lang, `role.${role}` as const);
   const mark = coreMark(core);
   const caps: Record<RaidRole, number | null> = { TANK: raid.tankLimit, HEALER: raid.healerLimit, DPS: raid.dpsLimit };
@@ -153,6 +155,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
       embed.addFields({ name: t(lang, input.coreOnly ? "signup.openSpotsCore" : "signup.openSpots"), value: free.map((spot) => `${ROLE_ICON[spot.role]} ${spot.open} ${roleName(spot.role)}`).join(" · "), inline: false });
     }
   }
+  if (input.minLevel && signups.some(row => row.tooLow)) embed.setFooter({ text: `${embed.data.footer?.text ?? ""}\n${t(lang, "signup.levelLegend", { min: input.minLevel })}`.trim() });
   if (signups.some(row => row.fromGame)) embed.setFooter({ text: `${embed.data.footer?.text ?? ""}\n${t(lang, input.askMine ? "signup.gameLegendAsk" : "signup.gameLegend")}`.trim() });
   if (signups.some(row => row.late && row.status !== "CANCELLED")) {
     embed.setFooter({ text: `${embed.data.footer!.text}\n${t(lang, "signup.lateLegend")}` });

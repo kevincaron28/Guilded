@@ -50,6 +50,7 @@
     "bugs": "tsx scripts/bugs.ts",
     "link:coverage": "node scripts/with-env.mjs tsx scripts/link-coverage.ts",
     "web:usage": "node scripts/with-env.mjs tsx scripts/web-usage-counts.ts",
+    "raids:level-check": "node scripts/with-env.mjs tsx scripts/raid-level-check.ts",
     "grades:class-check": "node scripts/with-env.mjs tsx scripts/role-grade-class-check.ts",
     "site:build": "node scripts/build-site.mjs",
     "site:preview": "node scripts/preview-site.mjs",

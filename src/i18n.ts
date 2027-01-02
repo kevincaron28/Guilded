@@ -104,6 +104,16 @@ const STRINGS = {
   "signup.loot": { en: "Loot", fr: "Butin" },
   "signup.gameLegend": { en: "🎮 signed up in game, not linked to Discord · ❔ role guessed", fr: "🎮 inscrit en jeu, pas lié à Discord · ❔ rôle deviné" },
   "signup.gameLegendAsk": { en: "🎮 signed up in game, not linked to Discord (is one of them you? press Class & role) · ❔ role guessed", fr: "🎮 inscrit en jeu, pas lié à Discord (l'un d'eux, c'est toi ? appuie sur Classe et rôle) · ❔ rôle deviné" },
+  "signup.levelLegend": { en: "⬆️ N: level N, and this raid needs level {min}", fr: "⬆️ N : niveau N, et ce raid demande le niveau {min}" },
+  // A character under the raid's level (services/raid-level.ts).
+  "level.refused": { en: "⬆️ **{name}** is level {level}, and {raid} needs level {min}, so this sign-up wasn't saved.", fr: "⬆️ **{name}** est niveau {level}, et {raid} demande le niveau {min} : cette inscription n'a pas été enregistrée." },
+  "level.kept": { en: "⬆️ **{name}** is level {level}, and {raid} needs level {min}. You keep your place, and the post shows the level.", fr: "⬆️ **{name}** est niveau {level}, et {raid} demande le niveau {min}. Tu gardes ta place, et le message montre le niveau." },
+  "level.pickOther": { en: "You can bring another of your characters: pick it below.", fr: "Tu peux amener un autre de tes personnages : choisis-le ci-dessous." },
+  "level.noOther": { en: "None of your other linked characters is level {min} yet.", fr: "Aucun de tes autres personnages liés n'est encore niveau {min}." },
+  "level.maybe": { en: "Will it be level {min} by raid night? Press **Maybe** to stay on the list without taking a spot.", fr: "Il sera niveau {min} d'ici le raid ? Appuie sur **Peut-être** pour rester sur la liste sans prendre de place." },
+  "level.prompt": { en: "Sign up with another character", fr: "T'inscrire avec un autre personnage" },
+  "level.phoneOther": { en: "{name} is level {level}, and {raid} needs {min}. Sign up with {other} on the Discord post, or answer Maybe.", fr: "{name} est niveau {level}, et {raid} demande {min}. Inscris-toi avec {other} sur le message Discord, ou réponds Peut-être." },
+  "level.phoneNone": { en: "{name} is level {level}, and {raid} needs {min}. Answer Maybe if it will be ready by then.", fr: "{name} est niveau {level}, et {raid} demande {min}. Réponds Peut-être s'il sera prêt d'ici là." },
   // "Is one of these characters you?" in a private raid answer (services/raid-mine.ts).
   "mine.ask": { en: "🎮 These characters answered this raid in game and aren't linked to anyone. If one of them is you, pick it below so you're counted once.", fr: "🎮 Ces personnages ont répondu à ce raid en jeu et ne sont liés à personne. Si l'un d'eux est toi, choisis-le ci-dessous pour être compté une seule fois." },
   "mine.askOne": { en: "🎮 **{name}** answered this raid in game and isn't linked to anyone. If that's you, say so below so you're counted once.", fr: "🎮 **{name}** a répondu à ce raid en jeu et n'est lié à personne. Si c'est toi, dis-le ci-dessous pour être compté une seule fois." },

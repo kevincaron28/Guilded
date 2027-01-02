@@ -3,7 +3,7 @@ import { Collection } from "discord.js";
 import type { RaidSignupStatus } from "../src/generated/prisma/client.js";
 
 // One player, shown once on a raid (services/raid-mine.ts), against a real PostgreSQL: the button, the question, the player's pick,
-// and every list a raid is shown in. Disposable local database only (scripts/test-postgres.mjs).
+// and every list a raid is shown in; then the raid's minimum level (services/raid-level.ts). Disposable local database only (scripts/test-postgres.mjs).
 const value = process.env["TEST_DATABASE_URL"];
 if (!value) throw new Error("TEST_DATABASE_URL required");
 const url = new URL(value);
@@ -124,7 +124,60 @@ try {
   assert.deepEqual(await onAddon(NEXT), ["El Corsair"]);
   await db.raidSignup.updateMany({ where: { raidId: HYJAL, memberId: "pirate" }, data: { status: "CANCELLED" satisfies RaidSignupStatus } });
   assert.equal((await onAddon(HYJAL)).includes("Georgy Lark"), true, "only an active sign-up takes the place of the in-game answer");
+
+  // 6. The raid's level (services/raid-level.ts): a level 48 can't take a seat on Hyjal; their own level 60 can, in one pick.
+  const LEVELS = "onelevelraid00000000001", hours = (count: number) => new Date(Date.now() - count * 3_600_000);
+  await db.guildSettings.update({ where: { guildId }, data: { characterSignups: true } });
+  const climber = await person("climber", "Climber");
+  const own = (memberId: string, name: string, level: number | null, seen: Date | null) => db.character.create({ data: { guildId, memberId, name, displayName: name, realm: "WoW Forever", className: "Warrior", level, lastSeenAt: seen } });
+  const small = await own("climber", "Small Climber", 48, hours(5));
+  await db.unclaimedCharacter.create({ data: { guildId, nameKey: "in gameonly", name: "In Gameonly", displayName: "In Gameonly", realm: "WoW Forever", className: "Mage", level: 40, lastSeenAt: hours(300) } });
+  await db.guildRosterEntry.create({ data: { guildId, nameKey: "in gameonly", name: "In Gameonly", level: 41, observedAt: hours(1) } });
+  await raid(LEVELS, ["In Gameonly [MAGE]"]);
+  await db.raid.update({ where: { id: LEVELS }, data: { title: "Hyjal Summit mardi" } });
+  const alone = await press(LEVELS, "TANK", climber);
+  assert.match(alone.content, /\*\*Small Climber\*\* is level 48, and Hyjal Summit needs level 60, so this sign-up wasn't saved/);
+  assert.match(alone.content, /None of your other linked characters is level 60 yet[\s\S]*Press \*\*Maybe\*\*/);
+  assert.equal(await db.raidSignup.count({ where: { raidId: LEVELS } }), 0, "nothing saved");
+  await press(LEVELS, "MAYBE", climber);
+  assert.deepEqual((await signups(LEVELS)).map(row => row.status), ["MAYBE"], "still leveling: on the list without a seat");
+  assert.match(await onPost(LEVELS), /Small Climber.*⬆️ 48/);
+  assert.match(await onPost(LEVELS), /In Gameonly 🎮.*⬆️ 41[\s\S]*this raid needs level 60/, "an in-game answer is kept and marked");
+  const big = await own("climber", "Big Climber", 60, hours(900));
+  const { interaction: again, state: offer } = click(`raidlevel:${LEVELS}:TANK`, climber, [big.id]);
+  await (await import("../src/commands/raid.js")).handleRaidLevelSelect(again);
+  assert.match(offer.content, /Big Climber[\s\S]*signed up as \*\*Tank/);
+  assert.deepEqual((await signups(LEVELS)).map(row => [row.characterName, row.status, row.role]), [["Big Climber", "SIGNED_UP", "TANK"]]);
+  assert.equal((await onPost(LEVELS)).includes("⬆️ 48"), false);
+  // The phone app says the same and saves nothing; an old or unknown level stops nobody; a place they already have stays theirs.
+  const { signUpFor } = await import("../src/services/mobile-raid-signup.js"), { createRaidService } = await import("../src/services/raid.js");
+  const raids = createRaidService(db), phone = (role: string) => signUpFor(db, raids, climber.id, { raidId: LEVELS, guildDiscordId: "123456", choice: "YES", role });
+  await db.guild.update({ where: { id: guildId }, data: { discordId: "123456" } });
+  await db.raidSignup.deleteMany({ where: { raidId: LEVELS } });
+  await db.character.update({ where: { id: small.id }, data: { isMain: true } });
+  const refused = await phone("TANK");
+  assert.equal(refused.status, "refused");
+  assert.match((refused as { message: string }).message, /^Small Climber is level 48, and Hyjal Summit needs 60\. Sign up with Big Climber/);
+  assert.equal(await db.raidSignup.count({ where: { raidId: LEVELS } }), 0);
+  await db.guildSettings.update({ where: { guildId }, data: { language: "fr" } });
+  assert.match((await phone("TANK") as { message: string }).message, /niveau 48/);
+  for (const [level, seen] of [[48, hours(100)], [null, hours(1)], [59, hours(3)]] as const) {
+    await db.character.update({ where: { id: small.id }, data: { level, lastSeenAt: seen } });
+    assert.equal((await phone("TANK")).status, "ok", `level ${level} is not known well enough to refuse`);
+    await db.raidSignup.deleteMany({ where: { raidId: LEVELS } });
+  }
+  // A click made in the game can't be answered: kept, with the character that answered.
+  await db.character.update({ where: { id: small.id }, data: { level: 48, lastSeenAt: hours(1) } });
+  const { applySignupAnswers } = await import("../src/services/signup-answers.js");
+  assert.equal((await applySignupAnswers(db, guildId, [{ raidId: LEVELS, memberId: "climber", status: "ACCEPTED", role: "DPS", at: new Date().toISOString(), characterId: small.id }])).applied, 1);
+  assert.deepEqual((await signups(LEVELS)).map(row => [row.characterName, row.status]), [["Small Climber", "SIGNED_UP"]]);
+  assert.equal((await phone("HEALER")).status, "ok", "another role on a place they already have");
+  // A raid whose title names no raid with a minimum asks for nothing.
+  await db.raidSignup.deleteMany({ where: { raidId: LEVELS } });
+  await db.raid.update({ where: { id: LEVELS }, data: { title: "Soirée 20 joueurs" } });
+  assert.equal((await phone("TANK")).status, "ok");
   console.log("One player is shown once on a raid only on their own word; two friends, other sign-ups and the lists stay as they are.");
+  console.log("A raid's level is asked on Discord and the phone, unknown and old levels stop nobody, and in-game clicks are kept and marked.");
 } finally {
   await db.guild.deleteMany({ where: { id: guildId } });
   await db.$disconnect();

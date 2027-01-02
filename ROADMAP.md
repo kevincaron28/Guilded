@@ -14,6 +14,7 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 | Role grades, again with more runs | Live since 1 January (#2124) | About 10 January | Look at the grades page; the limits are in `src/services/role-grades.ts` |
 | Boss skips, measured again | Season 3 scoring is merged, not switched on | About 20 January | `season-rules-change.ts --kill-shares` (WS16) |
 | **Season 3, 27 January 2027, 23:00 UTC.** It does not start by itself | Scoring merged (#1980, #2012) | Kevin, between 20 and 27 January | In Discord: `/guilded-season season2-review`, then `/guilded-season season2-activate date:2027-01-27` |
+| **Season titles and "How do I get a higher score?"** (section below) | Built, draft | Kevin's yes, before 27 January | Merge with the Season 3 scoring, then the bot update (it adds one table) |
 | One row per player from Season 3 (WS18) | Merged, off | Kevin's yes before 27 January | `npx tsx scripts/one-row-check.ts --top 25` on the live data, then `ONE_ROW_APPROVED = true` in `src/services/dungeon-november-rules.ts` and a bot update before Season 3 starts |
 | AdSense review (EW5) | The fix is live since 24 December | About 14 January, on Kevin's word | Ask for a review in AdSense |
 | Trash Pull goes public | 1.3.5 approved by Google, held | Kevin, 7 January | Publish in Play Console, ads test mode off, the kcaron.top button to "Get it". Before it: his test purchase, the art look, the ad ID screenshot |
@@ -141,6 +142,26 @@ State on 31 December 2026: **all five are live on guildedwow.com** (#2086, Kevin
 - **Best run per dungeon, on player pages** *(live since 31 December 2026, PR 2114)*: one row per dungeon and wing with the run that has the most points, else the fastest full clear, else the fastest run. Checked on 39 real player pages. A boss-skip run still shows when it scored more than the full clear, with "5 of 6 bosses" beside it, because that is the run the score counts.
 - **Race to 60 in French** wrote the class in English ("Priest", "Warrior"): built 1 January 2027 as a draft, waiting for Kevin's yes.
 - **Phone app, "Best at each dungeon"** on a player's page counts only the last 10 runs, so it can show 297 where the score above it counts 304 (`bestByDungeon`, `mobile/src/me/characterView.ts`). Also in the app people have today.
+
+### Season titles, and how to get a higher score (Kevin, 1 January 2027: "my buddy was asking me how to score a 400 on a dungeon and i didnt have an answer? should we also have titles/rank like keystone master in retail?", then yes to this plan)
+
+Built as a draft for Season 3 (27 January 2027). Nothing is posted in Discord and the Discord run card is unchanged.
+
+| Title | French | Level 60 | 15 to 29, 30 to 44 | 45 to 59 |
+| --- | --- | --- | --- | --- |
+| Torchbearer | Porte-flambeau | 400 | 400 | 400 |
+| Gatebreaker | Brise-portes | 800 | 600 | 600 |
+| Deepwalker | Marche-profondeurs | 1,200 | 1,000 | 750 |
+| Timetamer | Dompte-temps | 1,600 | | |
+| Guilded Legend | Légende Guilded | 2,000 | | |
+| Guilded Crown | Couronne Guilded | top 3 when the season ends | | |
+
+- **Rules** (`src/services/season-titles.ts`): the goal is the season score the boards show. A title is written down within a quarter of an hour of reaching it (the page shows it at once), kept for the season and on the player's page afterwards. Only a run taken off the public boards can take it back. The crown comes 72 hours after the season ends. Season 2 gets its titles once, from its final scores, 72 hours after Season 3 starts.
+- **Database:** one new table, `DungeonTitle` (migration `20270520090000_dungeon_titles`). It changes nothing that exists. "Delete my data" removes the member's titles.
+- **Where:** player page, player ranking, a run's group, "How scores work", and the phone app's data (`boards.json`, `scoring.json`). The phone screens need an app update.
+- **Higher score** (`src/services/score-times.ts`): each dungeon's page gives the time for 200, 250, 300, 350 and 400, and each run its next step. The times come from the season's own scoring rule, never from a list, so they follow the 400 times when those are decided.
+
+**Left:** connect the 400 times of the scoring review once they are in the code and look at the goals again with the numbers of 20 January; the titles in the Guilded window in game (with an addon release); a Discord role per title, only if Kevin wants it and a server turns it on.
 
 ### Five fixes to pages that are unclear or wrong (Kevin, 31 December 2026: "Build them all")
 

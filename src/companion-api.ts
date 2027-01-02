@@ -28,6 +28,7 @@ import { hostedPilot } from "./hosted-pilot.js";
 import { findMobileRoute } from "./mobile-v1/index.js";
 import { assertForeverEdition, EDITION_LABELS, GameEditionError, gameEditionOf } from "./services/game-edition.js";
 import { withEdition } from "./services/edition-context.js";
+import { runSeasonTitles, type ClosedSeasons } from "./services/season-titles.js";
 import { addonName } from "./services/addon-name.js";
 import { characterKey, realmKey } from "../companion/character-identity.mjs";
 import { relayProfessions } from "./services/profession-relay.js";
@@ -377,6 +378,19 @@ export function createSiteApp(client?: Client) {
   const warmLeaderboards = () => { if (client && !client.isReady()) return; warmedAt = Date.now(); void leaderboards.warm().catch((error) => console.warn("Leaderboard warm-up failed", error instanceof Error ? error.message : error)); };
   setTimeout(warmLeaderboards, 20_000).unref();
   setInterval(() => { if (leaderboards.recentlyUsed() || Date.now() - warmedAt >= 10 * 60_000) warmLeaderboards(); }, 60_000).unref();
+  // Season titles (season-titles.ts): who reached which score, written down every quarter of an hour. Nothing is posted anywhere.
+  const closedSeasons: ClosedSeasons = new Map();
+  let titlesRunning = false;
+  const recordTitles = async () => {
+    if (titlesRunning || client && !client.isReady()) return;
+    titlesRunning = true;
+    try {
+      for (const pass of await withEdition("forever", () => runSeasonTitles(prisma, leaderboards.titles, new Date(), closedSeasons))) {
+        if (pass.earned || pass.restored || pass.removed) console.log(`Season ${pass.season} titles${pass.final ? " (season over)" : ""}: ${pass.earned} earned, ${pass.restored} given back, ${pass.removed} taken away`);
+      }
+    } catch (error) { console.warn("Season titles failed", error instanceof Error ? error.message : error); } finally { titlesRunning = false; }
+  };
+  setInterval(() => void recordTitles(), 15 * 60_000).unref();
   const signInPage = companionSignInRoute({
     signIn: companionSignIn,
     servers: (discordUserId) => signInServers(client, discordUserId),

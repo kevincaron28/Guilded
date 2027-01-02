@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "../cache";
 import type { Lang } from "../i18n";
 import { bossWords, dungeonRange, fetchDungeonList, fetchDungeonRuns, type AppRun, type DungeonList, type DungeonRow, type DungeonRuns } from "../leaderboards";
@@ -24,6 +24,9 @@ const words = {
   records: { en: "DUNGEON RECORDS", fr: "RECORDS DES DONJONS" },
   runs: { en: "{n} runs", fr: "{n} essais" }, run: { en: "1 run", fr: "1 essai" },
   wing: { en: "Wing", fr: "Aile" }, allWings: { en: "All wings", fr: "Toutes les ailes" },
+  higher: { en: "How do I get a higher score?", fr: "Comment avoir un meilleur score?" },
+  higherBody: { en: "Finish in this time or faster, with every required boss killed:", fr: "Termine dans ce temps ou plus vite, avec tous les boss requis tués :" },
+  estimate: { en: "These times are estimates until more groups have finished it.", fr: "Ces temps sont des estimations tant que peu de groupes l'ont terminé." },
   bestFirst: { en: "BEST SCORE FIRST", fr: "MEILLEUR SCORE D'ABORD" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
@@ -77,6 +80,13 @@ function DungeonPage({ origin, lang, dungeon, season, onBack, onScoring, onPick 
     <BoardBar picks={[wings.length > 1 && { key: "wing", label: wingName ?? w("allWings", lang), on: wing !== null,
       body: (close) => <Choices<string | null> options={[{ value: null, label: w("allWings", lang) }, ...wings.map((x) => ({ value: x.key, label: x.name }))]} value={wing} onPick={(key) => { setWing(key); setAll(false); close(); }} /> }]} />
     {!data && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} /> : !data ? <ActivityIndicator color={colors.gold} /> : <>
+      {data.times ? <Card>
+        <Text style={styles.higher} accessibilityRole="header">{w("higher", lang)}</Text>
+        <Text style={common.muted}>{w("higherBody", lang)}</Text>
+        <View style={styles.times}>{data.times.map((x) => <View key={x.points} accessible accessibilityLabel={`${x.points}, ${runTime(x.seconds)}`} style={styles.time}>
+          <Text style={styles.timePoints}>{x.points}</Text><Text style={styles.timeText}>{runTime(x.seconds)}</Text></View>)}</View>
+        {data.estimate ? <Text style={common.muted}>{w("estimate", lang)}</Text> : null}
+      </Card> : null}
       <Card style={boardStyles.board}>
         <Text style={[boardStyles.label, styles.gap]}>{`${count(data.total, lang).toUpperCase()} · ${w("bestFirst", lang)}`}</Text>
         {!data.runs.length ? <EmptyState art="runs" message={w("none", lang)} /> : firstRows(data.runs, all).map((r) => <Row key={r.runId}
@@ -92,4 +102,6 @@ function DungeonPage({ origin, lang, dungeon, season, onBack, onScoring, onPick 
   </Screen>;
 }
 
-const styles = StyleSheet.create({ title: { color: colors.text, fontSize: 26, fontWeight: "700", letterSpacing: -0.6 }, gap: { marginBottom: 4 } });
+const styles = StyleSheet.create({ title: { color: colors.text, fontSize: 26, fontWeight: "700", letterSpacing: -0.6 }, gap: { marginBottom: 4 },
+  higher: { color: colors.text, fontSize: 16, fontWeight: "700" }, times: { flexDirection: "row", gap: 6 }, time: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 8, backgroundColor: colors.line },
+  timePoints: { color: colors.gold, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }, timeText: { color: colors.text, fontSize: 13, fontVariant: ["tabular-nums"] } });

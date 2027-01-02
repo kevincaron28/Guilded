@@ -58,7 +58,7 @@ export function PlayerRows({ origin, lang, rows, onPick }: { origin: string; lan
     return <View key={`${c.rank}-${c.name}`} style={star ? boardStyles.mine : null}><Row
       leading={<><Place origin={origin} rank={c.rank} />{icon ? <Image source={{ uri: webPicture(origin, icon) }} style={boardStyles.classIcon} accessible={false} /> : null}</>}
       name={star ? `★ ${c.name}` : c.name} nameColor={classColor(c.className)}
-      sub={[classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, c.guild, shownEdition(c.realm), star ? w("followed", lang) : null].filter(Boolean).join(" · ")} score={c.points}
+      sub={[c.title, classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, c.guild, shownEdition(c.realm), star ? w("followed", lang) : null].filter(Boolean).join(" · ")} score={c.points}
       trailing={<Glyph name="next" />} onPress={() => onPick({ name: c.name, className: c.className, level: null })} /></View>; })}</>;
 }
 /** The ranked guilds of a level range, as rows. */

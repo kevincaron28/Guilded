@@ -121,6 +121,8 @@ cpSync("site/images/web", `${out}/images/web`, { recursive: true });
 cpSync("site/images/pvp-map", `${out}/images/pvp-map`, { recursive: true });
 // Painted badge frames and emblems (scripts/build-badge-art.mjs): the achievements page layers them as images.
 cpSync("site/badge-art", `${out}/badge-art`, { recursive: true });
+// The painted crown of the season titles (src/services/season-titles-web.ts).
+cpSync("site/podium-art/crown.webp", `${out}/podium-art/crown.webp`);
 // Painted card backdrops (site/card-art): Discord season embeds load their pictures from here.
 cpSync("site/card-art", `${out}/card-art`, { recursive: true });
 // The dungeon paintings as 480 px thumbnails and 1200 px covers (scripts/dungeon-thumbs.mjs) for the leaderboards.

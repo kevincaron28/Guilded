@@ -66,7 +66,7 @@ export const ROLE_GRADES_BETA = {
  * back (loadRoleBoard). On the Discord boards, and in the phone app through roles.json; the website's boards and the addon already say it. */
 export const ROLE_GRADES_BEST = {
   en: "Your best grade in each dungeon counts, so a better run replaces a poor one.",
-  fr: "Ta meilleure note dans chaque donjon compte : un meilleur parcours remplace donc un moins bon."
+  fr: "Ta meilleure note dans chaque donjon compte, donc un meilleur parcours en remplace un moins bon."
 } as const;
 
 export type GradeRole = "TANK" | "HEALER" | "DPS";

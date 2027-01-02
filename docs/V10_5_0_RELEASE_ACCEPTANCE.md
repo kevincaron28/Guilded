@@ -1,13 +1,13 @@
 # 10.5.0 release acceptance
 
-Status: published 1 January 2027, except the Microsoft Store (not submitted). Kevin typed "release" that day, for these fixes, GoldCandle 0.9.1 and the companion of #2169, which is tried on their PC first. Steps: docs/V10_5_0_RELEASE_PC_STEPS.md.
+Status: published 1 January 2027, except the Microsoft Store (submitted 2 January, in certification). Kevin typed "release" that day, for these fixes, GoldCandle 0.9.1 and the companion of #2169, which is tried on their PC first. Steps: docs/V10_5_0_RELEASE_PC_STEPS.md.
 
 | Provider | State |
 | --- | --- |
 | GitHub | v10.5.0 is out (Latest, 21 files, from bc273660). site/releases.json signed and merged (#2173); the website shows 10.5.0. |
 | Installer | On the server and the mirror: 123,211,962 bytes, SHA-256 8676cbc6159907f2e319552d87f31da19da808c8f7b2fdc75f6efd3018f1c86f. |
 | CurseForge | Approved the same day; the website links the files (#2175). Forever 10812052 to 10812054, Classic Era 10812055, 10812057, 10812058, TBC 10812059 to 10812061, Mists 10812062 to 10812064, Retail 10812065, 10812068, 10812069 (each Guilded, Dungeons, Duels); GoldCandle 0.9.1 beta 10812075. |
-| Microsoft Store | 10.4.0.0 is live. 10.5.0.0 is built (SHA-256 28c35fb7e3edccb184bdac44a2813f7e44e605529a1f87a98564df93331a781f); submission 37 is a draft without its package yet. |
+| Microsoft Store | 10.5.0.0 (submission 37) is in certification since 2 January 2027, on Kevin's yes, and goes public by itself when it passes; 10.4.0.0 stays live until then. Package (SHA-256 28c35fb7e3edccb184bdac44a2813f7e44e605529a1f87a98564df93331a781f), validated in Partner Center. |
 | Google Play | Not part of this release. |
 | Bot | On bc273660 since 22:11 UTC, 42 s offline, no migration. Dump /home/ubuntu/guilded-recovery/2027-01-01T22-09-44-509Z. |
 

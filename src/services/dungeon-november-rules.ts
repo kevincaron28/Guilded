@@ -153,7 +153,8 @@ export const ONE_ROW_APPROVED: boolean = false;
  * below lengthens it. `minParty` leaves a run with fewer observed players unranked.
  */
 // `maxOver` (optional, Season 2 owner decision 30 Nov 2026): how many levels above the band still score; more is "Overlevel carry". Without it, 6.
-const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number().min(0).max(0.15), minParty: z.number().int().min(1).max(5), maxOver: z.number().int().min(0).max(6).optional() });
+// `maxUnder` (optional, Season 3): how many levels below the band still score. Without it, 2.
+const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number().min(0).max(0.15), minParty: z.number().int().min(1).max(5), maxOver: z.number().int().min(0).max(6).optional(), maxUnder: z.number().int().min(0).max(10).optional() });
 // `since` (optional) is the date the rule took effect when it was switched on in a running season; it only labels the rules.
 // Version 1 caps a skip run at the on-target score times the boss share; version 2 (12 Dec 2026 scoring review) adds time instead:
 // each missed required boss counts as 2 x target / required bosses of extra time, with no cap (dungeon-boss-scoring.ts).
@@ -249,11 +250,11 @@ export type BracketedRules = ReturnType<typeof createBracketedDungeonRules>;
  * a season's stored rules carry it (see addedRules); targets, brackets, best-N and the over-level percentage never change.
  * Kept anti-cheat: the detected final boss, the season window, no SIM runs and the evidence policy. Never applies to current-v2.
  */
-export function leniencyOf(rules: { leniency?: number; evidencePolicy?: string; scoring?: { version: 2; maxOver?: number | undefined }; overlevelPenalty: { maxLevels: number } }) {
+export function leniencyOf(rules: { leniency?: number; evidencePolicy?: string; scoring?: { version: 2; maxOver?: number | undefined; maxUnder?: number | undefined }; overlevelPenalty: { maxLevels: number } }) {
   const on = rules.leniency === 1 && rules.evidencePolicy !== "current-v2";
   // Scoring model 2 prices level differences into the target, so it can accept a wider band (6 over, 2 under) fairly.
   // A rule set may keep the over-level limit lower (`maxOver`, Season 2: 3), so carries stay unranked until the level price is measured.
-  if (rules.scoring?.version === 2) return { on, presence: on ? 0.5 : 0.8, overLevels: rules.scoring.maxOver ?? Math.max(rules.overlevelPenalty.maxLevels, 6), belowLevels: 2 };
+  if (rules.scoring?.version === 2) return { on, presence: on ? 0.5 : 0.8, overLevels: rules.scoring.maxOver ?? Math.max(rules.overlevelPenalty.maxLevels, 6), belowLevels: rules.scoring.maxUnder ?? 2 };
   return { on, presence: on ? 0.5 : 0.8, overLevels: on ? Math.max(rules.overlevelPenalty.maxLevels, 6) : rules.overlevelPenalty.maxLevels, belowLevels: on ? 3 : 0 };
 }
 

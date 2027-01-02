@@ -50,12 +50,12 @@ describe("Blackrock Depths in Season 3", () => {
       evidence: { startedAt: started, completedBy: "final boss", encounters: ["General Angerforge", "Golem Lord Argelmach", "Ambassador Flamelash", "Magmus", "Emperor Dagran Thaurissan"].map((name, n) => ({ name, success: true, startedAt: at + 10 + n * 20, at: at + 20 + n * 20, source: "native" })) },
       players: Array.from({ length: 5 }, (_, p) => ({ character: `c${i}p${p}`, realm: "", className: null, role: null, level, minLevel: level, presentSec: 4800 })) };
   };
-  it("counts for levels 52 to 60 in the 45-59 bracket; Season 2 keeps level 60 only", () => {
+  it("counts for levels 48 to 60 in the 45-59 bracket; Season 2 keeps level 60 only", () => {
     expect(running.routeBracket["230"]).toBe("60");
     expect(levelScenario(running, "230", 57, SEASON2).fit).toBe("below");
     expect(next.routeBracket["230"]).toBe("45-59");
-    expect(levelScenario(next, "230", 51, SEASON3).fit).toBe("below");
-    for (const level of [52, 54, 57, 59, 60]) expect(levelScenario(next, "230", level, SEASON3).fit).toBe("ok");
+    expect(levelScenario(next, "230", 47, SEASON3).fit).toBe("below");
+    for (const level of [48, 52, 54, 57, 59, 60]) expect(levelScenario(next, "230", level, SEASON3).fit).toBe("ok");
     expect(next.brackets).toEqual(running.brackets);
   });
   it("gets its first target from the clears Season 2 did not rank, and the owner's review says it moved", () => {

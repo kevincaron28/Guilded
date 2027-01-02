@@ -7,6 +7,7 @@ import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
 import type { ChallengeEvidence } from "./challenge-evidence.js";
 import { bossTally, skipAdjustedSeconds, type BossTally } from "./dungeon-boss-scoring.js";
 import { wingBossName } from "./dungeon-bosses.js";
+import { sameDifficulty } from "./dungeon-difficulty.js";
 
 // Public dungeon score (website, 7.1). The same time rating as guild seasons, with the release
 // season's provisional all-level rules: 200 x target / time per route (50-400), the over-level
@@ -27,6 +28,8 @@ export interface ScorePlayer { character: string; realm: string; className: stri
   minLevel?: number | null; presentSec?: number | null; integrity?: unknown;
   /** A player who hid their profile (profile-privacy.ts): kept in the party as a placeholder, never scored or ranked. */
   hidden?: boolean;
+  /** A second spelling of somebody already in this party: scored, never counted in the party. */
+  repeat?: boolean;
   /** Read as one player whatever realm spelling the run was stored with (one-row.ts, from Season 3 on). */
   oneRow?: boolean }
 export interface RunEvidence { startedAt: Date; completedBy: string | null; encounters: unknown[]; integrity?: unknown; receivedAt?: Date | null }
@@ -94,7 +97,7 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
 // The guild seasons' run shape, from a public run's evidence.
 function ratingRun(run: ScoreRun, evidence: RunEvidence): RatingRun {
   return { instanceId: run.instanceId, difficultyId: run.difficultyId, durationSec: run.durationSec, startedAt: evidence.startedAt, endedAt: run.endedAt, reviewedAt: run.reviewedAt ?? null,
-    createdAt: evidence.receivedAt ?? null, completedBy: evidence.completedBy, competitionData: { integrity: evidence.integrity, players: run.players.map(p => ({ name: p.character, level: p.level, minLevel: p.minLevel ?? null, integrity: p.integrity })), encounters: evidence.encounters },
+    createdAt: evidence.receivedAt ?? null, completedBy: evidence.completedBy, competitionData: { integrity: evidence.integrity, players: run.players.filter(p => !p.repeat).map(p => ({ name: p.character, level: p.level, minLevel: p.minLevel ?? null, integrity: p.integrity })), encounters: evidence.encounters },
     players: run.players.map(p => ({ character: p.character, memberId: null, presentSec: p.presentSec ?? 0, member: null })) };
 }
 
@@ -121,7 +124,7 @@ export function rateRun(run: ScoreRun, rules: BracketedRules = publicRules(), pl
   const target = key ? routeTargetAt(rules, key, run.endedAt) : undefined;
   if (!key) return { score: null, reason: "Dungeon route unknown" };
   if (!band || !target) return { score: null, reason: "Route not rated yet" };
-  if (run.difficultyId !== band.difficultyId) return { score: null, reason: "Different difficulty" };
+  if (!sameDifficulty(run.difficultyId, band.difficultyId)) return { score: null, reason: "Different difficulty" };
   const levels = run.players.map(p => p.level);
   if (!levels.length || levels.some(l => l === null)) return { score: null, reason: "Party levels unknown" };
   const over = Math.max(0, ...(levels as number[]).map(l => l - band.max));

@@ -1,4 +1,5 @@
 import type { SkipPart } from "./dungeon-boss-scoring.js";
+import { sameDifficulty } from "./dungeon-difficulty.js";
 import { z } from "zod";
 import { GAME_EDITIONS } from "../../companion/game-edition.mjs";
 import { wingBossName } from "./dungeon-bosses.js";
@@ -351,10 +352,10 @@ export function resolveNovemberRoute(run: EvidenceRun, rules: { routes: November
     .map((e): Encounter => { const name = wingBossName(run.instanceId, e); return name === undefined || name === e.name ? e : { ...e, name }; });
   // Leniency: the addon's detected final boss is enough proof when the map has only one route.
   const lenientBoss = rules.leniency === 1 && rules.evidencePolicy !== "current-v2" && run.completedBy === "final boss"
-    && rules.routes.filter(r => r.instanceId === run.instanceId && (run.difficultyId === undefined || r.participationBand.difficultyId === run.difficultyId)).length === 1;
+    && rules.routes.filter(r => r.instanceId === run.instanceId && (run.difficultyId === undefined || sameDifficulty(r.participationBand.difficultyId, run.difficultyId))).length === 1;
   const finalBoss = (r: NovemberRoute) => lenientBoss || (r as { completionModel?: string }).completionModel === "addon-final-boss";
   const candidates = rules.routes.filter(r => r.instanceId === run.instanceId
-    && (run.difficultyId === undefined || r.participationBand.difficultyId === run.difficultyId)
+    && (run.difficultyId === undefined || sameDifficulty(r.participationBand.difficultyId, run.difficultyId))
     && (finalBoss(r) || [r.completion, ...r.requiredEncounters].some(b => encounters.some(e => matches(b, e)))));
   if (candidates.length !== 1) return unknown;
   const route = candidates[0]!;

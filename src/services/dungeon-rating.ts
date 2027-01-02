@@ -11,6 +11,7 @@ import { bossAdjusted, bossTally, skipAdjustedSeconds, matchedTarget, missedBoss
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 import { BRAND } from "../brand.js";
+import { sameDifficulty } from "./dungeon-difficulty.js";
 import { wingBossName } from "./dungeon-bosses.js";
 
 // Version 1 remains readable forever. New seasons use a frozen version 3 copy.
@@ -141,7 +142,7 @@ export function curveExponent(rules: { curve?: { exponent: number } | undefined 
 // Version 6 lets a participant be up to `allowance` levels above the band, for a penalty.
 export function competitionReason(run: RatingRun, band: LevelBand | undefined, allowance = 0, belowAllowance = 0): string | undefined {
   if (!band) return "Level range not configured";
-  if (run.difficultyId !== band.difficultyId) return "Different difficulty";
+  if (run.difficultyId === undefined || !sameDifficulty(run.difficultyId, band.difficultyId)) return "Different difficulty";
   // A player whose level is not recorded no longer sinks the run: they are left out of the level
   // check (and out of the rating, see calculateDungeonRating); only a run with NO known level fails.
   const known = knownLevels(run);

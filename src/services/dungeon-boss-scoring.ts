@@ -53,10 +53,17 @@ export const ON_TARGET_POINTS = 200;
 export interface BossTally { killed: number; total: number }
 
 /**
+ * How many boss kills an addon up to 10.5.0 sends of a run it carries for a player without a companion (Carry.lua). Scholomance has 15 bosses and
+ * Blackrock Depths 22, so the last kills of a thorough run, the final boss among them, are missing from such a list.
+ */
+export const CARRIED_KILL_LIMIT = 12;
+
+/**
  * The bosses this run killed, from its successful native-style encounters (a boss matches by any of its ids, or by name). The final boss
  * always counts (the run was completed by it); optional bosses are neither counted nor required. A run that has encounters but none of
  * the dungeon's listed bosses is read as final-boss-only. Returns null when the bot cannot tell: no boss list for this dungeon, a list
- * with fewer than two required bosses, no encounters at all, or a Scarlet Monastery run whose wing cannot be told.
+ * with fewer than two required bosses, no encounters at all, a Scarlet Monastery run whose wing cannot be told, or a list of kills that was cut
+ * before its end and so cannot show which bosses were left alive (scoring review, 1 January 2027: 7 Scholomance clears counted as skips).
  */
 export function bossTally(instanceId: number, encounters: unknown): BossTally | null {
   const read = readBosses(instanceId, encounters);
@@ -81,6 +88,8 @@ function readBosses(instanceId: number, encounters: unknown): (BossTally & { mis
   if (required.length < 2) return null;
   const missed = required.filter((boss) => !boss.final && !kills.some((e) => isBoss(boss, e))).map((boss) => boss.name);
   const matched = required.length - missed.length;
+  // A finished run always has its final boss's kill. Without it, a list as long as an older addon sends was cut there: nothing is known of the rest.
+  if (missed.length && kills.length >= CARRIED_KILL_LIMIT && !route.bosses.some((boss) => boss.final && kills.some((e) => isBoss(boss, e)))) return null;
   if (!route.unverified) return { killed: matched, total: required.length, missed };
   // An unverified list (Season 2 endgame, no Forever ids yet): a kill that matches no boss of the list is a boss we cannot name (a French
   // client, a renamed boss), and counts toward the required ones. Each distinct unknown kill counts once; never above the total.

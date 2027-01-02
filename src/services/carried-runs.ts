@@ -37,12 +37,15 @@ const lastCleanup = new WeakMap<object, number>();
 const lower = (text: string) => text.trim().normalize("NFC").toLowerCase();
 const text = (max: number) => z.string().max(max);
 
+/** Boss kills read from a carried run. Addons up to 10.5.0 send 12 at most, later ones 24 (Carry.lua RUN_MAX_BOSSES); the largest dungeon has 22 bosses. */
+const CARRIED_KILLS_MAX = 30;
+
 /** What Carry.lua sends: one flat record (no nesting in the whisper format). Players are "name;class;role;level;seconds;deaths;lowest level". */
 const carriedRunSchema = z.object({
   id: text(100).min(3), i: z.number().int().positive(), d: z.number().int().nonnegative().max(50), st: z.number().int().positive(), en: z.number().int().positive(),
-  cb: text(40).optional(), nm: text(100).optional(), ev: text(400).optional(),
+  cb: text(40).optional(), nm: text(100).optional(), ev: text(CARRIED_KILLS_MAX * 20).optional(),
   // (9.3.8) The recorder's presence proof, all optional: the run's observation, the native boss kills, and one observation per player (see Carry.lua).
-  ig: text(160).optional(), ns: text(200).optional(),
+  ig: text(160).optional(), ns: text(CARRIED_KILLS_MAX * 20).optional(),
   q1: text(900).optional(), q2: text(900).optional(), q3: text(900).optional(), q4: text(900).optional(), q5: text(900).optional(),
   p1: text(160).optional(), p2: text(160).optional(), p3: text(160).optional(), p4: text(160).optional(), p5: text(160).optional(),
   // (10.0) The game's damage meter, both optional: `ms` the fighting seconds it covers, `mt` "damage:healing:taken:interrupts:dispels" per player
@@ -152,13 +155,15 @@ export function unpackCarriedRun(data: unknown): UnpackedRun | null {
   // The wire record carries boss ids and times, no names. A dungeon with several routes on one map (Scarlet Monastery's four wings) is told apart
   // by the names of its bosses, exactly as for a companion-uploaded run, so each kill gets the name the bot knows for that id on this map.
   const knownBosses = routesOfInstance(record.i).flatMap((route) => route.bosses);
-  const native = new Set((record.ns ?? "").split(",").filter(Boolean).slice(0, 12));
+  // "all": the game itself reported every kill of `ev` (addons after 10.5.0), instead of the same list twice.
+  const allNative = record.ns === "all";
+  const native = new Set((record.ns ?? "").split(",").filter(Boolean).slice(0, CARRIED_KILLS_MAX));
   const encounters: { id: number; success: true; at: number; name?: string; source?: "native" }[] = [];
-  for (const piece of (record.ev ?? "").split(",").filter(Boolean).slice(0, 12)) {
+  for (const piece of (record.ev ?? "").split(",").filter(Boolean).slice(0, CARRIED_KILLS_MAX)) {
     const [id, at] = piece.split(":").map(Number);
     if (!Number.isInteger(id) || !Number.isInteger(at) || id! <= 0 || at! <= 0) return null;
     const name = knownBosses.find((boss) => boss.ids.includes(id!))?.name;
-    encounters.push({ id: id!, success: true, at: at!, ...(name ? { name } : {}), ...(integrity && native.has(piece) ? { source: "native" as const } : {}) });
+    encounters.push({ id: id!, success: true, at: at!, ...(name ? { name } : {}), ...(integrity && (allNative || native.has(piece)) ? { source: "native" as const } : {}) });
   }
   const run = {
     gameEdition: "forever", id: record.id, protocolVersion: 1, state: "COMPLETED", instanceId: record.i, name: record.nm?.trim() || `Instance ${record.i}`,

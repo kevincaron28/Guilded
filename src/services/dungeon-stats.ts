@@ -1,3 +1,4 @@
+import { dungeonDifficulty } from "./dungeon-difficulty.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { sharedDungeonConfig, weekStart } from "./dungeon-rules.js";
 import { finalRows } from "./season-snapshot.js";
@@ -110,7 +111,7 @@ export async function records(database: Db, guildId: string, instanceId: number 
   if (instanceId !== null) return eligible.slice(0, limit).map(toRow);
   const best = new Map<string, RecordRow>();
   for (const row of eligible) {
-    const key = `${participationDungeonKey(row)}:${row.difficultyId}:${recordLane(row, rules)}`;
+    const key = `${participationDungeonKey(row)}:${dungeonDifficulty(row.difficultyId)}:${recordLane(row, rules)}`;
     if (!best.has(key)) best.set(key, toRow(row));
   }
   return [...best.values()].sort((a, b) => a.dungeonName.localeCompare(b.dungeonName) || a.difficultyId - b.difficultyId || Number(!!a.quick) - Number(!!b.quick));
@@ -159,7 +160,7 @@ export async function playerSummary(database: Db, guildId: string, memberId: str
     const band = bands[dungeonKey];
     if (!guildRecordRun(row, band, rules) || !row.players.some(player => player.memberId === memberId
       && participationMode(row, player.character, band) === "full")) continue;
-    const lane = recordLane(row, rules), key = `${dungeonKey}:${row.difficultyId}:${lane}`;
+    const lane = recordLane(row, rules), key = `${dungeonKey}:${dungeonDifficulty(row.difficultyId)}:${lane}`;
     if (!bests.has(key)) {
       bests.set(key, {
         instanceId: row.instanceId, dungeonName: recordName(row), difficultyId: row.difficultyId,

@@ -1,3 +1,4 @@
+import { sameDifficulty } from "./dungeon-difficulty.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { sameRun, type Statement } from "./run-trust.js";
 import type { Anomaly, PlausibilityLimits } from "./run-plausibility.js";
@@ -119,7 +120,7 @@ export function verifyBatch(entries: readonly BatchEntry[], context: BatchContex
 /** Whether two statements conflict. */
 export function contradicts(a: Statement, b: Statement, limits: PlausibilityLimits | null): boolean {
   if (!limits || typeof limits.endSpreadSec !== "number" || typeof limits.sharedPlayers !== "number") return false;
-  if (a.instanceId !== b.instanceId || a.difficultyId !== b.difficultyId || !a.endedAt || !b.endedAt || !a.startedAt || !b.startedAt) return false;
+  if (a.instanceId !== b.instanceId || !sameDifficulty(a.difficultyId, b.difficultyId) || !a.endedAt || !b.endedAt || !a.startedAt || !b.startedAt) return false;
   if (Math.abs(a.endedAt - b.endedAt) > limits.endSpreadSec) return false;
   if (a.players.filter((name) => b.players.includes(name)).length < limits.sharedPlayers) return false;
   if (Math.min(a.endedAt, b.endedAt) <= Math.max(a.startedAt, b.startedAt)) return false;

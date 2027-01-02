@@ -7,13 +7,14 @@ import { foreverNameMatches, foreverSameName } from "../../companion/character-i
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { currentEdition } from "./edition-context.js";
 import type { Lang } from "../i18n.js";
-import { bossAdjusted, bossTally, skipAdjustedSeconds, matchedTarget, missedBosses, ownSkip, validTally, type BossTally } from "./dungeon-boss-scoring.js";
+import { bossAdjusted, bossTally, clockTally, skipAdjustedSeconds, matchedTarget, missedBosses, ownSkip, validTally, type BossTally } from "./dungeon-boss-scoring.js";
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 import { BRAND } from "../brand.js";
 import { sameDifficulty } from "./dungeon-difficulty.js";
 import { pointsForTime, topShareOf } from "./dungeon-score-times.js";
 import { wingBossName } from "./dungeon-bosses.js";
+import { withEarlyBosses } from "./early-bosses.js";
 
 // Version 1 remains readable forever. New seasons use a frozen version 3 copy.
 export const DUNGEON_RATING_RULES = { version: 1, model: "distinct-dungeons", pointsPerDungeon: 100,
@@ -103,6 +104,8 @@ export interface DungeonRatingDetail {
   bossesKilled?: number; bossesTotal?: number;
   /** Present when the season scores skips by time (boss rule 2) or by a matching target (3: `targetSec` is already that target), or uses a softer curve, so a stored row can be checked. */
   bossRule?: 2 | 3; curveExponent?: number;
+  /** Bosses among `bossesKilled` that died in the run just before this one, in seconds each (BossTally.early). */
+  bossesEarly?: (number | null)[];
   /** Present when the season gives each dungeon its own time for 400 points: that time as a part of `targetSec` (dungeon-score-times.ts). */
   topShare?: number;
 }
@@ -263,8 +266,10 @@ function baseVerdict(run: RatingRun, rules: BracketedRules): Verdict {
   const reason = base ?? (scoring && partySize < scoring.minParty ? "Party too small" : undefined);
   const target = routeTargetAt(rules, route.key, run.endedAt) ?? null;
   // Boss-skip scoring (only when the season's rules carry it): the bosses of this dungeon the run killed.
-  const tally = rules.bossScoring && !reason && target ? bossTally(run.instanceId, data?.encounters) : null;
-  const bossPart = tally ? { bosses: tally } : {};
+  // Early bosses count as killed from boss rule 2 on; the time rules below still go by the run's own clock.
+  const all = rules.bossScoring && !reason && target ? bossTally(run.instanceId, data?.encounters) : null;
+  const tally = all && clockTally(all);
+  const bossPart = all ? { bosses: rules.bossScoring?.version === 1 ? tally! : all } : {};
   const missed = tally && tally.killed < tally.total ? missedBosses(run.instanceId, data?.encounters) : null;
   // The run's 400 time (only when the season has them): that of the bosses it killed when they were measured, else the dungeon's own.
   const topShare = rules.topScore && !reason && target ? ownSkip({ key: route.key, missed }, rules.bossScoring?.version === 3 ? rules.bossScoring.skips : undefined)?.top ?? topShareOf(rules.topScore, route.key) : undefined;
@@ -336,7 +341,7 @@ export function calculateDungeonRating(runs: RatingRun[], rules?: unknown, every
       const targetSec = verdict ? verdict.targetSec : targets[key] ?? null;
       const speedBonus = timed ? 0 : speedPoints(run.durationSec, targetSec);
       const detail: DungeonRatingDetail = { ...(timed ? { ratingVersion: version as 3 | 4 | 5 | 6, dungeonKey: key, ...(reason || !targetSec ? { unrankedReason: reason ?? "Target not calibrated" } : {}), bosses: [] } : {}), instanceId: run.instanceId, name: route?.route?.name ?? (key.startsWith("189:") ? `Scarlet Monastery: ${key.split(":")[1]}` : run.dungeonName ?? `#${run.instanceId}`), points: timed ? reason ? 0 : verdict ? verdictPoints(run.durationSec, { targetSec, penaltyPercent: playerPenalty, bosses: verdict.bosses, bossVersion: verdict.bossVersion, exponent: verdict.exponent, topShare: verdict.topShare }) : penalized(timeRating(run.durationSec, targetSec), targetSec ? playerPenalty : 0) : 100 + speedBonus,
-        ...(verdict?.bosses && !reason ? { bossesKilled: verdict.bosses.killed, bossesTotal: verdict.bosses.total } : {}),
+        ...(verdict?.bosses && !reason ? { bossesKilled: verdict.bosses.killed, bossesTotal: verdict.bosses.total, ...(verdict.bosses.early ? { bossesEarly: [...verdict.bosses.early] } : {}) } : {}),
         ...((verdict?.bossVersion === 2 || verdict?.bossVersion === 3) && !reason ? { bossRule: verdict.bossVersion } : {}), ...(verdict?.exponent !== undefined && !reason ? { curveExponent: verdict.exponent } : {}), ...(verdict?.topShare !== undefined && !reason ? { topShare: verdict.topShare } : {}),
         ...(playerPenalty && targetSec ? { penaltyPercent: playerPenalty } : {}),
         speedBonus, durationSec: run.durationSec, targetSec, runRef: run.runRef ?? "" };
@@ -430,7 +435,9 @@ function validDetails(row: RatingRow): boolean {
       // Only version 6 has the over-level penalty; it never applies to an unranked run.
       const penalty = detail.penaltyPercent;
       if (penalty !== undefined && (detail.ratingVersion !== 6 || !Number.isInteger(penalty) || penalty < 1 || penalty > 99 || detail.unrankedReason)) return false;
-      const tally = detail.bossesTotal === undefined && detail.bossesKilled === undefined ? null : { killed: detail.bossesKilled as number, total: detail.bossesTotal as number };
+      const tally = detail.bossesTotal === undefined && detail.bossesKilled === undefined ? null : { killed: detail.bossesKilled as number, total: detail.bossesTotal as number, ...(detail.bossesEarly ? { early: detail.bossesEarly } : {}) };
+      if (detail.bossesEarly !== undefined && (!tally || !Array.isArray(detail.bossesEarly) || !detail.bossesEarly.length || detail.bossesEarly.length >= tally.killed
+        || detail.bossesEarly.some(sec => sec !== null && (!Number.isInteger(sec) || sec < 0 || sec > 14400)))) return false;
       if (tally && (detail.ratingVersion !== 6 || detail.unrankedReason || !validTally(tally.killed, tally.total))) return false;
       if ((detail.bossRule !== undefined && detail.bossRule !== 2 && detail.bossRule !== 3) || (detail.curveExponent !== undefined && !(detail.curveExponent >= 0.5 && detail.curveExponent <= 1))) return false;
       if (detail.topShare !== undefined && (detail.ratingVersion !== 6 || detail.unrankedReason || !(detail.topShare >= 0.3 && detail.topShare <= 0.8))) return false;
@@ -476,7 +483,7 @@ export async function dungeonRating(database: Pick<PrismaClient, "dungeonRun"> &
     }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   }
   const timed = (season.ratingRules as { version: number }).version >= 3;
-  const runs = await database.dungeonRun.findMany({ where: {
+  const runs = withEarlyBosses(await database.dungeonRun.findMany({ where: {
     guildId, seasonId: season.id, valid: true, state: "COMPLETED", completedBy: "final boss",
     durationSec: { gt: 0 }, NOT: { runRef: { startsWith: "SIM-" } },
     startedAt: { gte: season.startsAt }, ...(season.endsAt ? { endedAt: { lt: season.endsAt } } : {}),
@@ -484,7 +491,7 @@ export async function dungeonRating(database: Pick<PrismaClient, "dungeonRun"> &
   }, select: { reviewedAt: true, competitionData: true, difficultyId: true, startedAt: true, endedAt: true, createdAt: true, completedBy: true, instanceId: true, dungeonName: true, runRef: true, durationSec: true, players: {
     ...(!timed ? { where: { member: { guildId } } } : {}),
     select: { character: true, memberId: true, role: true, presentSec: true, inGuild: true, member: { select: { displayName: true, guildId: true } } }
-  } } });
+  } } }));
   // The guild roster (any paired member's upload) gives levels the run record lacks and the full
   // "First Last" names; both are optional, so callers without those tables keep working.
   const roster = timed && database.guildRosterEntry

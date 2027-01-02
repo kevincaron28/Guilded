@@ -75,7 +75,7 @@ export interface FastRow { runRef: string; dungeon: string; endedAt: Date | null
  */
 export async function fastHeldReport(database: Pick<PrismaClient, "dungeonRun" | "dungeonSeason">, guildId: string, limit = 10): Promise<FastRow[]> {
   const season = await database.dungeonSeason.findFirst({ where: { guildId, status: "ACTIVE" }, orderBy: { startsAt: "desc" }, select: { id: true, ratingRules: true } });
-  if (!season || !validBracketedRules(season.ratingRules) || !season.ratingRules.fastReview) return [];
+  if (!season || !validBracketedRules(season.ratingRules) || !season.ratingRules.fastReview && !season.ratingRules.topScore) return [];
   const rules = season.ratingRules;
   const runs = await database.dungeonRun.findMany({ where: { guildId, seasonId: season.id, valid: true, state: "COMPLETED", completedBy: "final boss", reviewedAt: null, durationSec: { gt: 0 } },
     orderBy: { endedAt: "desc" }, take: 500,

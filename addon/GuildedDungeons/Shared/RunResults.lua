@@ -222,11 +222,13 @@ local function isBoss(boss, event)
   return false
 end
 -- The bosses of the route the run killed, as the bot's bossTally counts them; nil when it keeps no tally (no list, no encounters).
+-- The third result names the required ones left alive by their place in route.bosses; nil when one of the kills is unknown.
 function results.bossTally(run, route)
   local all = route and route.bosses
   if type(all) ~= "table" or type(run.encounters) ~= "table" or #run.encounters == 0 then return nil end
   local list = {}
-  for _, boss in ipairs(all) do if type(boss) == "table" and not boss.optional then list[#list + 1] = boss end end
+  local place, missed = {}, {}
+  for i, boss in ipairs(all) do if type(boss) == "table" and not boss.optional then list[#list + 1] = boss; place[boss] = i end end
   if #list < 2 then return nil end
   local kills = {}
   for _, e in ipairs(run.encounters) do if type(e) == "table" and e.success == true and e.kind ~= "npc" then kills[#kills + 1] = e end end
@@ -234,7 +236,7 @@ function results.bossTally(run, route)
   for _, boss in ipairs(list) do
     local hit = boss.final == true
     for _, e in ipairs(kills) do if hit then break end; hit = isBoss(boss, e) end
-    if hit then matched = matched + 1 end
+    if hit then matched = matched + 1 else missed[#missed + 1] = place[boss] end
   end
   if route.unverifiedBosses then
     -- A list never recorded on Forever: a kill matching none of its bosses is one we cannot name and counts, once per boss.
@@ -246,10 +248,20 @@ function results.bossTally(run, route)
       if not known and not seen[tag] then seen[tag] = true; unknown = unknown + 1 end
     end
     matched = math.min(#list, matched + unknown)
+    if unknown > 0 then missed = nil end
   end
-  return matched, #list
+  return matched, #list, missed
 end
 local function round(x) return math.floor(x + 0.5) end
+local function isShare(value) return type(value) == "number" and value > 0 and value <= 1 end
+-- The measured short route this run made (the same bosses left alive), with its own target and 400 time; nil when the season has none for it.
+local function ownSkip(route, missed)
+  if type(route.skips) ~= "table" or not missed or #missed == 0 then return nil end
+  local key = table.concat(missed, ",")
+  for _, skip in ipairs(route.skips) do
+    if type(skip) == "table" and type(skip.missed) == "table" and isShare(skip.part) and isShare(skip.top) and table.concat(skip.missed, ",") == key then return skip end
+  end
+end
 local function seasonEstimate(run, model, route, rule)
   local count, over, below = 0, 0, 0
   for _, player in pairs(run.players or {}) do
@@ -267,9 +279,15 @@ local function seasonEstimate(run, model, route, rule)
   model.target = tpl > 0 and round(route.targetSec * math.max(0.5, 1 - tpl * over + tpl * below)) or route.targetSec
   model.penalty = tpl > 0 and 0 or over * (rule.percentPerLevel or 0)
   local skipShare = type(rule.skipShare) == "number" and rule.skipShare >= 0 and rule.skipShare <= 1 and rule.skipShare or nil
-  if rule.bossRule or skipShare then model.killed, model.bossTotal = results.bossTally(run, route) end
+  local missed
+  if rule.bossRule or skipShare then model.killed, model.bossTotal, missed = results.bossTally(run, route) end
   local skipped = model.killed and model.killed < model.bossTotal
-  if skipped and skipShare then
+  -- (Season 3, route.topShare) The dungeon's own time for 400 points, as a part of the target; a measured short route has its own of both.
+  local top = isShare(route.topShare) and route.topShare < 1 and route.topShare or nil
+  local own = skipped and skipShare and top and ownSkip(route, missed)
+  if own then
+    model.target, top = math.max(1, round(model.target * own.part)), own.top
+  elseif skipped and skipShare then
     -- Boss rule 3 (Season 3, rule.skipShare): the target matches the bosses killed, so a skip run is only asked for the time it had left to do.
     -- The first missed boss takes skipShare of its part, each further one rule.skipMore (skipShare when a board has none).
     local more = type(rule.skipMore) == "number" and rule.skipMore >= 0 and rule.skipMore <= 1 and rule.skipMore or skipShare
@@ -279,11 +297,14 @@ local function seasonEstimate(run, model, route, rule)
   local exponent = type(rule.curve) == "number" and rule.curve >= 0.5 and rule.curve <= 1 and rule.curve or 1
   local function rating(seconds)
     local ratio = model.target / seconds
-    if exponent ~= 1 then ratio = ratio ^ exponent end
+    local power = top and seconds < model.target and math.log(2) / -math.log(top) or exponent
+    if power ~= 1 then ratio = ratio ^ power end
     return math.max(50, math.min(400, round(200 * ratio)))
   end
   -- The review hold (rule.fastShare): a run this much faster than its target waits for an officer before it ranks.
-  if type(rule.fastShare) == "number" and run.durationSec < rule.fastShare * model.target then
+  -- With a 400 time the hold is on that time instead, so an honest 400 is never held.
+  local hold = top and isShare(rule.topHold) and rule.topHold * top or type(rule.fastShare) == "number" and rule.fastShare or nil
+  if hold and run.durationSec < hold * model.target then
     model.reason = L("Waits for an officer's review: much faster than the target"); return model
   end
   model.base = rating(run.durationSec)

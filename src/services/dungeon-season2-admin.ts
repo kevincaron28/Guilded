@@ -4,6 +4,7 @@ import { formatDuration } from "./dungeon-rules.js";
 import { observeSeason, type RouteObservation, type SeasonObservations } from "./dungeon-season-observations.js";
 import type { ScoreRun } from "./public-score.js";
 import { SEASON3_BANDS } from "./dungeon-endgame-routes.js";
+import { scoreTimes } from "./dungeon-score-times.js";
 import { AFTER_SEASON2_START, season2Proposal, SEASON2_NAME, TARGET_POLICY, type Season2Policy, type Season2Proposal } from "./dungeon-season2.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
@@ -30,13 +31,14 @@ export async function loadSeasonObservations(database: PrismaClient, now: Date):
 /**
  * Observations of the routes Season 2 adds (levels 45-60, Drowned City), read from the same runs under the proposed routes: the clears
  * Season 1 could not rate still give those routes a measured or blended target instead of a design guess. Season 1's own routes keep
- * their observations from Season 1's rules.
+ * their observations from Season 1's rules. `scoring` is the next season's level rule: without it a level 60 player in a 54-59 dungeon counts as a
+ * penalty, and every such clear was left out (1 January 2027: 20 Blackrock Depths clears, 0 measured).
  */
-export function addedRouteObservations(loaded: LoadedObservations, startsAt: Date): RouteObservation[] {
+export function addedRouteObservations(loaded: LoadedObservations, startsAt: Date, scoring?: BracketedRules["scoring"]): RouteObservation[] {
   if (!loaded.runs?.length) return [];
   // A route the next season rates at other levels (SEASON3_BANDS) is observed at those levels too: the last entry of a key wins.
   const known = new Set(loaded.rules.routes.map(r => r.dungeonKey).filter(key => startsAt.getTime() < AFTER_SEASON2_START || !SEASON3_BANDS[key]));
-  const preview = withIntegrityWindow(season2Proposal(loaded.rules, [], startsAt, "current-v1").rules, loaded.window.start, loaded.window.end);
+  const preview = withIntegrityWindow(season2Proposal(loaded.rules, [], startsAt, "current-v1", scoring).rules, loaded.window.start, loaded.window.end);
   return observeSeason(loaded.runs, preview, loaded.window.start, loaded.window.end).routes.filter(r => !known.has(r.key));
 }
 
@@ -70,7 +72,7 @@ export interface Season2Review { loaded: LoadedObservations; startsAt: Date; pro
 export async function reviewSeason2(database: PrismaClient, startsAt: Date, now: Date, policy: Season2Policy = "current-v2", scoring?: BracketedRules["scoring"], bossScoring?: BracketedRules["bossScoring"] | null): Promise<Season2Review | null> {
   const loaded = await loadSeasonObservations(database, now);
   if (!loaded) return null;
-  const observations = [...loaded.observations.routes, ...addedRouteObservations(loaded, startsAt)];
+  const observations = [...loaded.observations.routes, ...addedRouteObservations(loaded, startsAt, scoring)];
   return { loaded, startsAt, proposal: season2Proposal(loaded.rules, observations, startsAt, policy, scoring, bossScoring) };
 }
 
@@ -94,6 +96,11 @@ export function season2Embed(review: Season2Review): EmbedBuilder {
   }
   if (proposal.skips.length) embed.addFields({ name: "Skips with their own target", value: proposal.skips.map(s =>
     `${proposal.rows.find(r => r.key === s.dungeonKey)!.name} without ${s.missed.join(", ")} · **${minutes(Math.round(proposal.rows.find(r => r.key === s.dungeonKey)!.targetSec * s.part))}** (${s.runs})`).join("\n").slice(0, 1024) });
+  // The time for 400 points, the ones on few clears marked.
+  if (proposal.rules.topScore) {
+    const times = scoreTimes(proposal.rules).map(r => `${r.name} ${minutes(r.sec400)}${r.estimate ? "*" : ""}`);
+    embed.addFields({ name: "Time for 400 points (* fewer than 20 full clears)", value: times.join(" · ").slice(0, 1024) });
+  }
   const o = loaded.observations;
   const routed = new Set(proposal.rules.routes.map(r => r.instanceId));
   const unrated = o.unrated.filter(u => !routed.has(u.instanceId));

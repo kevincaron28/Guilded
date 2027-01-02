@@ -1,5 +1,6 @@
 import { BOSS_SCORING_V3, type SkipPart } from "./dungeon-boss-scoring.js";
 import { createBracketedDungeonRules, ONE_ROW_APPROVED, type BracketRoute, type BracketedRules } from "./dungeon-november-rules.js";
+import { commonShare, proposeShare, TOP_POLICY, type TopScore } from "./dungeon-score-times.js";
 import type { RouteObservation } from "./dungeon-season-observations.js";
 import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_ROUTES, endgameRoutes, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
 
@@ -27,6 +28,8 @@ export const TARGET_POLICY = {
   priorWeight: 8,
   /** A new target stays within this multiple of the old one (a thin or farmed sample cannot move it further). */
   floor: 0.5, ceiling: 2,
+  /** A measured short route can be far under half of the whole dungeon (two bosses of six in Sunken Temple: a sixth of it). */
+  skipFloor: 0.05,
   roundSec: 60, minSec: 300, maxSec: 7200
 } as const;
 
@@ -57,11 +60,15 @@ export function proposeTarget(priorSec: number, obs: Pick<RouteObservation, "sam
 
 /**
  * The skips of a route that get a target of their own: the same evidence as a measured full clear target (8 times by 3 groups that all left
- * the same bosses alive). Never longer than the whole target, never under half of it.
+ * the same bosses alive, those held for review too). Never longer than the whole target. With `common` (a season with 400 times) each also
+ * gets its own 400 time, measured like a dungeon's.
  */
-export function proposeSkips(key: string, targetSec: number, obs: Pick<RouteObservation, "skips"> | undefined): SkipPart[] {
+export function proposeSkips(key: string, targetSec: number, obs: Pick<RouteObservation, "skips"> | undefined, common?: number): SkipPart[] {
   return (obs?.skips ?? []).filter(s => s.median !== null && s.samples >= TARGET_POLICY.minSamples && s.crews >= TARGET_POLICY.minCrews)
-    .map(s => ({ dungeonKey: key, missed: s.missed, part: Math.round(clamp(s.median! / targetSec, TARGET_POLICY.floor, 1) * 100) / 100, runs: s.samples }));
+    .map(s => {
+      const part = Math.round(clamp(s.median! / targetSec, TARGET_POLICY.skipFloor, 1) * 1000) / 1000;
+      return { dungeonKey: key, missed: s.missed, part, runs: s.samples, ...(common === undefined ? {} : { top: proposeShare(s.topShare, s.samples, common, Math.round(part * targetSec)) }) };
+    });
 }
 
 /** `added`: a route Season 1 never had (Season 2 endgame, dungeon-endgame-routes.ts): starts from its design target, moved by the clears Season 1 recorded on it. */
@@ -121,7 +128,12 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
       ...(isNew ? { added: true as const } : {}) };
   });
   // Measured on the season that ends, so a skip target of an earlier season never carries over.
-  const skips = rows.flatMap(r => proposeSkips(r.key, r.targetSec, byKey.get(r.key)));
+  // From the first season after Season 2, every dungeon has its own time for 400 points, measured with the targets and fixed for the season
+  // (dungeon-score-times.ts; Kevin, 1 January 2027). Season 2 and every season before it never carry it.
+  const common = afterSeason2 ? commonShare(rows.map(r => ({ share: byKey.get(r.key)?.topShare, samples: byKey.get(r.key)?.samples ?? 0 }))) : undefined;
+  const topScore: TopScore | undefined = common === undefined ? undefined : { version: 1, share: Math.round(common * 100) / 100, hold: TOP_POLICY.hold,
+    routes: Object.fromEntries(rows.map(r => { const o = byKey.get(r.key); return [r.key, { share: proposeShare(o?.topShare, o?.samples ?? 0, common, r.targetSec), runs: o?.samples ?? 0 }]; })) };
+  const skips = rows.flatMap(r => proposeSkips(r.key, r.targetSec, byKey.get(r.key), common));
   const bossRule = picked && (picked.version === 3 ? { version: picked.version, share: picked.share, ...(picked.more === undefined ? {} : { more: picked.more }), ...(skips.length ? { skips } : {}) } : { version: picked.version });
   const planIds = new Set([...SEASON2_ENDGAME_ROUTES, ...later].map(r => r.planId));
   const still = SEASON2_WAITING.filter(w => !planIds.has(w.id));
@@ -137,6 +149,7 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     // One row per player from the first season after Season 2, once approved (ROADMAP WS18), and in every season that follows one.
     ...(afterSeason2 && oneRow || base.onePlayer ? { onePlayer: 1 as const } : {}),
     ...(base.fastReview ? { fastReview: { version: base.fastReview.version, share: base.fastReview.share } } : {}),
+    ...(topScore ? { topScore } : {}),
     // Season 1's leniency (50% presence, the wider level window) comes along on current-v1 (owner decision, 30 November 2026): "current-v1"
     // means Season 1's window. It never applies to current-v2 (leniencyOf).
     ...(policy === "current-v1" ? { leniency: 1 as const } : {}),

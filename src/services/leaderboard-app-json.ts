@@ -1,5 +1,6 @@
 import { bossTally } from "./dungeon-boss-scoring.js";
 import { routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
+import { routeTimes } from "./dungeon-score-times.js";
 import type { DungeonRecordRow, LeaderPlayer, LeaderRun, RankedRun } from "./public-leaderboard.js";
 import { shownParty } from "./lost-letters.js";
 import { scoreBasis, type ScoreBasis, type ScoreRow } from "./public-score.js";
@@ -42,8 +43,9 @@ export const countedRuns = (row: ScoreRow, dungeonName: (run: LeaderRun) => stri
 export interface AppScoring {
   intro: string; formula: string; scale: { min: number; target: number; max: number }; steps: { label: string; points: number }[];
   example: { runId: string; dungeon: string; points: number; pace: string; durationSec: number; targetSec: number } | null;
-  season: string; best: string[]; targets: { bracket: string; dungeons: { name: string; levels: string; targetSec: number }[] }[];
+  season: string; best: string[]; targets: { bracket: string; dungeons: { name: string; levels: string; targetSec: number; /** In a season that gives each dungeon its own time for 400 points. */ topSec?: number; estimate?: boolean }[] }[];
 }
+const topOf = (rules: BracketedRules, key: string) => { const times = rules.topScore ? routeTimes(rules, key) : null; return times ? { topSec: times.sec400, ...(times.estimate ? { estimate: true } : {}) } : {}; };
 /** The scoring page for the phone: one formula, one real run, what counts and each dungeon's target. */
 export function appScoring(t: T, lang: "en" | "fr", rules: BracketedRules, names: { bracket: (key: string) => string; dungeon: (route: BracketedRules["routes"][number]) => string; run: (run: LeaderRun) => string },
   example: { run: LeaderRun; points: number; basis: ScoreBasis } | null, season: string, at: Date): AppScoring {
@@ -56,7 +58,7 @@ export function appScoring(t: T, lang: "en" | "fr", rules: BracketedRules, names
     targets: [...rules.brackets].reverse().flatMap((b) => {
       const dungeons = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && rules.routeBracket[r.dungeonKey] === b.key)
         .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
-        .map((r) => ({ name: names.dungeon(r), levels: r.competitionBand!.min === r.competitionBand!.max ? `${r.competitionBand!.min}` : `${r.competitionBand!.min}–${r.competitionBand!.max}`, targetSec: routeTargetAt(rules, r.dungeonKey, at) ?? r.targetSec! }));
+        .map((r) => ({ name: names.dungeon(r), levels: r.competitionBand!.min === r.competitionBand!.max ? `${r.competitionBand!.min}` : `${r.competitionBand!.min}–${r.competitionBand!.max}`, targetSec: routeTargetAt(rules, r.dungeonKey, at) ?? r.targetSec!, ...topOf(rules, r.dungeonKey) }));
       return dungeons.length ? [{ bracket: names.bracket(b.key), dungeons }] : [];
     })
   };

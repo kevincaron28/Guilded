@@ -1,6 +1,7 @@
 import { missedBosses } from "./dungeon-boss-scoring.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { curveExponent, timeRating } from "./dungeon-rating.js";
+import { topShareOf } from "./dungeon-score-times.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { recordRun, scoreBasis, scoreRun, type ScoreBasis, type ScoreRun } from "./public-score.js";
 
@@ -52,22 +53,29 @@ export function scoreNotes(t: T, run: Pick<ScoreRun, "durationSec" | "instanceId
   } else if (skipped && basis.countedSec === run.durationSec) {
     out.push(t(`${bosses!.killed} of ${bosses!.total} bosses killed${who ? `, without${who.replace(/[()]/g, "")}` : ""}: that lowers the score.`, `${bosses!.killed} boss tués sur ${bosses!.total}${who ? `, sans${who.replace(/[()]/g, "")}` : ""} : cela baisse le score.`));
   }
+  // A season with 400 times: how far this run was from the most it could get.
+  if (basis.topSec) out.push(run.durationSec <= basis.topSec ? t(`400 points took ${formatDuration(basis.topSec)} here: this is the most a run can get.`, `400 points demandaient ${formatDuration(basis.topSec)} ici : c'est le maximum d'un essai.`)
+    : t(`400 points took ${formatDuration(basis.topSec)} here.`, `400 points demandaient ${formatDuration(basis.topSec)} ici.`));
   if (basis.penaltyPercent) out.push(t(`Someone was above the dungeon's levels: ${basis.penaltyPercent}% off the score.`, `Quelqu'un était au-dessus des niveaux du donjon : ${basis.penaltyPercent} % de moins sur le score.`));
   return out;
 }
 
 /** What a time against the target is worth under these rules: on the target, twice as fast, twice as slow. */
-export function scoreStepRows(t: T, rules: Pick<BracketedRules, "curve">): [label: string, points: number][] {
-  const e = curveExponent(rules);
+export function scoreStepRows(t: T, rules: Pick<BracketedRules, "curve"> & Partial<Pick<BracketedRules, "topScore">>): [label: string, points: number][] {
+  const e = curveExponent(rules), top = topShareOf(rules.topScore, "");
+  if (top) return [[t("Right on the dungeon's target", "Pile sur la cible du donjon"), 200], [t("About the best 1 group in 10", "Environ le meilleur groupe sur 10"), 300], [t("About the best 1 group in 100: the dungeon's 400 time", "Environ le meilleur groupe sur 100 : le temps pour 400 du donjon"), 400],
+    [t("Twice as slow as the target", "Deux fois plus lent que la cible"), timeRating(2000, 1000, e)]];
   const rows: [string, number][] = [[t("Right on the target", "Pile sur la cible"), 1000], [t("Twice as fast", "Deux fois plus vite"), 500], [t("Twice as slow", "Deux fois plus lent"), 2000]];
   return rows.map(([label, seconds]) => [label, timeRating(seconds, 1000, e)]);
 }
-export const scoreSteps = (t: T, rules: Pick<BracketedRules, "curve">): string =>
+export const scoreSteps = (t: T, rules: Parameters<typeof scoreStepRows>[1]): string =>
   `<ul class="score-steps">${scoreStepRows(t, rules).map(([label, points]) => `<li><span>${label}</span><b>${points}</b></li>`).join("")}</ul>`;
 
 /** The one formula, from the season's curve. */
-export function scoreFormula(t: T, lang: "en" | "fr", rules: Pick<BracketedRules, "curve">): string {
+export function scoreFormula(t: T, lang: "en" | "fr", rules: Parameters<typeof scoreStepRows>[1]): string {
   const e = curveExponent(rules);
+  if (rules.topScore) return t("Between the target and the 400 time, the same share of time saved always multiplies the score by the same amount. Slower than the target, the score falls slowly and never goes below 50.",
+    "Entre la cible et le temps pour 400, la même part de temps gagnée multiplie toujours le score d'autant. Plus lent que la cible, le score baisse doucement et ne descend jamais sous 50.");
   if (e === 1) return t("Score = 200 × target time ÷ your time, rounded. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ ton temps, arrondi. Il ne descend jamais sous 50 ni ne dépasse 400.");
   const power = lang === "fr" ? String(e).replace(".", ",") : String(e);
   return t(`Score = 200 × (target time ÷ your time) to the power ${power}, rounded. It never goes below 50 or above 400.`, `Score = 200 × (temps cible ÷ ton temps) à la puissance ${power}, arrondi. Il ne descend jamais sous 50 ni ne dépasse 400.`);

@@ -73,6 +73,17 @@ describe("the question under a private raid answer", () => {
     expect((await askMine(db, "g", "r1", "m-somebody", "en", "panel")).text).not.toBe("");
   });
 
+  it("more in-game answers than one menu holds: the rest is asked on a later press, and can be picked", async () => {
+    const crowd = Array.from({ length: 30 }, (_, i) => ({ ...unclaimed[0]!, id: `u-${i}`, name: `Crowd ${String.fromCharCode(97 + i % 26).repeat(3)}${i}`, displayName: null as unknown as string }));
+    const before = unclaimed.splice(0, unclaimed.length, ...crowd);
+    world.raid = { calendarUnlinked: crowd.map(row => `${row.name} [WARRIOR]`), signups: [pirate] };
+    expect(ids(await askMine(db, "g", "r1", "m-pirate", "en", "reply"))).toHaveLength(25);
+    expect(ids(await askMine(db, "g", "r1", "m-pirate", "en", "reply"))).toEqual(["u-24", "u-25", "u-26", "u-27", "u-28", "u-29", NONE_MINE]);
+    expect(await askMine(db, "g", "r1", "m-pirate", "en", "reply")).toEqual({ text: "", rows: [] });
+    expect((await answerMine(db, "g", "r1", "m-pirate", "u-29", ["u-29"])).kind).toBe("linked");
+    unclaimed.splice(0, unclaimed.length, ...before);
+  });
+
   it("choosing a spec in the same reply keeps the menu it had, and adds no name that came later", async () => {
     const first = await askMine(db, "g", "r1", "m-pirate", "en", "reply");
     const sent = first.rows.map(row => ({ components: row.components.map(part => ({ customId: "raidmine:r1", options: part.options.map(option => ({ value: option.data.value })) })) }));

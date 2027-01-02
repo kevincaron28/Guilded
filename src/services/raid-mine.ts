@@ -89,7 +89,7 @@ export async function mineOptions(database: Db, guildId: string, raidId: string,
   const claims = new Map((await database.characterVerifyClaim.findMany({
     where: { guildId, memberId, nameKey: { in: options.map(option => option.nameKey) } }, select: { nameKey: true, status: true }
   })).map(claim => [claim.nameKey, claim.status]));
-  return options.filter(option => !["BLOCKED", "REMOVED"].includes(claims.get(option.nameKey) ?? "")).slice(0, MAX_NAMES)
+  return options.filter(option => !["BLOCKED", "REMOVED"].includes(claims.get(option.nameKey) ?? ""))
     .map(option => ({ ...option, asked: claims.has(option.nameKey) }));
 }
 
@@ -117,7 +117,8 @@ export function mineMenu(lang: Lang, raidId: string, options: readonly MineOptio
 export async function askMine(database: Db, guildId: string, raidId: string, memberId: string, lang: Lang, where: "reply" | "panel" | readonly string[]) {
   try {
     const all = await mineOptions(database, guildId, raidId, memberId);
-    const options = where === "panel" ? all : where === "reply" ? all.filter(option => !option.asked) : all.filter(option => where.includes(option.id));
+    // More than one menu holds: the rest is asked on a later press.
+    const options = (where === "panel" ? all : where === "reply" ? all.filter(option => !option.asked) : all.filter(option => where.includes(option.id))).slice(0, MAX_NAMES);
     const fresh = typeof where === "string" ? options.filter(option => !option.asked) : [];
     for (const { nameKey } of fresh) await database.characterVerifyClaim.upsert({
       where: { guildId_memberId_nameKey: { guildId, memberId, nameKey } }, create: { guildId, memberId, nameKey, status: "ASKED" }, update: {}

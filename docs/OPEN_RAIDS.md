@@ -111,7 +111,7 @@ community points balance review, 7 Dec 2026; the owner can change them).
 ## One player shown twice (14 December 2026)
 
 A player who signs up on Discord with no character linked ("Frank") and also answers the in-game event with a character
-linked to nobody ("Frank Shifter 🎮") is one player. Two rules keep them on the post once:
+linked to nobody ("Frank Shifter 🎮") is one player. Four rules keep them on the post once:
 
 - Automatic: when the Discord name is the character's whole name or first name, the 🎮 answer is left out. This runs when the
   post, the phone roster and the addon's list are drawn (`withoutNamedDoubles` in `src/services/calendar-sync.ts`), so a
@@ -120,6 +120,15 @@ linked to nobody ("Frank Shifter 🎮") is one player. Two rules keep them on th
   later raids (`RaidSamePerson`, `src/services/raid-same-person.ts`) and can be undone from the same menu. It is not a character
   link: nothing goes on the member's profile, so players who don't want to link keep that choice. The stored in-game answers
   are not changed; the mark only hides the answer while that member has a sign-up on the raid.
+- The player's own word (1 January 2027, `src/services/raid-mine.ts`): someone signed up on Discord with one character while another
+  of theirs, linked to nobody, answers in game. Nothing the bot sees proves it: the names differ, a companion also uploads what
+  guildmates did (`guildmate-relay.ts`), and two friends look the same as one player with two accounts. So the private answer under a
+  role button, and the Class & role panel, list the raid's 🎮 answers the bot knows and ask "Is one of these characters you?". A yes
+  is the same link as `/character link`, with a Not mine button; "None of these" is a BLOCKED claim per name shown, so it is not asked
+  again. No message is sent, no pair is ever suggested to a player, and no answer changes nothing. The Officer menu names the 🎮
+  answers left over, next to Same person.
+- Already linked: the stored answers keep a name as "linked to nobody" until the next calendar read. `samePeopleOf` also looks up who
+  each name is linked to by now, so the player shows once at once.
 
 ## Research notes
 

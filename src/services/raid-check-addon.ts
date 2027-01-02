@@ -1,6 +1,6 @@
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { currentEdition } from "./edition-context.js";
-import { withGameRows, withoutNamedDoubles } from "./calendar-sync.js";
+import { gameNamesOf, withGameRows, withoutNamedDoubles } from "./calendar-sync.js";
 import type { GoldCandleData } from "./goldcandle-prices.js";
 import { houseLabel } from "./goldcandle-prices.js";
 import { samePeopleOf, sameNamesFor } from "./raid-same-person.js";
@@ -41,7 +41,7 @@ export interface AddonRaidCheck {
   players: AddonCheckRow[]; items: AddonCheckItem[];
 }
 
-type Db = Pick<PrismaClient, "raid" | "consumableCheck" | "recipeKnown" | "guildSettings"> & Partial<Pick<PrismaClient, "raidSamePerson">>;
+type Db = Pick<PrismaClient, "raid" | "consumableCheck" | "recipeKnown" | "guildSettings"> & Partial<Pick<PrismaClient, "raidSamePerson" | "character">>;
 const ROLE: Record<AddonCheckRow["role"], RaidRole> = { T: "TANK", H: "HEALER", D: "DPS" };
 
 /** The next raid's check for the addon, or null when no raid is planned (or it could not be read). Never throws. */
@@ -64,7 +64,7 @@ export async function raidCheckForAddon(db: Db, data: GoldCandleData, guildId: s
       }
     });
     if (!raid) return null;
-    const marks = await samePeopleOf(db, guildId);
+    const marks = await samePeopleOf(db, guildId, gameNamesOf(raid.calendarUnlinked));
     const rows = withGameRows(addonSignupRows(raid.signups), withoutNamedDoubles(raid.calendarUnlinked, raid.signups, sameNamesFor(marks, raid.signups))).filter(row => row.status === "S");
     const scans = await db.consumableCheck.findMany({ where: { guildId, scannedAt: { gte: new Date(now.getTime() - CONSUMABLE_MAX_AGE_MS) } }, orderBy: { scannedAt: "desc" } });
     // The picks are Classic items: WoW Forever and Classic Era. The other versions still get who is missing what.

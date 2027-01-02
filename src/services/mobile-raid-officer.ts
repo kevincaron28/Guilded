@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { cleanCharacterName } from "./character-display.js";
 import { claimNudge } from "./mobile-alerts.js";
-import { parseUnlinkedAnswer, unlinkedLeadOf, withoutNamedDoubles } from "./calendar-sync.js";
+import { gameNamesOf, parseUnlinkedAnswer, unlinkedLeadOf, withoutNamedDoubles } from "./calendar-sync.js";
 import { sameNamesFor, samePeopleOf } from "./raid-same-person.js";
 import { dpsKind, guessRaidRole } from "./dps-kind.js";
 
@@ -49,7 +49,7 @@ export interface OfficerRaidRoster {
 export type RosterResult = { status: "ok"; roster: OfficerRaidRoster } | { status: "invalid" } | { status: "gone" };
 export type ReminderResult = { status: "ok"; sent: number; alreadyReminded: number; withoutPhone: number } | { status: "invalid" } | { status: "gone" } | { status: "closed" };
 
-type Db = Pick<PrismaClient, "raid" | "raidCoreMember" | "raidSignup" | "mobileDevice" | "mobileRaidNudge" | "mobileDelivery"> & Partial<Pick<PrismaClient, "raidSamePerson">>;
+type Db = Pick<PrismaClient, "raid" | "raidCoreMember" | "raidSignup" | "mobileDevice" | "mobileRaidNudge" | "mobileDelivery"> & Partial<Pick<PrismaClient, "raidSamePerson" | "character">>;
 
 const loadRaid = (database: Db, guildId: string, raidId: string) => database.raid.findFirst({
   where: { id: raidId, guildId, isTest: false },
@@ -136,7 +136,7 @@ export async function officerRaidRoster(database: Db, guildId: string, raidId: u
   const linked = (status: string) => raid.signups.filter(signup => signup.status === status).map(signup => player(signup, raid.leaderMemberId));
   // (12 Dec 2026, owner: "why dont we see people that signed up in game and are not linked?") The Discord post counts them; so does the phone.
   const known = new Set(raid.signups.map(signup => player(signup, null).name.toLowerCase()));
-  const game = gamePlayers(withoutNamedDoubles(raid.calendarUnlinked, raid.signups, sameNamesFor(await samePeopleOf(database, guildId), raid.signups)), known);
+  const game = gamePlayers(withoutNamedDoubles(raid.calendarUnlinked, raid.signups, sameNamesFor(await samePeopleOf(database, guildId, gameNamesOf(raid.calendarUnlinked)), raid.signups)), known);
   const of = (status: string) => [...linked(status), ...game.filter(row => row.status === status).map(row => row.player)].sort(byName);
   const signed = of("SIGNED_UP");
   const leading = raid.leaderMemberId ? raid.signups.find(signup => signup.memberId === raid.leaderMemberId) : undefined;

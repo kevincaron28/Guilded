@@ -36,6 +36,8 @@ export interface SignupEmbedInput {
   gameOnly?: readonly string[] | undefined;
   // (10 Dec 2026) Signed-up characters already saved to this raid this reset, from their addon ("Thrall 3/8"; raid-progress.ts lockouts).
   saved?: readonly string[] | undefined;
+  // (1 Jan 2027) The post has the Class & role button, where a player can say that an in-game answer (🎮) is theirs (raid-mine.ts).
+  askMine?: boolean | undefined;
 }
 
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
@@ -151,7 +153,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
       embed.addFields({ name: t(lang, input.coreOnly ? "signup.openSpotsCore" : "signup.openSpots"), value: free.map((spot) => `${ROLE_ICON[spot.role]} ${spot.open} ${roleName(spot.role)}`).join(" · "), inline: false });
     }
   }
-  if (signups.some(row => row.fromGame)) embed.setFooter({ text: `${embed.data.footer?.text ?? ""}\n${t(lang, "signup.gameLegend")}`.trim() });
+  if (signups.some(row => row.fromGame)) embed.setFooter({ text: `${embed.data.footer?.text ?? ""}\n${t(lang, input.askMine ? "signup.gameLegendAsk" : "signup.gameLegend")}`.trim() });
   if (signups.some(row => row.late && row.status !== "CANCELLED")) {
     embed.setFooter({ text: `${embed.data.footer!.text}\n${t(lang, "signup.lateLegend")}` });
   }

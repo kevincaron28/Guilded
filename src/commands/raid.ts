@@ -50,7 +50,9 @@ import { raidLootLine } from "../services/core-loot.js";
 import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { RAID_SUPPLY_PREFIX } from "./raid-supplies.js";
-import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
+import { gameNamesOf, gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
+import { answerMine, askMine, RAID_MINE_PREFIX } from "../services/raid-mine.js";
+import { notMineRow } from "../services/companion-link-dm.js";
 import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
 import { allianceSignupRows } from "../services/raid-alliance.js";
 import { promoteAllianceWaitlist, syncAllianceMirrors } from "../services/raid-alliance-posts.js";
@@ -259,10 +261,11 @@ async function classMenu(raidId: string, guildId: string, memberId: string, lang
     .setCustomId(`${RAID_CLASS_PREFIX}${raidId}`).setPlaceholder(t(lang, "signup.classPrompt"))
     .addOptions(classes.map(value => ({ label: lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value, value, default: picked === value }))))] };
 }
-// The class menu (no saved character) and the spec menu under a signup reply.
+// The class menu (no saved character), the spec menu and "Is one of these characters you?" (raid-mine.ts) under a signup reply.
 async function signupMenus(raidId: string, guildId: string, memberId: string, lang: Lang) {
   const asked = await classMenu(raidId, guildId, memberId, lang);
-  return { components: [...asked.rows, ...await specMenu(raidId, memberId, lang)], unknownClass: asked.unknown };
+  const mine = await askMine(prisma, guildId, raidId, memberId, lang);
+  return { components: [...asked.rows, ...await specMenu(raidId, memberId, lang), ...mine.rows], unknownClass: asked.unknown, mineText: mine.text };
 }
 
 const closedText = (lang: Lang, error: SignupsClosedError) => t(lang, "reply.signupsClosed", { when: `<t:${Math.floor(error.closedAt.getTime() / 1000)}:R>` });
@@ -335,6 +338,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
             ...(saved.length ? { saved } : {}),
       coreOnly: isPrivateRaid(raid),
+      askMine: raid.status === "PLANNED" && signupExtrasOf(guildSettings).classRole,
       ...(raid.open || (raid.lootMethod && !core) ? { openRaid: { open: raid.open, loot: raidLootLine(lang, raid, null), leader: leaderName } } : {}),
       signups: [...everyone.map((signup): SignupRow => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
@@ -345,7 +349,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
         const character = shown ? { ...shown, spec: signupSpec(signup, shown) } : null;
         return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late, roleGuessed: signup.roleGuessed,
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
-      }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId), everyone))),
+      }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId, gameNamesOf(raid.calendarUnlinked)), everyone))),
       // Alliance raids (10.1): the other guilds' sign-ups, tagged with their guild.
       ...await allianceSignupRows(prisma, raidId)],
       core: core ? { name: core.name, loot: raidLootLine(lang, raid, core, guildSettings?.lootMode), members: core.members.map((m) => {
@@ -907,6 +911,7 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
       const menus = await signupMenus(raidId, guild.id, member.id, lang);
       components = menus.components;
       if (menus.unknownClass) content += `\n${t(lang, "reply.pickClass")}`;
+      if (menus.mineText) content += `\n\n${menus.mineText}`;
     }
   }
   if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components });
@@ -937,6 +942,25 @@ export async function handleRaidSpecSelect(interaction: StringSelectMenuInteract
   }
   await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang)).components });
   await syncSignupEmbed(interaction.guild, guild.id, raidId);
+}
+
+// "Is one of these characters you?" (services/raid-mine.ts): the player's own word links the character that answered in game, so
+// this raid and later ones show them once. Their sign-up itself (role, character, place in line) is not touched.
+export async function handleRaidMineSelect(interaction: StringSelectMenuInteraction): Promise<void> {
+  const raidId = interaction.customId.slice(RAID_MINE_PREFIX.length);
+  const value = interaction.values[0];
+  if (!interaction.guild || !raidId || !value) return;
+  await interaction.deferUpdate();
+  const guild = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
+  const member = await guildService.ensureMember(guild.id, interaction.user.id,
+    (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
+  const lang = asLang((await guildService.getSettings(guild.id))?.language);
+  const answer = await answerMine(prisma, guild.id, raidId, member.id, value, interaction.component.options.map(option => option.value));
+  const content = answer.kind === "linked" ? t(lang, "mine.linked", { name: displayCharacterName(answer.character) })
+    : answer.kind === "none" ? t(lang, "mine.noted") : answer.kind === "refused" ? answer.reason : t(lang, "ask.gone");
+  const { components } = await signupMenus(raidId, guild.id, member.id, lang);
+  await interaction.editReply({ content, components: [...components, ...(answer.kind === "linked" ? [notMineRow(lang, [answer.character])] : [])], allowedMentions: { parse: [] } });
+  if (answer.kind === "linked") for (const id of answer.raidIds) await syncSignupEmbed(interaction.guild, guild.id, id);
 }
 
 // The class menu under a signup reply (members with no saved character).
@@ -992,7 +1016,8 @@ async function classRolePanel(raidId: string, guildId: string, memberId: string,
   const content = own
     ? t(lang, "reply.roleIntro", { character: displayCharacterName(own), className: classLabel(own.className) })
     : t(lang, "reply.classRoleIntro");
-  return { content, components: [...rows, ...buttons] };
+  const mine = await askMine(prisma, guildId, raidId, memberId, lang);
+  return { content: mine.text ? `${content}\n\n${mine.text}` : content, components: [...rows, ...mine.rows, ...buttons] };
 }
 
 // The member's own switch for temporary raid roles, on the Class & role panel. Their current roles follow at once.

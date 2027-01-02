@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { exportDungeonRuns } from "../companion/lua-export-content.mjs";
 import { parseCsv } from "../scripts/extract-recipes.mjs";
+import { bossTally } from "../src/services/dungeon-boss-scoring.js";
 import { ROUTE_BOSSES, type RouteBosses } from "../src/services/dungeon-bosses.js";
 import { provisionalSeasonRules } from "../src/services/dungeon-bracket-season.js";
 import { withIntegrityWindow } from "../src/services/dungeon-integrity.js";
@@ -9,6 +10,7 @@ import { novemberDungeonCatalog } from "../src/services/dungeon-november-catalog
 import { ratingDungeonKey, type RatingRun } from "../src/services/dungeon-rating.js";
 import { dungeonRunSchema, validateRun, type DungeonRunInput } from "../src/services/dungeon-rules.js";
 import { SCORING_V2, season2Proposal } from "../src/services/dungeon-season2.js";
+import { publicWithEarlyBosses } from "../src/services/early-bosses.js";
 import type { LeaderRun } from "../src/services/public-leaderboard.js";
 import { recordRun, rateRun } from "../src/services/public-score.js";
 import { summarize } from "../src/services/public-runs.js";
@@ -159,6 +161,27 @@ describe("two wings of one map without leaving", () => {
     expect(runs[1]!.startedAt! - runs[0]!.endedAt!).toBeLessThan(120);
     expect(runs[1]).toMatchObject({ startTrigger: "first combat", meterSec: 20 + 60 * killsOf(b).length });
     for (const run of runs) expect(rateRun(followed(run).leader, RULES).score).not.toBeNull();
+  });
+  // Kevin, 1 January 2027, "Fix both": played in the addon, uploaded, and read by the website (early-bosses.ts has the rule).
+  it.each([["329:main", "329:service"], ["329:service", "329:main"], ["229:lower", "229:upper"], ["229:upper", "229:lower"], ["429:west", "429:north"], ["429:north", "429:east"], ["189:library", "189:cathedral"]])("%s with a boss of %s killed early, a wipe and a walk outside in between: the boss counts for its own run", (first, second) => {
+    forget();
+    const [a, b] = wings(first, second) as [RouteBosses, RouteBosses];
+    const [early, ...rest] = killsOf(b) as [{ id: number; name: string }, ...{ id: number; name: string }[]];
+    s.run(`LEVEL = ${RULES.levelBands[second]?.max ?? 60}; enter(${a.instanceId}, "The map")`);
+    clear([early, ...killsOf(a)]);
+    // The next part: trash, a death, a run back in, then a wipe on its first boss left.
+    s.run(`tick(60); pull(); STAMP = STAMP + 20; rest(20); UnitIsDeadOrGhost = function() return true end; fire_event("PLAYER_DEAD"); leave(); tick(60); UnitIsDeadOrGhost = function() return false end; enter(${a.instanceId}, "The map")`);
+    s.run(`pull(); fire_event("ENCOUNTER_START", ${rest[0]!.id}, ${lua(rest[0]!.name)}, 0, 5); tick(60); fire_event("ENCOUNTER_END", ${rest[0]!.id}, ${lua(rest[0]!.name)}, 0, 5, 0); rest(60)`);
+    for (const kill of rest) s.run(`tick(180); boss(${kill.id}, ${lua(kill.name)})`);
+    s.run("tick(60); leave()");
+    const runs = uploaded().map((run) => followed(run).leader);
+    expect(runs).toHaveLength(2);
+    const required = (route: RouteBosses) => route.bosses.filter((boss) => !boss.optional).length;
+    expect(bossTally(b.instanceId, runs[1]!.evidence!.encounters)).toMatchObject({ killed: required(b) - 1, total: required(b) });
+    const [one, two] = publicWithEarlyBosses(runs) as [LeaderRun, LeaderRun];
+    expect(bossTally(a.instanceId, one.evidence!.encounters)).toEqual({ killed: required(a), total: required(a) });
+    expect(bossTally(b.instanceId, two.evidence!.encounters)).toMatchObject({ killed: required(b), total: required(b), early: [expect.any(Number)] });
+    expect([one.durationSec, two.durationSec]).toEqual(runs.map((run) => run.durationSec));
   });
   it("a group that pulls on at once still gets the second run", () => {
     forget();

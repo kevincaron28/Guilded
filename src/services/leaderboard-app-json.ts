@@ -19,10 +19,10 @@ export interface AppRun {
   players: { name: string; className: string | null; role: string | null; hidden?: true }[];
 }
 export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRules, dungeon: string): AppRun {
-  const basis = score ? scoreBasis(run, rules) : null;
+  const basis = score ? scoreBasis(run, rules) : null, bosses = bossTally(run.instanceId, run.evidence?.encounters);
   return {
     runId: run.runId, rank, points: score?.points ?? null, dungeon, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
-    bosses: bossTally(run.instanceId, run.evidence?.encounters) ?? null,
+    bosses: bosses && { killed: bosses.killed, total: bosses.total },
     targetSec: basis?.targetSec ?? null, pace: basis ? paceWords(t, basis) : null, notes: basis ? scoreNotes(t, run, basis) : [],
     players: shownParty(run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null, ...(player.hidden ? { hidden: true } : {}) }))
   };

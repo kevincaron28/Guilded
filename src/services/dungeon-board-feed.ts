@@ -5,7 +5,7 @@ type Board = Awaited<ReturnType<typeof addonDungeonBoard>>;
 // The dungeon board as the companion standings feed sends it: `addonDungeonBoard` without the fields no companion or addon has
 // ever read (21 Nov 2026, "shrink the board"). The companion copies only named fields into Standings.lua
 // (companion/standings-format.mjs), so these were bytes on the wire and nothing else:
-//  - per run: `ratingVersion` (the season carries it), `bossesKilled` / `bossesTotal` (bot-side boss-skip scoring);
+//  - per run: `ratingVersion` (the season carries it), `bossesKilled` / `bossesTotal` (bot-side boss-skip scoring) and `bossesEarly`;
 //  - per guidance: `bracket` (the profile carries it); per route: `bestPoints` and `counted` (the profile's runs carry both),
 //    and the scenario's `routePoints`.
 // Everything else is kept as it is, so every companion in the field (9.4.x included) writes the same Standings.lua as before.
@@ -16,7 +16,7 @@ const without = (value: unknown, keys: readonly string[]): unknown => {
   for (const key of keys) delete copy[key];
   return copy;
 };
-const DETAIL_UNREAD = ["ratingVersion", "bossesKilled", "bossesTotal"] as const;
+const DETAIL_UNREAD = ["ratingVersion", "bossesKilled", "bossesTotal", "bossesEarly"] as const;
 const runs = (details: unknown) => Array.isArray(details) ? details.map(detail => without(detail, DETAIL_UNREAD)) : details;
 function guidance(value: unknown): unknown {
   if (!value || typeof value !== "object" || !Array.isArray((value as Json)["routes"])) return value;

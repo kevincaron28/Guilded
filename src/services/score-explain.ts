@@ -1,4 +1,4 @@
-import { missedBosses } from "./dungeon-boss-scoring.js";
+import { earlyBossNames, earlyBossTime, missedBosses } from "./dungeon-boss-scoring.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { curveExponent, timeRating } from "./dungeon-rating.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
@@ -49,19 +49,26 @@ export function paceNote(t: T, pace: RunPace, durationSec: number): string {
 export function scoreNotes(t: T, run: Pick<ScoreRun, "durationSec" | "instanceId" | "evidence">, basis: ScoreBasis): string[] {
   const { bosses } = basis;
   const skipped = bosses ? Math.max(0, bosses.total - bosses.killed) : 0;
-  const names = skipped ? missedBosses(run.instanceId, run.evidence?.encounters) : null;
+  const early = bosses?.early?.length ? earlyBossNames(run.instanceId, run.evidence?.encounters) : [];
+  const names = skipped ? missedBosses(run.instanceId, run.evidence?.encounters)?.filter((name) => !early.includes(name)) : null;
+  const addedSec = basis.countedSec - run.durationSec, earlySec = addedSec > 0 ? earlyBossTime(basis.targetSec, bosses) : 0, skipSec = addedSec - earlySec;
   const who = names?.length && names.length <= 3 ? ` (${names.join(", ")})` : "";
   const out: string[] = [];
-  if (skipped && basis.countedSec > run.durationSec) {
-    const added = formatDuration(basis.countedSec - run.durationSec);
+  if (early.length) {
+    const one = early.length === 1, list = early.join(", "), took = earlySec ? formatDuration(earlySec) : null;
+    out.push(t(`${list} died in the run just before this one. ${one ? "It counts" : "They count"} here${took ? `, with ${took} added for the fight${one ? "" : "s"}` : `, and the target leaves ${one ? "its" : "their"} part out`}.`,
+      `${list} : ${one ? "tué" : "tués"} dans l'essai juste avant. ${one ? "Il compte" : "Ils comptent"} ici${took ? `, avec ${took} de plus pour ${one ? "ce combat" : "ces combats"}` : `, et la cible ne compte pas ${one ? "sa" : "leur"} part`}.`));
+  }
+  if (skipped && skipSec > 0) {
+    const added = formatDuration(skipSec);
     out.push(t(`${skipped} skipped ${skipped === 1 ? "boss" : "bosses"}${who} ${skipped === 1 ? "adds" : "add"} ${added}, so this run counts as ${formatDuration(basis.countedSec)}.`,
       `${skipped} boss ${skipped === 1 ? "sauté" : "sautés"}${who} ${skipped === 1 ? "ajoute" : "ajoutent"} ${added} : l'essai compte comme ${formatDuration(basis.countedSec)}.`));
   }
   if (basis.targetSec !== basis.routeTargetSec) {
-    const matched = skipped > 0 && basis.countedSec === run.durationSec;
+    const matched = skipped > 0 && skipSec === 0;
     out.push(t(`This run's target was ${formatDuration(basis.targetSec)}: the dungeon's ${formatDuration(basis.routeTargetSec)}, adjusted for ${matched ? `the ${bosses!.killed} of ${bosses!.total} bosses killed and the group's levels` : "the group's levels"}.`,
       `La cible de cet essai était ${formatDuration(basis.targetSec)} : celle du donjon (${formatDuration(basis.routeTargetSec)}), ajustée selon ${matched ? `les ${bosses!.killed} boss tués sur ${bosses!.total} et les niveaux du groupe` : "les niveaux du groupe"}.`));
-  } else if (skipped && basis.countedSec === run.durationSec) {
+  } else if (skipped && skipSec === 0) {
     out.push(t(`${bosses!.killed} of ${bosses!.total} bosses killed${who ? `, without${who.replace(/[()]/g, "")}` : ""}: that lowers the score.`, `${bosses!.killed} boss tués sur ${bosses!.total}${who ? `, sans${who.replace(/[()]/g, "")}` : ""} : cela baisse le score.`));
   }
   if (basis.penaltyPercent) out.push(t(`Someone was above the dungeon's levels: ${basis.penaltyPercent}% off the score.`, `Quelqu'un était au-dessus des niveaux du donjon : ${basis.penaltyPercent} % de moins sur le score.`));

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearGuildMembershipCache } from "../src/services/guild-participants.js";
+import { bossTally } from "../src/services/dungeon-boss-scoring.js";
 import { importDungeonRuns, medianMeterSec } from "../src/services/dungeon-import.js";
 import * as ratingService from "../src/services/dungeon-rating.js";
 import { bestEightBetaRules } from "../src/services/dungeon-beta-preset.js";
@@ -370,6 +371,22 @@ describe("importDungeonRuns", () => {
     const last = start + 7200;
     const slower = await importDungeonRuns(tx, "g1", [run("rank-c", { startedAt: last, endedAt: last + 1800 })], characters, "officer", null, now);
     expect(slower.results[0]).toMatchObject({ guildRecord: false, guildRank: { rank: 3, of: 3 } });
+  });
+
+  it("shows a boss killed in the run just before on the second part's card, and stores each run as it was sent", async () => {
+    const spy = vi.spyOn(ratingService, "dungeonRating").mockResolvedValue([]);
+    try {
+      const { tx, runs } = fakeTx();
+      const go = async (id: string, offset: number, kills: number[]) => (await importDungeonRuns(tx, "g1", [run(id, { instanceId: 329, name: "Stratholme", difficultyId: 0, startedAt: start + offset, endedAt: start + offset + 1800,
+        encounters: kills.map((boss, i) => ({ id: boss, name: `Boss ${boss}`, startedAt: start + offset + 60 + i * 200, at: start + offset + 180 + i * 200, success: true })) })], characters, "officer", null, now)).results[0]!;
+      const main = await go("main", 0, [482, 474, 475, 472, 476, 477, 478]), service = await go("service", 2100, [479, 480, 481, 483, 484]);
+      expect(bossTally(329, main.encounters)).toEqual({ killed: 6, total: 6 });
+      expect(bossTally(329, service.encounters)).toEqual({ killed: 6, total: 6, early: [180] });
+      expect(service.durationSec).toBe(1800);
+      expect((runs[1]!.competitionData!["encounters"] as unknown[])).toHaveLength(5);
+      // The same side alone, hours later, shows what it killed.
+      expect(bossTally(329, (await go("alone", 20_000, [479, 480, 481, 483, 484])).encounters)).toEqual({ killed: 5, total: 6 });
+    } finally { spy.mockRestore(); }
   });
 
   it("judges a run that skipped a boss among quick runs only, from Season 3 on", async () => {

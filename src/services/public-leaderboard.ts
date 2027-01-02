@@ -8,6 +8,7 @@ import { integrityRole, readDungeonIntegrity, readPlayerIntegrity } from "./dung
 import { characterKey } from "../../companion/character-identity.mjs";
 import { displayCharacterName } from "./character-display.js";
 import { normalizeLeaderRuns } from "./public-run-merge.js";
+import { looksAround, publicPart, publicWithEarlyBosses, VISIT_REACH_SEC } from "./early-bosses.js";
 import { oneRowFrom, onRealm, realmSpellings } from "./one-row.js";
 import { challengeClock, readChallenge } from "./challenge-evidence.js";
 import { DEFAULT_DUNGEON_BRACKETS, routeTargetAt } from "./dungeon-november-rules.js";
@@ -655,14 +656,32 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
     return joined.from;
   };
   // Every matching run, a page at a time: scores need each character's whole history.
-  async function every(where: Prisma.PublicRunWhereInput): Promise<LeaderRun[]> {
+  const stored = async (where: Prisma.PublicRunWhereInput): Promise<LeaderRun[]> => {
     const runs: LeaderRun[] = [];
     for (let cursor: string | null = null; ;) {
       const page: PublicRunRow[] = await database.publicRun.findMany({ where: { ...where, gameEdition: currentEdition() }, orderBy: { id: "asc" }, take: 5_000, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: PUBLIC_RUN_SELECT });
       runs.push(...page.map(leaderRun));
-      if (page.length < 5_000) return readable(normalizeLeaderRuns(runs, await joinFrom()));
+      if (page.length < 5_000) return normalizeLeaderRuns(runs, await joinFrom());
       cursor = page[page.length - 1]!.id;
     }
+  };
+  /** A boss killed early counts for its own part (early-bosses.ts), also when the run it died in is outside what was asked for. */
+  async function every(where: Prisma.PublicRunWhereInput): Promise<LeaderRun[]> {
+    const runs = await stored(where);
+    const ended = where.endedAt as { gte?: Date; lt?: Date; lte?: Date } | undefined;
+    // What the question itself already covers: every run from `from` up to `to`, or only a picked list.
+    const picked = !!(where.id || where.players || where.uploads), until = (ended?.lt ?? ended?.lte)?.getTime();
+    const from = picked ? Infinity : ended?.gte?.getTime() ?? -Infinity, to = picked ? -Infinity : until === undefined || until >= Date.now() ? Infinity : until;
+    const reach = VISIT_REACH_SEC * 1000;
+    const around = runs.flatMap((run) => {
+      const { back, ahead } = looksAround(publicPart(run));
+      const end = run.endedAt.getTime(), first = end - run.durationSec * 1000 - reach, last = end + reach;
+      const gte = new Date(back && first < from ? first : end), lte = new Date(ahead && last > to ? last : end);
+      return gte < lte ? [{ instanceId: run.instanceId, endedAt: { gte, lte } }] : [];
+    });
+    const have = new Set(runs.flatMap((run) => [run.runId, ...(run.mergedIds ?? [])]));
+    const others = around.length ? (await stored({ status: "ACCEPTED", OR: around.slice(0, 200) })).filter((run) => !have.has(run.runId)) : [];
+    return readable(publicWithEarlyBosses([...runs, ...others]).slice(0, runs.length));
   }
   // In-game guilds seen in public runs whose guild did not install Guilded ("ig:<slug>", docs/plans/PUBLIC_GUILD_DIRECTORY.md): the
   // guild's name as the uploaders' clients showed it, its realm and the characters seen in it. Read-only; rebuilt with the guild list.

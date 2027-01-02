@@ -15,10 +15,11 @@ export const BOSS_SCORING_V1 = { version: 1 as const };
 export const BOSS_SCORING_V2 = { version: 2 as const };
 /** Extra seconds one missed boss costs is SKIP_TIME_FACTOR x target / required bosses. */
 export const SKIP_TIME_FACTOR = 2;
-/** The time a run is rated on under boss scoring version 2: its own time plus the skip time. */
+/** The time a run is rated on under boss scoring version 2: its own time plus the skip time, and the time of bosses killed in the run before (earlyBossTime). */
 export function skipAdjustedSeconds(seconds: number, target: number, tally: BossTally | null | undefined): number {
-  if (!tally || tally.killed >= tally.total || tally.total <= 0) return seconds;
-  return seconds + SKIP_TIME_FACTOR * target * (tally.total - tally.killed) / tally.total;
+  if (!tally || tally.total <= 0) return seconds;
+  const own = seconds + earlyBossTime(target, tally);
+  return tally.killed >= tally.total ? own : own + SKIP_TIME_FACTOR * target * (tally.total - tally.killed) / tally.total;
 }
 /**
  * Version 3 (Season 3; Kevin, 26 December 2026: "not to penalise skips"): a run is rated against a target that matches the bosses it
@@ -50,7 +51,23 @@ export function matchedTarget(target: number, run: { key: string; tally: BossTal
 /** The score of a full clear exactly on target (`200 x target / time` at time = target). */
 export const ON_TARGET_POINTS = 200;
 
-export interface BossTally { killed: number; total: number }
+/**
+ * `early` (absent for nearly every run): of the bosses in `killed`, those the group killed in the run just before, on a map with several parts
+ * (early-bosses.ts), each with the seconds it took there. They count as killed; this run's own clock never saw them.
+ */
+export interface BossTally { killed: number; total: number; early?: readonly (number | null)[] }
+/** The bosses killed on the run's own clock: what a time is measured against, and what a speed record or a matching target goes by. */
+export const clockTally = ({ killed, total, early }: BossTally): { killed: number; total: number } => ({ killed: killed - (early?.length ?? 0), total });
+/**
+ * What early bosses add to a run's time under boss rule 2: the time each one took in the run before, at least half a boss's part of the target
+ * (what leaving one boss out saves, SKIP_TARGET_SHARE) and at most what skipping it would add. So nobody gains by killing bosses early,
+ * and a boss killed early never costs more than a boss left alive.
+ */
+export function earlyBossTime(target: number, tally: BossTally | null | undefined): number {
+  if (!tally?.early?.length || tally.total <= 0) return 0;
+  const part = target / tally.total;
+  return Math.round(tally.early.reduce<number>((sum, sec) => sum + Math.min(SKIP_TIME_FACTOR * part, Math.max(SKIP_TARGET_SHARE * part, sec ?? 0)), 0));
+}
 
 /**
  * How many boss kills an addon up to 10.5.0 sends of a run it carries for a player without a companion (Carry.lua). Scholomance has 15 bosses and
@@ -67,18 +84,21 @@ export const CARRIED_KILL_LIMIT = 12;
  */
 export function bossTally(instanceId: number, encounters: unknown): BossTally | null {
   const read = readBosses(instanceId, encounters);
-  return read && { killed: read.killed, total: read.total };
+  return read && { killed: read.killed, total: read.total, ...(read.early ? { early: read.early } : {}) };
 }
-/** The required bosses this run left alive, by name: empty for a full clear, null when they cannot be named (no tally, or a kill the list does not know). */
+/** The bosses of this run that died in the run just before it, by name (early-bosses.ts). */
+export const earlyBossNames = (instanceId: number, encounters: unknown): string[] => !Array.isArray(encounters) ? []
+  : routesOfInstance(instanceId).flatMap((route) => route.bosses).filter((boss) => encounters.some((e) => e && typeof e === "object" && "early" in e && isBoss(boss, e))).map((boss) => boss.name);
+/** The required bosses not killed on this run's own clock, by name: empty for a full clear, null when they cannot be named (no tally, or a kill the list does not know). */
 export function missedBosses(instanceId: number, encounters: unknown): string[] | null {
   return readBosses(instanceId, encounters)?.missed ?? null;
 }
 function readBosses(instanceId: number, encounters: unknown): (BossTally & { missed: string[] | null }) | null {
   const routes = routesOfInstance(instanceId);
   if (!routes.length || !Array.isArray(encounters)) return null;
-  const events = encounters.filter((raw): raw is { id?: unknown; name?: unknown; kind?: unknown; success?: unknown } => !!raw && typeof raw === "object");
+  const events = encounters.filter((raw): raw is { id?: unknown; name?: unknown; kind?: unknown; success?: unknown; early?: number | null; otherPart?: string } => !!raw && typeof raw === "object");
   if (!events.length) return null;
-  const kills = events.filter((e) => e.success === true && e.kind !== "npc");
+  const kills = events.filter((e) => e.success === true && e.kind !== "npc" && e.early === undefined);
   const route = routes.length === 1 ? routes[0]! : (() => {
     const wings = routes.filter((r) => r.bosses.some((boss) => boss.final && kills.some((e) => isBoss(boss, e))));
     return wings.length === 1 ? wings[0]! : null;
@@ -90,12 +110,18 @@ function readBosses(instanceId: number, encounters: unknown): (BossTally & { mis
   const matched = required.length - missed.length;
   // A finished run always has its final boss's kill. Without it, a list as long as an older addon sends was cut there: nothing is known of the rest.
   if (missed.length && kills.length >= CARRIED_KILL_LIMIT && !route.bosses.some((boss) => boss.final && kills.some((e) => isBoss(boss, e)))) return null;
-  if (!route.unverified) return { killed: matched, total: required.length, missed };
+  // Bosses of this part that died in the run just before it count here; a boss of another part that counts there is not one of this run's.
+  const early = required.filter((boss) => missed.includes(boss.name)).flatMap((boss) => events.filter((e) => e.early !== undefined && isBoss(boss, e)).slice(0, 1).map((e) => e.early ?? null));
+  const withEarly = (killed: number) => {
+    const counted = [...early].sort((a, b) => (b ?? 0) - (a ?? 0)).slice(0, required.length - killed);
+    return { killed: killed + counted.length, total: required.length, ...(counted.length ? { early: counted } : {}) };
+  };
+  if (!route.unverified) return { ...withEarly(matched), missed };
   // An unverified list (Season 2 endgame, no Forever ids yet): a kill that matches no boss of the list is a boss we cannot name (a French
   // client, a renamed boss), and counts toward the required ones. Each distinct unknown kill counts once; never above the total.
-  const unknown = new Set(kills.filter((e) => !route.bosses.some((boss) => isBoss(boss, e)))
+  const unknown = new Set(kills.filter((e) => e.otherPart === undefined && !route.bosses.some((boss) => isBoss(boss, e)))
     .map((e) => typeof e.id === "number" ? `#${e.id}` : `n:${String(e.name ?? "").toLowerCase()}`)).size;
-  return { killed: Math.min(required.length, matched + unknown), total: required.length, missed: unknown ? null : missed };
+  return { ...withEarly(Math.min(required.length, matched + unknown)), missed: unknown ? null : missed };
 }
 
 /** The lowest score of a counted run (the shared floor of the rating). */

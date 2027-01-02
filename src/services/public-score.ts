@@ -5,7 +5,7 @@ import type { OfficialWindow } from "./official-seasons.js";
 import { weekWindow } from "./dungeon-periods.js";
 import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
 import type { ChallengeEvidence } from "./challenge-evidence.js";
-import { bossTally, skipAdjustedSeconds, type BossTally } from "./dungeon-boss-scoring.js";
+import { bossTally, clockTally, skipAdjustedSeconds, type BossTally } from "./dungeon-boss-scoring.js";
 import { wingBossName } from "./dungeon-bosses.js";
 import { sameDifficulty } from "./dungeon-difficulty.js";
 
@@ -43,7 +43,7 @@ export interface ScoreRun {
   /** Null on runs uploaded before 7.4. */
   evidence?: RunEvidence | null;
 }
-export interface RunScore { key: string; bracket: string; points: number; penaltyPercent: number; /** Bosses killed of the dungeon, when the season scores boss skips. */ bosses?: { killed: number; total: number } }
+export interface RunScore { key: string; bracket: string; points: number; penaltyPercent: number; /** Bosses killed of the dungeon, when the season scores boss skips. */ bosses?: BossTally }
 /** A run's score, or why it is unranked (still shown as activity, with its time). */
 export interface RunVerdict { score: RunScore | null; reason?: string }
 
@@ -154,7 +154,7 @@ export function scoreRun(run: ScoreRun, rules: BracketedRules = publicRules()): 
 export interface ScoreBasis {
   /** The target the run was rated against, and the dungeon's own one: they differ when levels (or, in a season that matches them, skipped bosses) moved it. */
   targetSec: number; routeTargetSec: number;
-  /** The time it was rated on: its own, plus what skipped bosses add under boss rule 2. */
+  /** The time it was rated on: its own, plus what skipped bosses, and bosses killed in the run before, add under boss rule 2. */
   countedSec: number;
   bosses: BossTally | null; penaltyPercent: number;
 }
@@ -169,11 +169,12 @@ export function scoreBasis(run: ScoreRun, rules: BracketedRules = publicRules())
 }
 
 /**
- * Whether the run killed every required boss of its dungeon. True when the bot cannot tell (no boss list for the dungeon, no
+ * Whether the run killed every required boss of its dungeon on its own clock (a boss killed in the run just before counts for the score, but
+ * the time without it is no record). True when the bot cannot tell (no boss list for the dungeon, no
  * encounters, an unknown Scarlet wing): only a run known to have skipped bosses is not a full clear. Display only: scores are unchanged.
  */
 export function fullClear(run: Pick<ScoreRun, "instanceId" | "evidence">): boolean {
-  const tally = bossTally(run.instanceId, run.evidence?.encounters);
+  const all = bossTally(run.instanceId, run.evidence?.encounters), tally = all && clockTally(all);
   return !tally || tally.killed >= tally.total;
 }
 

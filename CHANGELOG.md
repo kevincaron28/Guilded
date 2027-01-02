@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.5.1 — prepared 1 January 2027
+
+A small release for the companion. No migration. Release notes: docs/V10_5_1_RELEASE_NOTES.md. Checks: docs/V10_5_1_RELEASE_ACCEPTANCE.md.
+
+Companion: when the bot was removed from a Discord server, it says so with the server's name, stops retrying, and starts again by itself when the bot is back. Other servers keep syncing (#2179).
+
+Addon: a run carried for a player without a companion holds up to 24 boss kills instead of 12 (#2182).
+
+Bot, live since 2 January (bad76c7d): a clear answer for companions of a server it left (#2179), scores fair to long clears, difficulty 1 and realm spellings (#2182), the run picture's target (#2178) and design (#2176), and one sentence on role grades (#2180).
+
+Store: a new companion build is needed (10.5.1.0).
+
 ## 10.5.0 — 1 January 2027
 
 Fixes from the in-game test of 1 January with two accounts, and what was merged since 10.4.0. Migrations: 20270517090000_open_raids_leaders_only, 20270518090000_raid_planned_end and 20270519120000_role_grade_class. Each adds one column; the live bot already has them (322d1924 and later). Release notes: docs/V10_5_0_RELEASE_NOTES.md. Checks: docs/V10_5_0_RELEASE_ACCEPTANCE.md.

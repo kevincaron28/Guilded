@@ -50,6 +50,7 @@ import { editionHref } from "../../site/nav.mjs";
 import type { WebContext, WebKit, WebResponse, WebRoute } from "./web-app.js";
 import { classColor, scoreCardResponse, type CardRow, type CardStat } from "./score-card.js";
 import { runPageCard } from "./run-page-card.js";
+import { difficultyIds } from "./dungeon-difficulty.js";
 import { currentEdition, withEdition } from "./edition-context.js";
 import { gameEditionOf } from "./game-edition.js";
 import { factionOfRace, majorityFaction } from "../../companion/race-faction.mjs";
@@ -802,7 +803,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       if (!row) return null;
       // Read it with the copies of the same clear around it, so every link to any copy shows the one merged run.
       const near = 600_000;
-      const around = await every({ status: "ACCEPTED", instanceId: row.instanceId, difficultyId: row.difficultyId,
+      const around = await every({ status: "ACCEPTED", instanceId: row.instanceId, difficultyId: { in: difficultyIds(row.difficultyId) },
         endedAt: { gte: new Date(row.endedAt.getTime() - near), lte: new Date(row.endedAt.getTime() + near) } });
       return around.find((run) => run.runId === id || run.mergedIds?.includes(id)) ?? (await readable([leaderRun(row)]))[0]!;
     },

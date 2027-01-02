@@ -1072,6 +1072,32 @@ describe.each<Kind>(["guilded", "standalone"])("own dungeon runs carry a presenc
     expect(known).toBeGreaterThan(0);
   });
 
+  // Scholomance has 15 bosses and Blackrock Depths 22: a list cut at 12 lost the last one, and the bot read the run as bosses skipped.
+  const withKills = (id: string, count: number, native = "true") => `; do local r = ${runs}[${JSON.stringify(id)}]; r.encounters = {}
+      for i = 1, ${count} do r.encounters[i] = { id = 2700 + i, success = true, at = r.startedAt + i * 50, source = (${native}) and "native" or nil } end end`;
+  it("sends every boss of a long dungeon, says once that the game reported them all, and still fits with the players' presence", () => {
+    const player = client(kind, "Aye"), id = "QG-20261114-153000-Aye";
+    player.run(proofRun(id, { spans: 64, spanLen: 10, gap: 10, names: ["Aaaaaaaaaaaa", "Bbbbbbbbbbbb", "Cccccccccccc", "Dddddddddddd", "Aye"] }) + withKills(id, 22));
+    const data = record(player)!;
+    expect(data["ev"]!.split(",")).toHaveLength(22);
+    expect(data["ev"]!.split(",").at(-1)).toBe(`2722:${Number(data["st"]) + 1100}`);
+    expect(data["ns"]).toBe("all");
+    expect(data["q5"]).toBeDefined();
+    expect(encodedSize(player)).toBeLessThanOrEqual(1750);
+    expect(jsonSize(player)).toBeLessThanOrEqual(2048);
+  });
+  it("keeps the last kill when a run has even more of them, and lists the game's own kills when only some are", () => {
+    const player = client(kind, "Aye"), id = "QG-20261114-153000-Aye";
+    player.run(proofRun(id) + withKills(id, 30));
+    const long = record(player)!["ev"]!.split(",");
+    expect(long).toHaveLength(24);
+    expect(long.at(-1)).toMatch(/^2730:/);
+    player.run(proofRun(id) + withKills(id, 15, "i > 13"));
+    const data = record(player)!;
+    expect(data["ev"]!.split(",")).toHaveLength(15);
+    expect(data["ns"]!.split(",").map((kill) => kill.split(":")[0])).toEqual(["2714", "2715"]);
+  });
+
   it("a realistic five-player run with proof is far below the limit", () => {
     const player = client(kind, "Aye");
     player.run(proofRun("QG-20261114-153000-Aye", { spans: 3, spanLen: 400, names: ["Aaaaaaaaaaaa", "Bbbbbbbbbbbb", "Cccccccccccc", "Dddddddddddd", "Aye"] }));

@@ -27,6 +27,8 @@ const RANKINGS_DELAYED = "Upload OK · rankings delayed. They refresh by themsel
 function companionHealth({ setupProblems = 0, state = {} } = {}) {
   if (setupProblems > 0) return { level: "setup", text: "Setup needed" };
   if (!state.running) return { level: "error", text: "Not running" };
+  // The bot was removed from the Discord server: for whoever manages that server, not for the member (amber, never red).
+  if (state.leftServer?.server) return { level: "setup", text: `Guilded is no longer in the Discord server ${state.leftServer.server}.` };
   const upload = state.uploadError, standings = state.standingsError;
   if (upload || standings) {
     const member = [upload, standings].filter((text) => text && !isServerSide(text));
@@ -42,7 +44,7 @@ function companionHealth({ setupProblems = 0, state = {} } = {}) {
 
 // The red "!" on the tray and taskbar is for problems the member can fix. Guilded's own outages
 // stay in the Problems list, without turning the badge red.
-const SERVER_PROBLEMS = new Set(["bot-unreachable"]);
+const SERVER_PROBLEMS = new Set(["bot-unreachable", "bot-left-server"]);
 function memberProblems(problems = []) {
   return problems.filter((problem) => !SERVER_PROBLEMS.has(problem?.id));
 }

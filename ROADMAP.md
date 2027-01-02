@@ -25,6 +25,7 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 | The hosted bot on a brand new server (OM6), a Battle.net sign-in test, top.gg and discordbotlist | Not started | Kevin's accounts | |
 | The bot role above the honor roles | Not done | Kevin, in Discord | Drag it up in Server settings, Roles |
 | High Guard server | The bot seems to have been removed on 1 January | Kevin | Look in that server; invite the bot again if he wants it there |
+| "Guilded is no longer in this server": a clear message in the companion, no more endless retries | Built, a draft (branch `claude/companion-left-server`) | Kevin's yes: merge, then the bot update, then the next companion release | The bot update alone calms today's companions; the message comes with the companion release (docs/COMPAT_POLICY.md) |
 
 ## Current stage — 1 January 2027
 

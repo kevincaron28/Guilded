@@ -1,3 +1,4 @@
+import { LEFT_SERVER_HEADERS, throwIfLeft } from "./left-server.mjs";
 import { cleanRunCards } from "./run-cards.mjs";
 import { standingsToLua, linkedAsLua, linkedMapLua, linkedMapKey, ownProfileMatcher } from "./standings-format.mjs";
 export { standingsToLua } from "./standings-format.mjs";
@@ -95,7 +96,7 @@ export async function writeStandings(config, signal, options = {}) {
   if (!path) throw new Error("Could not find the AddOns folder from watchFile; set standingsFile in companion.config.json.");
   const url = new URL("/api/v1/standings", config.uploadUrl);
   url.searchParams.set("guild", config.guildDiscordId);
-  const headers = { ...credentialHeaders(config) };
+  const headers = { ...credentialHeaders(config), ...LEFT_SERVER_HEADERS };
   // This PC's characters, read before asking (an error is raised where it always was, after the answer). 9.4.7: the dungeon board
   // is shaped by them, so when they change (a character played here for the first time) the file is written again even though the
   // bot's answer did not change: the ETag is not sent and the full answer comes back. `options.namesKey`: the set the last write used.
@@ -111,6 +112,7 @@ export async function writeStandings(config, signal, options = {}) {
   const { response, body } = await requestJson(url, { headers }, signal, options.waitSeconds ? (options.waitSeconds + 20) * 1000 : undefined);
   const etag = response.headers?.get?.("etag") ?? null;
   if (response.status === 304) return { notModified: true, etag: etag ?? sendEtag ?? null, path, namesKey };
+  throwIfLeft(response, body);
   if (!response.ok) {
     // A reverse proxy can return an empty or HTML error while the bot restarts.
     const detail = typeof body?.error === "string" && body.error.trim() ? body.error

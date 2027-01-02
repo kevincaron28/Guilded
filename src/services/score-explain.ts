@@ -22,12 +22,24 @@ export function scoreScale(t: T, points: number): string {
     + `<span class="mid">${t("200 = on target", "200 = sur la cible")}</span><span class="lo">50</span><span class="hi">400</span></div>`;
 }
 
+/** What a run's page and its picture both show of its pace: the target it was scored against, the time it counted as and the gap between them. */
+export type RunPace = Pick<ScoreBasis, "targetSec" | "countedSec">;
+/** Seconds under (positive) or over the target, from the figures the score used. */
+export const paceGap = (pace: RunPace): number => pace.targetSec - pace.countedSec;
+
 /** "28:06 faster than the target", "3:10 slower than the target" or "Right on the target", from the time and target the score used. */
-export function paceWords(t: T, basis: Pick<ScoreBasis, "targetSec" | "countedSec">): string {
-  const diff = basis.targetSec - basis.countedSec;
+export function paceWords(t: T, basis: RunPace): string {
+  const diff = paceGap(basis);
   if (diff === 0) return t("Right on the target", "Pile sur la cible");
   const gap = formatDuration(Math.abs(diff));
   return diff > 0 ? t(`${gap} faster than the target`, `${gap} plus vite que la cible`) : t(`${gap} slower than the target`, `${gap} plus lent que la cible`);
+}
+
+/** The same on the run's picture, beside its time: "Target 36:43 · 0:48 slower". A run that skipped bosses counts as longer, so that time is named beside the real one, never in its place: the figures always add up. */
+export function paceNote(t: T, pace: RunPace, durationSec: number): string {
+  const diff = paceGap(pace), target = formatDuration(pace.targetSec), gap = formatDuration(Math.abs(diff));
+  const counted = pace.countedSec === durationSec ? [] : [t(`counts as ${formatDuration(pace.countedSec)}`, `compte comme ${formatDuration(pace.countedSec)}`)];
+  return [t(`Target ${target}`, `Cible ${target}`), ...counted, diff === 0 ? t("right on it", "pile dessus") : diff > 0 ? t(`${gap} faster`, `${gap} plus vite`) : t(`${gap} slower`, `${gap} plus lent`)].join(" · ");
 }
 
 /**

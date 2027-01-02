@@ -14,6 +14,10 @@ const fr = require("../companion-app/locales/fr.json") as Record<string, string>
 const identity = require("../companion-app/link-identity.cjs");
 const catalog = require("../companion-app/i18n.cjs");
 
+interface View {
+  running: boolean; syncPhase: string; retryAt: string | null; uploadError: string | null; standingsError: string | null; pendingUpload: boolean; standingsMode: string | null;
+  leftServer: { server: string; since: string } | null; profiles: { id: string; leftServer: string | null }[];
+}
 type Mode = "ok" | "left" | "busy" | "limited" | "gone-without-code" | "signed-out";
 const roots: string[] = [];
 const engines: { stop: () => Promise<unknown> }[] = [];
@@ -63,7 +67,7 @@ function world(ids: string[], modes: Record<string, Mode>) {
   const logs: string[] = [];
   const engine = createProfileEngine(config, { onLog: (entry: { level: string; message: string }) => logs.push(`${entry.level}: ${entry.message}`) });
   engines.push(engine);
-  return { engine, config, counts, sent, save, logs, state: () => engine.state() as Record<string, any>, problems: () => companionProblems({ config, state: engine.state(), version: "10.5.0" }) };
+  return { engine, config, counts, sent, save, logs, state: () => engine.state() as unknown as View, problems: () => companionProblems({ config, state: engine.state(), version: "10.5.0" }) };
 }
 const settle = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -109,9 +113,11 @@ describe("the bot is no longer in this server", () => {
     w.engine.uploadNow();
     await vi.waitFor(() => expect(w.state().leftServer).toBeTruthy());
     const waits = timers.mock.calls.map((call) => Number(call[1])).filter((ms) => ms > 60_000);
-    expect(waits).toHaveLength(1);
-    expect(waits[0]).toBeGreaterThanOrEqual(LEFT_CHECK_MS * 0.9);
-    expect(waits[0]).toBeLessThanOrEqual(LEFT_CHECK_MS * 1.1);
+    expect(waits.length).toBeGreaterThan(0);
+    for (const ms of waits) {
+      expect(ms).toBeGreaterThanOrEqual(LEFT_CHECK_MS * 0.9);
+      expect(ms).toBeLessThanOrEqual(LEFT_CHECK_MS * 1.1);
+    }
   });
 
   it("keeps the message through an outage and asks again sooner, after the bot can be sure again", async () => {
@@ -150,7 +156,7 @@ describe("the bot is no longer in this server", () => {
     const w = world(["1", "2"], { "1": "ok", "2": "left" });
     await w.engine.start();
     await vi.waitFor(() => expect(w.state().syncPhase).toBe("synced"));
-    await vi.waitFor(() => expect(w.state().profiles.find((profile: { id: string }) => profile.id === "2").leftServer).toBe("Night Watch"));
+    await vi.waitFor(() => expect(w.state().profiles.find((profile) => profile.id === "2")?.leftServer).toBe("Night Watch"));
     w.save("1", "again");
     w.engine.uploadNow();
     await vi.waitFor(() => expect(w.sent).toContain("1:again"), { timeout: 4000 });

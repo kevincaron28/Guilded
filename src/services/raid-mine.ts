@@ -15,7 +15,7 @@ import { sameNamesFor, samePeopleOf, samePersonKey } from "./raid-same-person.js
 // differ, and a companion also uploads what guildmates did (guildmate-relay.ts), so who uploaded a run is not who owns a character.
 // Two friends look exactly like one player with two accounts. So nobody is matched here, and no one pair is ever pointed at:
 // the private answer a player already gets when they press a button on the raid post lists the raid's in-game answers of
-// characters linked to nobody, and only their own pick links one (the same link as /character link). No message is sent for it.
+// characters linked to nobody, and only their own pick links one (the same link as "Link a character" in /character list). No message is sent for it.
 // "None of these" is remembered per character, as "Not mine" is (a BLOCKED claim). No answer changes nothing.
 //
 // How often: a sign-up reply asks a player about each character once, ever (an ASKED claim, the same mark as character-ask.ts, so the
@@ -141,7 +141,7 @@ export type MineAnswer = { kind: "none"; names: string[] } | { kind: "gone" } | 
   | { kind: "linked"; character: { id: string; name: string; displayName: string | null }; raidIds: string[] };
 
 /**
- * The player's answer. Their pick links that one character, as /character link would; "None of these" records their no for each
+ * The player's answer. Their pick links that one character, as "Link a character" would; "None of these" records their no for each
  * character the menu they saw listed (`shown`: its option values), never for one that answered since. A name that is not on this raid's own list (an old menu, or a made-up value) links nothing.
  */
 export async function answerMine(database: PrismaClient, guildId: string, raidId: string, memberId: string, value: string, shown: readonly string[]): Promise<MineAnswer> {

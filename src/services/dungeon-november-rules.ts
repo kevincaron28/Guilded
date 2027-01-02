@@ -161,7 +161,7 @@ const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number()
 // every missed boss after the first takes `more` instead of `share` (without it, `share`). `skips` (optional): skips
 // that enough groups made to have a measured target of their own, as a part of the route's whole target (dungeon-boss-scoring.ts SkipPart).
 const skipPartSchema = z.object({ dungeonKey: z.string().refine(novemberDungeonKey), missed: z.array(z.string().trim().min(1).max(60)).min(1).max(30),
-  part: z.number().min(0.1).max(1), runs: z.number().int().min(1).max(10000) });
+  part: z.number().min(0.05).max(1), runs: z.number().int().min(1).max(10000), top: z.number().min(0.3).max(0.8).optional() });
 const bossScoringSchema = z.union([z.object({ version: z.union([z.literal(1), z.literal(2)]), since: z.string().datetime().optional() }),
   z.object({ version: z.literal(3), share: z.number().min(0).max(1), more: z.number().min(0).max(1).optional(), skips: z.array(skipPartSchema).max(200).optional(), since: z.string().datetime().optional() })]);
 // Softer score curve (12 Dec 2026 scoring review): points = 200 x (target / time) ^ exponent, still 50-400. Without it the exponent is 1.
@@ -169,6 +169,10 @@ const curveSchema = z.object({ version: z.literal(1), exponent: z.number().min(0
 // Review hold (12 Dec 2026 scoring review): a run faster than `share` of its target stays unranked ("Held for review") until an officer or
 // the owner approves it (DungeonRun/PublicRun.reviewedAt).
 const fastReviewSchema = z.object({ version: z.literal(1), share: z.number().min(0.1).max(0.9), since: z.string().datetime().optional() });
+// (Season 3) The time for 400 points, per dungeon (dungeon-score-times.ts): each route's 400 time as a part of its target, and the review hold on it.
+// Part of the season's rules from its first run: it is not one of the blocks a running season can revise (PATCH_KEYS).
+const topScoreSchema = z.object({ version: z.literal(1), share: z.number().min(0.3).max(0.8), hold: z.number().min(0.5).max(1),
+  routes: z.record(z.string().refine(novemberDungeonKey), z.object({ share: z.number().min(0.3).max(0.8), runs: z.number().int().min(0).max(100000) })) });
 export function createBracketedDungeonRules(input: unknown) {
   const parsed = z.object({ gameEdition: z.enum(GAME_EDITIONS).optional(), routes: z.array(bracketRouteSchema).max(100), brackets: z.array(bracketSchema).max(10),
     overlevelPenalty: penaltySchema.default({ ...DEFAULT_OVERLEVEL_PENALTY }),
@@ -178,6 +182,7 @@ export function createBracketedDungeonRules(input: unknown) {
     bossScoring: bossScoringSchema.optional(),
     curve: curveSchema.optional(),
     fastReview: fastReviewSchema.optional(),
+    topScore: topScoreSchema.optional(),
     // (Season 3, ROADMAP WS18) A player is one row whatever spelling of a realm that says nothing their runs were stored with (one-row.ts).
     onePlayer: z.literal(1).optional(),
     seasonWindow: z.object({ from: z.string().datetime(), to: z.string().datetime().nullable() }).optional(),
@@ -222,6 +227,7 @@ export function createBracketedDungeonRules(input: unknown) {
     ...(parsed.bossScoring ? { bossScoring: parsed.bossScoring } : {}),
     ...(parsed.curve ? { curve: parsed.curve } : {}),
     ...(parsed.fastReview ? { fastReview: parsed.fastReview } : {}),
+    ...(parsed.topScore ? { topScore: parsed.topScore } : {}),
     ...(parsed.onePlayer ? { onePlayer: parsed.onePlayer } : {}),
     ...(parsed.seasonWindow ? { seasonWindow: parsed.seasonWindow } : {}),
     minimumPresence: 0.8, automaticCompletionOnly: true, minimumScore: 50, maximumScore: 400,
@@ -299,6 +305,7 @@ function bracketedInput(r: BracketedRules): Record<string, unknown> {
     ...(r.bossScoring !== undefined ? { bossScoring: r.bossScoring } : {}),
     ...(r.curve !== undefined ? { curve: r.curve } : {}),
     ...(r.fastReview !== undefined ? { fastReview: r.fastReview } : {}),
+    ...(r.topScore !== undefined ? { topScore: r.topScore } : {}),
     ...(r.onePlayer !== undefined ? { onePlayer: r.onePlayer } : {}),
     ...(r.seasonWindow !== undefined ? { seasonWindow: r.seasonWindow } : {}),
     ...(r.provisional !== undefined ? { provisional: r.provisional } : {}), ...(r.recalibrations !== undefined ? { recalibrations: r.recalibrations } : {}) };

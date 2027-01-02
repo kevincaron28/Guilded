@@ -49,6 +49,14 @@ describe("guild-only dungeon scores", () => {
     expect(s.run('return tostring(NS.seasonDetails.parse(string.gsub(PAYLOAD,"1600","1800",1)) == nil)')).toBe("true");
     expect(s.run("return PARSED.profile.points")).toBe("1600");
   });
+  it("takes a run worth more than the plain ratio from a season with 400 times, and still refuses an impossible one", () => {
+    const s = setup();
+    const parsed = (points: number, seconds: number) => s.run(`return tostring(NS.seasonDetails.parse("S;s3;4;${points};1;1\\nC;1;Dungeon;2700;1;60;60\\nR;1;Dungeon;${points};0;${seconds};2700;ref;;1") ~= nil)`);
+    expect(parsed(300, 1890)).toBe("true");
+    expect(parsed(400, 1350)).toBe("true");
+    expect(parsed(400, 2600)).toBe("false");
+    expect(parsed(300, 2700)).toBe("false");
+  });
   it("shows only this character's recent runs without deleting another character's history", () => {
     const s = setup();
     s.run(`DB.dungeon={runs={a={name="Old",endedAt=10,players={Tester={}}},

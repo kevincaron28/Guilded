@@ -49,6 +49,19 @@ describe("the leaderboard upgrades on the phone", () => {
     expect(bossWords({ killed: 10, total: 10 }, "fr")).toBe("les 10 boss");
     expect(bossWords(runs.runs[1]!.bosses, "en")).toBeNull();
     expect(() => parseDungeonRuns({})).toThrow();
+    expect(runs).not.toHaveProperty("times");
+  });
+
+  it("reads the season titles and the time each score needs, and leaves them out for an older server", () => {
+    const runs = { season: "Season 3", instanceId: 289, runs: [], times: [{ points: 200, seconds: 2700 }, { points: 400, seconds: 1350, review: false }, { points: 1 }, "x"], timesEstimate: true };
+    expect(parseDungeonRuns(runs)).toMatchObject({ times: [{ points: 200, seconds: 2700 }, { points: 400, seconds: 1350 }], estimate: true });
+    expect(parseScoring({ formula: "x", titles: [{ key: "timetamer", name: "Timetamer", goals: [{ bracket: "Level 60", points: 1600 }] }, { key: "crown", name: "Guilded Crown", goals: [] }, {}] }).titles)
+      .toEqual([{ name: "Timetamer", goals: [{ bracket: "Level 60", points: 1600 }] }, { name: "Guilded Crown", goals: [] }]);
+    expect(parseScoring({ formula: "x" })).not.toHaveProperty("titles");
+    const rank = { key: "60", name: "Level 60", rank: 1, points: 1250, of: 40 };
+    const standing = (extra: object) => parseStanding({ season: "Season 3", player: { brackets: [{ ...rank, ...extra }], runs: [] } })!.brackets[0];
+    expect(standing({ title: { key: "deepwalker", name: "Deepwalker" }, nextTitle: { key: "timetamer", name: "Timetamer", points: 1600 } })).toEqual({ ...rank, title: "Deepwalker", nextTitle: { name: "Timetamer", points: 1600 } });
+    expect(standing({ title: null, nextTitle: null })).toEqual(rank);
   });
 
   it("asks for one dungeon, wing and season by name, and for nothing it was not given", () => {

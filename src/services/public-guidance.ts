@@ -70,7 +70,7 @@ export function scenarioAt(base: PlanBase, key: string, durationSec: number, lev
   // eligibility by inserting a synthetic legacy run into the real scorer.
   // The same level window and level price as a real run (Season 2: the target moves 2% a level, no penalty).
   const level_ = levelScenario(base.rules, route.dungeonKey, level, base.now);
-  const routePoints = level_.fit === "ok" ? penalized(timeRating(durationSec, level_.targetSec, curveExponent(base.rules)), level_.penaltyPercent) : 0;
+  const routePoints = level_.fit === "ok" ? penalized(timeRating(durationSec, level_.targetSec, curveExponent(base.rules), level_.topShare), level_.penaltyPercent) : 0;
   const bests = new Map((base.before?.routes ?? []).map(r => [r.key, r.points]));
   if (routePoints > (bests.get(key) ?? 0)) bests.set(key, routePoints);
   const n = base.rules.brackets.find(b => b.key === base.bracket)?.bestCount ?? 0;

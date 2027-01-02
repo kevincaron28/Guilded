@@ -331,6 +331,18 @@ describe("leaderboard and personal pages", () => {
       { number: 1, name: "Season 1", start: new Date("2026-11-04T23:00:00Z"), end: season2Start },
       { number: 2, name: "Season 2", start: season2Start, end: null, rules: snapshotRules(stored(), NOW) }
     ];
+    it("shows each dungeon's times for 200, 300 and 400 points in a season that has them, the uncertain ones marked", async () => {
+      const start = new Date("2027-01-27T23:00:00Z"), third = season2Proposal(stored(), [], start, "current-v1", SCORING_V2).rules;
+      const windows: OfficialWindow[] = [...scheduled().slice(0, 1), { ...scheduled()[1]!, end: start }, { number: 3, name: "Season 3", start, end: null, rules: snapshotRules(third, NOW) }];
+      const { request } = setup([], false, windows, new Date("2027-01-28T12:00:00Z"));
+      const page = (await request("GET", "/leaderboards/scoring/")).body;
+      for (const text of ["<th class=\"num\">400</th>", "times for 200, 300 and 400 points", "* Provisional: fewer than 20 full clears", "1 group in 100"]) expect(page).toContain(text);
+      expect(page).toMatch(/Scholomance<\/td><td>60<\/td><td class="num">[\d:]+<\/td><td class="num">[\d:]+<\/td><td class="num">[\d:]+\*<\/td>/);
+      expect((await request("GET", "/leaderboards/scoring/?lang=fr")).body).toContain("* Provisoire : moins de 20 parcours complets");
+      const second = (await setup([], false, scheduled(), new Date("2026-12-10T12:00:00Z")).request("GET", "/leaderboards/scoring/")).body;
+      expect(second).not.toContain("Provisional: fewer");
+      expect(second).not.toContain(">400</th>");
+    });
     it("announces Season 2 before it is scheduled without stating its rules", async () => {
       const { request } = setup();
       for (const path of ["/leaderboards/", "/leaderboards/dungeons/", "/leaderboards/scoring/"]) expect((await request("GET", path)).body).toContain("Season 2 starts 9 December");

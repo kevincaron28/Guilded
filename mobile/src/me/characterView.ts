@@ -58,6 +58,7 @@ export function websiteSearchUrl(name: string): string | null {
 
 export const CHAR_WORDS = {
   score: { en: "DUNGEON SCORE", fr: "SCORE DE DONJON" },
+  seasonTitle: { en: "SEASON TITLE", fr: "TITRE DE SAISON" }, nextTitle: { en: "{name} at {goal}: {n} to go", fr: "{name} à {goal} : encore {n}" },
   counted: { en: "best {n} dungeons added up", fr: "{n} meilleurs donjons additionnés" }, counted1: { en: "1 dungeon counted so far", fr: "1 donjon compté pour l'instant" },
   next: { en: "Easiest next points", fr: "Prochains points les plus faciles" },
   top: { en: "Top {n}%", fr: "Top {n} %" },

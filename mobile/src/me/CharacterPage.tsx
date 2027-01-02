@@ -162,6 +162,9 @@ function ScoreCard({ lang, lead, next }: { lang: Lang; lead: BracketRank; next: 
       <View style={styles.countedLine}><Text style={[common.body, { flex: 1, marginTop: 0 }]}>{run.dungeon}</Text><Text style={styles.countedPoints}>{run.points}</Text></View>
       <View style={styles.barTrack}><View style={[styles.barFill, { width: `${Math.min(100, Math.round(run.points / 4))}%` }]} /></View>
     </View>)}
+    {lead.title || lead.nextTitle ? <View style={styles.title}><Text style={styles.eyebrow}>{cw(lang, "seasonTitle")}</Text>
+      {lead.title ? <Text style={styles.titleName}>{lead.title}</Text> : null}
+      {lead.nextTitle ? <Text style={common.muted}>{cw(lang, "nextTitle", { name: lead.nextTitle.name, goal: lead.nextTitle.points, n: lead.nextTitle.points - lead.points })}</Text> : null}</View> : null}
     {next ? <View style={styles.next}><Text style={styles.nextTitle}>{cw(lang, "next")}</Text><Text style={[common.body, { marginTop: 0 }]}>{next}</Text></View> : null}
   </Card>;
 }
@@ -171,6 +174,7 @@ const styles = StyleSheet.create({
   scoreTop: { flexDirection: "row", alignItems: "center", gap: 14 }, big: { color: colors.gold, fontSize: 44, fontWeight: "700", fontVariant: ["tabular-nums"] }, place: { color: colors.text, fontSize: 16, fontWeight: "700" },
   counted: { paddingVertical: 4 }, countedLine: { flexDirection: "row", alignItems: "center", gap: 12 }, countedPoints: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   next: { backgroundColor: "#2a2416", borderLeftWidth: 3, borderLeftColor: colors.gold, borderRadius: 6, padding: 12, gap: 4, marginTop: 6 }, nextTitle: { color: colors.gold, fontSize: 13, fontWeight: "700" },
+  title: { marginTop: 8, gap: 2 }, titleName: { color: colors.text, fontSize: 20, fontWeight: "700" },
   barTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, marginTop: 4, overflow: "hidden" },
   barFill: { height: 4, borderRadius: 2, backgroundColor: colors.gold },
   bestRow: { backgroundColor: "#2a2416", borderRadius: 8 }

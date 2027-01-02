@@ -100,8 +100,8 @@ points (typical 221 to 201) a month before it ends.
 
 ## Before 27 January
 
-1. Around 20 January: measure the share again with the runs of the month and check the required bosses
-   (`npx tsx scripts/season-rules-change.ts --kill-shares`). The shares are `SKIP_TARGET_SHARE` and `SKIP_TARGET_MORE`.
+1. Around 20 January: measure everything again with the runs of the month, in one run (`npx tsx scripts/season-rules-change.ts --next-season`;
+   steps in [SEASON3_400_TIMES_2027-01-01.md](SEASON3_400_TIMES_2027-01-01.md)). The shares are `SKIP_TARGET_SHARE` and `SKIP_TARGET_MORE`.
 2. Release the addon and the companion with this change first. An older addon rates a skip run on the whole target, a little high, on
    its own end-of-run card; the bot's score is always the real one.
 3. `/guilded-season season2-review`, then `/guilded-season season2-activate date:2027-01-27`. Never before this change is live.
@@ -111,7 +111,7 @@ points (typical 221 to 201) a month before it ends.
 A Dire Maul North tribute run leaves Captain Kromcrush alive on purpose. Once 8 runs by 3 groups (one time per group and day, the same
 evidence as a full clear target) left the same bosses of a route alive, their median is the target of that skip, in place of the shared
 share. It is stored as a part of the route's whole target (`bossScoring.skips`), so level differences and later corrections of the target
-still apply, and it stays between half the target and the whole target. Every other skip keeps the shared share. The bot measures these
+still apply, and it never goes above the whole target (since 1 January 2027 it may be far under half of it). Every other skip keeps the shared share. The bot measures these
 when the season is reviewed or activated, from the season that ends, and never carries them over. `season2-review` lists them. The addon's
 own end-of-run card still estimates with the shared share; the bot's score is the real one.
 

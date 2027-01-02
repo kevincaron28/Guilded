@@ -7,7 +7,9 @@ import type { Lang } from "../i18n";
 
 export interface CountedRun { runId: string; dungeon: string; points: number; durationSec: number }
 /** `counted`: the runs the score adds up, best first (asked for with detail=1; missing from an older server). */
-export interface BracketRank { key: string; name: string; rank: number; points: number; of: number; counted?: CountedRun[] }
+export interface BracketRank { key: string; name: string; rank: number; points: number; of: number; counted?: CountedRun[];
+  /** The season title held in this range, and the next one with its score (Season 3 on). */
+  title?: string; nextTitle?: { name: string; points: number } }
 export interface CharacterRun { runId?: string; dungeon: string; bracket: string | null; points: number | null; durationSec: number; endedAt: string }
 /** `next`: the easiest next points, in the website's own sentence; null when nothing can add any or the season is over. */
 export interface DungeonStanding { season: string; brackets: BracketRank[]; runs: CharacterRun[]; next?: string | null;
@@ -28,6 +30,7 @@ export function parseStanding(body: unknown): DungeonStanding | null {
   return {
     season: str(data.season) ?? "",
     brackets: arr(player.brackets).flatMap((raw) => { const b = obj(raw); return b && str(b.key) && num(b.rank) > 0 ? [{ key: str(b.key)!, name: str(b.name) ?? str(b.key)!, rank: num(b.rank), points: num(b.points), of: num(b.of),
+      ...(str(obj(b.title)?.name) ? { title: str(obj(b.title)!.name)! } : {}), ...(str(obj(b.nextTitle)?.name) ? { nextTitle: { name: str(obj(b.nextTitle)!.name)!, points: num(obj(b.nextTitle)!.points) } } : {}),
       ...(Array.isArray(b.counted) ? { counted: b.counted.flatMap((entry) => { const c = obj(entry); return c && str(c.dungeon) ? [{ runId: str(c.runId) ?? "", dungeon: str(c.dungeon)!, points: num(c.points), durationSec: num(c.durationSec) }] : []; }) } : {}) }] : []; }),
     runs: arr(player.runs).flatMap((raw) => { const r = obj(raw); return r && str(r.dungeon) && str(r.endedAt) ? [{ ...(str(r.runId) ? { runId: str(r.runId)! } : {}), dungeon: str(r.dungeon)!, bracket: str(r.bracket), points: typeof r.points === "number" ? r.points : null, durationSec: num(r.durationSec), endedAt: str(r.endedAt)! }] : []; }),
     ...("next" in player ? { next: str(player.next) } : {}),

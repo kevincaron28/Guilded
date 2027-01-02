@@ -1,3 +1,4 @@
+import { dungeonDifficulty } from "./dungeon-difficulty.js";
 import { characterId, characterScores, fullClear, scoreRun, type ScoreRow, type ScoreRun } from "./public-score.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 
@@ -40,7 +41,7 @@ export function recordsBroken(runs: ScoreRun[], since: Date, rules: BracketedRul
   for (const run of runs) {
     if (run.challenge || !scoreRun(run, rules) || !fullClear(run)) continue;
     // One record per dungeon and route or difficulty: different routes are different races.
-    const key = `${run.instanceId}|${run.routeKey ?? ""}|${run.difficultyId ?? ""}`;
+    const key = `${run.instanceId}|${run.routeKey ?? ""}|${dungeonDifficulty(run.difficultyId ?? 0)}`;
     const list = byDungeon.get(key) ?? [];
     list.push(run);
     byDungeon.set(key, list);

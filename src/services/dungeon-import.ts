@@ -1,3 +1,4 @@
+import { difficultyIds, sameDifficulty } from "./dungeon-difficulty.js";
 import { completeAtFinalBoss } from "./dungeon-recovery.js";
 import { recoverableFinalBoss } from "./dungeon-bosses.js";
 import { publicRules, readRuleSnapshot } from "./public-score.js";
@@ -348,12 +349,12 @@ async function sameRunAs(tx: Tx, guildId: string, run: DungeonRunInput, replacea
   if (!run.startedAt || !run.endedAt) return null;
   const start = run.startedAt, end = run.endedAt;
   const candidates = await tx.dungeonRun.findMany({
-    where: { guildId, instanceId: run.instanceId, difficultyId: run.difficultyId,
+    where: { guildId, instanceId: run.instanceId, difficultyId: { in: difficultyIds(run.difficultyId) },
       startedAt: { gte: new Date((start - 4 * 3600 - SAME_RUN_SLACK_SECONDS) * 1000), lte: new Date((end + SAME_RUN_SLACK_SECONDS) * 1000) } },
     include: { players: true }
   });
   const copies = candidates.filter((candidate) => {
-    if (!candidate.startedAt || candidate.difficultyId !== run.difficultyId) return false;
+    if (!candidate.startedAt || !sameDifficulty(candidate.difficultyId, run.difficultyId)) return false;
     // A run an officer removed stays removed: it takes in every later copy, also when it had been stored unfinished.
     if (replaceable ? !replaceableCopy(candidate) || candidate.runRef.startsWith("SIM-") !== run.id.startsWith("SIM-")
       : candidate.state !== "COMPLETED" && run.state === "COMPLETED" && !officerRemoved(candidate)) return false;

@@ -29,6 +29,8 @@ export function shortGamePath(file) {
 const line = (id, tone, text, detail = null, button = null) => ({ id, tone, text, detail, button });
 const has = (problems, id) => problems.find((problem) => problem.id === id) ?? null;
 
+const left = (problems) => has(problems, "bot-left-server");
+
 function wowLine({ config, problems, savedFile, setupAccounts = [] }) {
   if (setupAccounts.length) return line("wow", "warn", ["Found, with {0} accounts", setupAccounts.length], ["Choose yours above."]);
   const path = shortGamePath(config.watchFile);
@@ -59,6 +61,8 @@ function syncLine({ config, state, problems, setupAccounts = [] }) {
   if (setupAccounts.length) return line("sync", "warn", ["Waiting for you to choose your WoW account"], null);
   const offline = has(problems, "bot-unreachable");
   if (offline) return line("sync", "warn", [offline.data.offline ? "This PC is offline" : "Guilded's server is not answering"], ["Your data waits here and is sent as soon as it is back."], { action: "retry", label: "Try again" });
+  // The bot was removed from this server: paused, with one small request for who just invited it back.
+  if (left(problems)?.data.other === false) return line("sync", "warn", ["Paused until Guilded is back"], ["Your data waits on this PC."], { action: "check-server", label: "Check again" });
   if (has(problems, "upload-rejected")) return line("sync", "bad", ["Guilded refused the last sync"], null, { action: "problems", label: "See why" });
   if (has(problems, "sign-in-expired")) return line("sync", "warn", ["Waiting for you to sign in again"], null);
   if (has(problems, "saved-file-missing") || has(problems, "saved-file-not-updated")) {
@@ -130,6 +134,9 @@ function updateNoticeItem(notice, now) {
   return null;
 }
 
+const LEFT_THIS = "Someone who manages that server can invite the bot again. Syncing then starts again by itself; nothing was deleted.";
+const LEFT_OTHER = "Someone who manages that server can invite the bot again. Your other servers keep syncing.";
+
 function needsYou({ config, state, problems, savedFile, update, otherAccount, setupAccounts = [], updateNotice = null, now = Date.now() }) {
   const item = (id, tone, text, detail, buttons) => ({ id, tone, text, detail, buttons });
   const save = has(problems, "settings-not-saved");
@@ -161,6 +168,9 @@ function needsYou({ config, state, problems, savedFile, update, otherAccount, se
     if (outdated?.data.unfinished) return item("companion-update", "warn", ["The update did not finish."], ["Version {0}", outdated.data.latest ?? ""], [{ action: "install-update", label: "Try again" }]);
     return item("companion-update", "warn", ["A new version is out."], ["Version {0}", outdated?.data.latest ?? update?.version ?? ""], [{ action: outdated?.data.store ? "open-store" : "install-update", label: "Update" }]);
   }
+  // Last: it can stay for weeks, so it never hides something the member can do here.
+  const gone = left(problems);
+  if (gone) return item("bot-left-server", "warn", ["Guilded is no longer in the Discord server {0}.", gone.data.server], [gone.data.other ? LEFT_OTHER : LEFT_THIS], []);
   return null;
 }
 
@@ -187,7 +197,8 @@ export function mainStatus(input = {}) {
     lines,
     needsYou: needs,
     // The window opens by itself when something needs the member (redo plan §5, decision 3).
-    openWindow: Boolean(needs) || lines.some((entry) => entry.tone === "bad"),
+    // A server the bot left is shown once; the window does not open for it again at every start (main.cjs remembers it).
+    openWindow: Boolean(needs) && !(needs.id === "bot-left-server" && config.leftServerShown === left(problems)?.data.server) || lines.some((entry) => entry.tone === "bad"),
     tone: worst,
     syncNow: { enabled: (linked || device) && Boolean(config.watchFile) && state.syncPhase !== "uploading", busy: state.syncPhase === "uploading" }
   };
@@ -214,6 +225,7 @@ export function problemHelp(problem) {
     case "bot-unreachable": return data.offline
       ? help(["This PC is offline"], ["Check your internet connection. Your data waits here and is sent as soon as it is back."])
       : help(["Guilded's server is not answering."], ["Your data waits here and is sent as soon as it is back."]);
+    case "bot-left-server": return help(["Guilded is no longer in the Discord server {0}.", data.server], [data.other ? LEFT_OTHER : LEFT_THIS]);
     case "addon-missing": return help(["The Guilded addon is not installed."], addonFix);
     case "addon-wrong-edition": return help(["The wrong version of the addon is installed."], addonFix);
     case "addon-outdated": return help(["Your Guilded addon is older than this companion."], addonFix);

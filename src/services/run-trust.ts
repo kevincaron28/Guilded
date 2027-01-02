@@ -1,3 +1,4 @@
+import { sameDifficulty } from "./dungeon-difficulty.js";
 import { foreverSameName, sameCharacter } from "../../companion/character-identity.mjs";
 import { firstNameKey } from "./dungeon-import.js";
 
@@ -97,7 +98,7 @@ function sameOrder(a: readonly number[], b: readonly number[]): boolean {
 
 /** Do two fingerprints describe the same clear? Same dungeon and difficulty, times within the tolerances, a shared party, one boss order. */
 export function sameRun(a: RunFingerprint, b: RunFingerprint): boolean {
-  if (a.instanceId !== b.instanceId || a.difficultyId !== b.difficultyId) return false;
+  if (a.instanceId !== b.instanceId || !sameDifficulty(a.difficultyId, b.difficultyId)) return false;
   if (!a.startedAt || !a.endedAt || !b.startedAt || !b.endedAt) return false;
   if (Math.abs(a.endedAt - b.endedAt) > RUN_TRUST.endToleranceSec || Math.abs(a.startedAt - b.startedAt) > RUN_TRUST.startToleranceSec) return false;
   const shared = a.players.filter((name) => b.players.includes(name)).length;

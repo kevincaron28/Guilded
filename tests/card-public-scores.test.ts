@@ -32,7 +32,7 @@ describe("public score on a run card (players outside the guild)", () => {
 
   it("is null when the run is not in the character's public history or is not rated", () => {
     expect(publicCardScore([run("other", 1200, "TANK")], "this", me, "TANK", periods)).toBeNull();
-    expect(publicCardScore([run("this", 1200, "TANK", { difficultyId: 1 })], "this", me, "TANK", periods)).toBeNull();
+    expect(publicCardScore([run("this", 1200, "TANK", { difficultyId: 2 })], "this", me, "TANK", periods)).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
+import { topShareOf } from "./dungeon-score-times.js";
 import { ROUTE_BOSSES, bossKillNormalName } from "./dungeon-bosses.js";
 
 // What the addon's end-of-run card needs to estimate a run the way the bot will score it (12 Dec 2026 scoring review,
@@ -18,7 +19,9 @@ export function addonLevelRule(rules: BracketedRules) {
     // whole target, a little high, instead of falling back to the old capped rule.
     // Only when the season carries them (an older board stays byte-identical): how skips count, the softer curve, the review hold.
     ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 as const } : rules.bossScoring?.version === 3 ? { skipShare: rules.bossScoring.share, ...(rules.bossScoring.more === undefined ? {} : { skipMore: rules.bossScoring.more }) } : {}), ...(rules.curve ? { curve: rules.curve.exponent } : {}),
-    ...(rules.fastReview ? { fastShare: rules.fastReview.share } : {})
+    ...(rules.fastReview ? { fastShare: rules.fastReview.share } : {}),
+    // (Season 3) The review hold on the 400 time. The times themselves are on each catalog entry (withRouteBosses).
+    ...(rules.topScore ? { topHold: rules.topScore.hold } : {})
   };
 }
 
@@ -36,10 +39,22 @@ export function addonRouteBosses(key: string): { bosses: AddonBoss[]; unverified
 }
 
 /** The catalog with each route's required bosses, for the active season only (frozen seasons never need an estimate). */
-export function withRouteBosses<T extends { dungeonKey: string }>(catalog: T[], rules: BracketedRules): (T & { bosses?: AddonBoss[]; unverifiedBosses?: true })[] {
+export function withRouteBosses<T extends { dungeonKey: string }>(catalog: T[], rules: BracketedRules): (T & { bosses?: AddonBoss[]; unverifiedBosses?: true; topShare?: number; skips?: AddonSkip[] })[] {
   if (!rules.bossScoring) return catalog;
   return catalog.map((entry) => {
     const list = addonRouteBosses(entry.dungeonKey);
-    return list ? { ...entry, bosses: list.bosses, ...(list.unverified ? { unverifiedBosses: true as const } : {}) } : entry;
+    const topShare = topShareOf(rules.topScore, entry.dungeonKey), skips = topShare === undefined ? [] : addonSkips(entry.dungeonKey, rules);
+    return { ...entry, ...(list ? { bosses: list.bosses, ...(list.unverified ? { unverifiedBosses: true as const } : {}) } : {}),
+      ...(topShare === undefined ? {} : { topShare }), ...(skips.length ? { skips } : {}) };
+  });
+}
+/** A measured short route, as the addon reads it: the places in `bosses` of those left alive, and its target and 400 time as parts. */
+export interface AddonSkip { missed: number[]; part: number; top: number }
+function addonSkips(key: string, rules: BracketedRules): AddonSkip[] {
+  const route = ROUTE_BOSSES.find((r) => r.key === key);
+  if (!route || rules.bossScoring?.version !== 3) return [];
+  return (rules.bossScoring.skips ?? []).filter((skip) => skip.dungeonKey === key).flatMap((skip) => {
+    const missed = skip.missed.map((name) => route.bosses.findIndex((boss) => boss.name === name) + 1).sort((a, b) => a - b);
+    return missed.includes(0) ? [] : [{ missed, part: skip.part, top: skip.top ?? topShareOf(rules.topScore, key)! }];
   });
 }

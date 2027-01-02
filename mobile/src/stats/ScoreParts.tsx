@@ -27,6 +27,7 @@ const words = {
   crown: { en: "The top 3 of level 60 when the season ends", fr: "Les 3 premiers du niveau 60 à la fin de la saison" },
   targets: { en: "TARGET TIMES", fr: "TEMPS CIBLES" },
   targetsBody: { en: "Matching one of these is worth 200 points.", fr: "Atteindre un de ces temps vaut 200 points." },
+  topBody: { en: "The first time is worth 200 points, the second 400. A star marks a time measured on few runs.", fr: "Le premier temps vaut 200 points, le second 400. Une étoile marque un temps mesuré sur peu d'essais." },
   levels: { en: "levels {n}", fr: "niveaux {n}" }, level: { en: "level {n}", fr: "niveau {n}" },
   failed: { en: "The scoring page is unavailable right now.", fr: "La page des scores est indisponible pour le moment." },
   noScore: { en: "No score for this run", fr: "Pas de score pour cet essai" },
@@ -124,8 +125,8 @@ export function ScoringPage({ origin, lang, onBack }: { origin: string; lang: La
         <Card style={{ gap: 0 }}>{s.titles.map((title) => <Row key={title.name} name={title.name} sub={title.goals.length ? title.goals.map((goal) => `${goal.bracket}${lang === "fr" ? " :" : ":"} ${goal.points}`).join(" · ") : w("crown", lang)} />)}</Card>
       </> : null}
       <Text style={common.label}>{w("targets", lang)}</Text>
-      <Text style={common.muted}>{w("targetsBody", lang)}</Text>
-      {s.targets.map((group, i) => <Fold key={group.bracket} title={group.bracket} open={i === 0}>{() => group.dungeons.map((d) => <Row key={d.name} name={d.name} sub={w(d.levels.includes("–") ? "levels" : "level", lang, { n: d.levels })} trailing={<Text style={styles.points}>{runTime(d.targetSec)}</Text>} />)}</Fold>)}
+      <Text style={common.muted}>{w(s.targets.some((g) => g.dungeons.some((d) => d.topSec)) ? "topBody" : "targetsBody", lang)}</Text>
+      {s.targets.map((group, i) => <Fold key={group.bracket} title={group.bracket} open={i === 0}>{() => group.dungeons.map((d) => <Row key={d.name} name={d.name} sub={w(d.levels.includes("–") ? "levels" : "level", lang, { n: d.levels })} trailing={<Text style={styles.points}>{d.topSec ? `${runTime(d.targetSec)} · ${runTime(d.topSec)}${d.estimate ? "*" : ""}` : runTime(d.targetSec)}</Text>} />)}</Fold>)}
     </>}
   </Screen>;
 }

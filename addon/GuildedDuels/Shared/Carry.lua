@@ -206,7 +206,9 @@ local DUEL_FIELDS = { "winner", "loser", "winnerRealm", "loserRealm", "winnerCla
 -- A finished dungeon run of this player's own that no companion and no guild bot holds (a party with no companion at all): what a stranger
 -- needs to hold it, flat (the whisper format has no nesting): the run's id, place, times, how it ended, up to five players
 -- ("name;class;role;level;seconds present;deaths") and the bosses killed ("id:time,..."). It is a statement of this player only.
-local RUN_KEEP_SECONDS, RUN_MAX_PLAYERS, RUN_MAX_BOSSES = 14 * 86400, 5, 12
+-- (1 January 2027) 24 kills instead of 12: Scholomance has 15 bosses and Blackrock Depths 22, and a list cut before the last boss read as bosses
+-- skipped. Should a run ever have more, its last kill (the one that ended it) is always kept. An older bot reads the first 12, as before.
+local RUN_KEEP_SECONDS, RUN_MAX_PLAYERS, RUN_MAX_BOSSES = 14 * 86400, 5, 24
 
 -- (9.3.8) A compact copy of what this addon observed about its own run (the same integrity data a companion upload of the run carries), so a run
 -- carried for a player with no companion can rank under the evidence policy "current-v2": `ig` is the run's observation ("observer;trigger;detected;
@@ -217,6 +219,16 @@ local RUN_KEEP_SECONDS, RUN_MAX_PLAYERS, RUN_MAX_BOSSES = 14 * 86400, 5, 12
 -- The companion keeps a record only when its JSON text (key and author included) is within MAX_RECORD_BYTES, which is longer than the whisper
 -- format: the proof is held to a tighter budget so the whole record always survives the companion.
 local PROOF_BUDGET = 1750
+-- The bosses a run killed as "id:time", in order (`nativeOnly`: only the kills the game itself reported).
+local function killList(run, nativeOnly)
+  local out = {}
+  for _, boss in ipairs(type(run.encounters) == "table" and run.encounters or {}) do
+    if type(boss) == "table" and boss.success == true and tonumber(boss.id) and tonumber(boss.at) and (not nativeOnly or boss.source == "native") then
+      out[math.min(#out + 1, RUN_MAX_BOSSES)] = string.format("%d:%d", boss.id, boss.at)
+    end
+  end
+  return out
+end
 local ROLE_LETTER = { TANK = "T", HEALER = "H", DPS = "D" }
 local function proofSpans(p, startedAt)
   local list = type(p.knownIntervals) == "table" and p.knownIntervals or nil
@@ -258,14 +270,13 @@ function carry.addProof(data, run, names, startedAt, endedAt)
     end
   end
   if next(per) == nil then return end
-  local native = {}
-  for _, boss in ipairs(type(run.encounters) == "table" and run.encounters or {}) do
-    if type(boss) == "table" and boss.source == "native" and boss.success == true and tonumber(boss.id) and tonumber(boss.at) and #native < RUN_MAX_BOSSES then native[#native + 1] = string.format("%d:%d", boss.id, boss.at) end
-  end
+  -- "all" when the game reported every kill of `ev`: the longer list must not cost the players' presence its room.
+  local native, every = killList(run, true), killList(run)
+  local nativeText = #native > 0 and (table.concat(native, ",") == table.concat(every, ",") and "all" or table.concat(native, ",")) or nil
   local function assemble()
     local out = { ig = string.format("%s;%s;%d;%d;%d;%s", integrity.observer, trigger, math.floor(detected) - startedAt, math.floor(combat) - startedAt,
       integrity.continuous and 1 or 0, integrity.startWitness == "native-reset" and "n" or "u") }
-    if #native > 0 then out.ns = table.concat(native, ",") end
+    out.ns = nativeText
     for index, q in pairs(per) do out["q" .. index] = string.format("%d;%d;%s;%d;%s", q.known, q.unknown, q.role, q.mixed, spanText(q.spans, startedAt)) end
     return out
   end
@@ -315,10 +326,7 @@ local function runRecord(run, player)
     data["p" .. index] = string.format("%s;%s;%s;%d;%d;%d;%d", name, type(p.class) == "string" and string.sub(p.class, 1, 20) or "", type(p.role) == "string" and string.sub(p.role, 1, 12) or "",
       tonumber(p.level) or 0, math.floor(tonumber(p.presentSec) or 0), math.floor(tonumber(p.deaths) or 0), tonumber(p.minLevel) or 0)
   end
-  local bosses = {}
-  for _, boss in ipairs(type(run.encounters) == "table" and run.encounters or {}) do
-    if type(boss) == "table" and boss.success == true and tonumber(boss.id) and tonumber(boss.at) and #bosses < RUN_MAX_BOSSES then bosses[#bosses + 1] = string.format("%d:%d", boss.id, boss.at) end
-  end
+  local bosses = killList(run)
   if #bosses > 0 then data.ev = table.concat(bosses, ",") end
   if #carry.encode(data) > MAX_RECORD_BYTES then return nil end
   -- (9.3.8) Presence proof for the next season's rules: added only when it fits, so a run that cannot carry it stays exactly as before.

@@ -1,13 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { deleteDungeonTitles } from "../src/services/data-deletion.js";
-import { routeTargetAt } from "../src/services/dungeon-november-rules.js";
+import { reviseRules, routeTargetAt } from "../src/services/dungeon-november-rules.js";
 import { curveExponent, timeRating } from "../src/services/dungeon-rating.js";
+import { routeTimes, topShareOf } from "../src/services/dungeon-score-times.js";
 import { season2Proposal } from "../src/services/dungeon-season2.js";
 import type { OfficialWindow } from "../src/services/official-seasons.js";
 import { createLeaderboardPages, type LeaderboardStore, type LeaderPlayer, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { publicRules, publicSeasons, rateRun, scoreBasis, snapshotRules, type ScoreRow, type ScoreRun } from "../src/services/public-score.js";
-import { nextStep, routeTimes, slowestFor } from "../src/services/score-times.js";
+import { dungeonTimes, nextStep } from "../src/services/score-times.js";
 import { TITLE_GOALS, TITLES, awardSeasonTitles, crowned, hasTitles, nextTitle, reachedTitles, runSeasonTitles, titleBook, type ClosedSeasons, type TitleDb, type TitleRecord } from "../src/services/season-titles.js";
 import { createWebApp, type WebResponse } from "../src/services/web-app.js";
 import { memoryWebStore } from "./helpers/memory-web-store.js";
@@ -197,32 +198,28 @@ describe("reading the titles for a page", () => {
   });
 });
 
+// Season 2 as it runs: one curve for every dungeon, and the review hold under 40% of the target. `rules` has a 400 time per dungeon (Season 3).
+const season2 = reviseRules(season2Proposal({ ...publicRules(), evidencePolicy: "current-v1" }, [], SEASON2, "current-v1").rules, { curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+
 describe("the time each score needs", () => {
-  it("finds the slowest time of every score with the season's own scoring, for every dungeon", () => {
-    const keys = Object.keys(rules.routeBracket);
-    expect(keys.length).toBeGreaterThan(20);
-    for (const key of keys) {
-      const target = routeTargetAt(rules, key, SEASON3)!, times = routeTimes(rules, key, SEASON3)!.times;
+  it("is the scoring's own, and earns its score, for every dungeon of both seasons", () => {
+    expect([rules.topScore !== undefined, season2.topScore !== undefined]).toEqual([true, false]);
+    for (const season of [rules, season2]) for (const key of Object.keys(season.routeBracket)) {
+      const { times } = dungeonTimes(season, key)!, own = routeTimes(season, key)!;
       expect(times.map((time) => time.points), key).toEqual([200, 250, 300, 350, 400]);
-      expect(times[0]!.seconds, key).toBe(target);
-      for (const { points, seconds } of times.slice(1)) {
-        expect(timeRating(seconds, target, curveExponent(rules)), key).toBeGreaterThanOrEqual(points);
-        expect(timeRating(seconds + 1, target, curveExponent(rules)), key).toBeLessThan(points);
-      }
+      expect([0, 2, 3, 4].map((i) => times[i]!.seconds), key).toEqual([own.sec200, own.sec300, own.sec350, own.sec400]);
+      for (const { points, seconds } of times) expect(timeRating(seconds, own.sec200, curveExponent(season), topShareOf(season.topScore, key)), `${key} ${points}`).toBeGreaterThanOrEqual(points);
     }
-    expect(routeTimes(rules, "no-such-dungeon", SEASON3)).toBeNull();
+    expect(dungeonTimes(rules, "no-such-dungeon")).toBeNull();
   });
-  it("says which times the season's review hold would keep waiting", () => {
-    const held = { ...rules, fastReview: { version: 1 as const, share: 0.9 } };
-    const times = routeTimes(held, "389", SEASON3)!.times;
-    expect(times.map((time) => time.review)).toEqual([false, true, true, true, true]);
-    const free = { ...rules };
-    delete free.fastReview;
-    expect(routeTimes(free, "389", SEASON3)!.times.some((time) => time.review)).toBe(false);
+  it("says when 400 waits for a check: in Season 2, not in Season 3", () => {
+    expect(dungeonTimes(season2, "389")!.times.map((time) => time.review)).toEqual([false, false, false, false, true]);
+    expect(dungeonTimes(rules, "389")!.times.some((time) => time.review)).toBe(false);
   });
-  it("gives no time for a score nothing reaches", () => {
-    expect(slowestFor(400, () => 399)).toBeNull();
-    expect(slowestFor(50, () => 50)).toBeGreaterThan(3600);
+  it("marks a dungeon measured on few clears", () => {
+    expect(dungeonTimes(rules, "389")!.estimate).toBe(true);
+    const measured = { ...rules, topScore: { ...rules.topScore!, routes: { ...rules.topScore!.routes, "389": { share: 0.5, runs: 25 } } } };
+    expect(dungeonTimes(measured, "389")!.estimate).toBe(false);
   });
 });
 
@@ -244,6 +241,10 @@ describe("a run's next step", () => {
     expect(step.seconds + step.fasterBy).toBe(own.durationSec);
     expect(rateRun({ ...own, durationSec: step.seconds }, rules).score!.points).toBeGreaterThanOrEqual(250);
     expect(rateRun({ ...own, durationSec: step.seconds + 2 }, rules).score!.points).toBeLessThan(250);
+  });
+  it("reaches 400 at the dungeon's own 400 time", () => {
+    const own = run("near", "389", "Ragefire Chasm", 0.62, 3), score = rateRun(own, rules).score!, step = nextStep(rules, { durationSec: own.durationSec, points: score.points }, scoreBasis(own, rules)!)!;
+    expect([score.points >= 350 && score.points < 400, step.points, step.seconds]).toEqual([true, 400, routeTimes(rules, "389")!.sec400]);
   });
   it("has none at 400 or for a run with a level penalty", () => {
     const basis = scoreBasis(RUNS[0]!, rules)!;
@@ -270,15 +271,15 @@ describe("the pages and the app's data", () => {
   it("shows a player's title, what the next one needs and the titles of earlier seasons, in both languages", async () => {
     const get = site();
     const en = await get("/leaderboards/character/Oni%20Hime-Doomhowl?lang=en");
-    expect(en).toMatch(/Season title[^]*Torchbearer[^]*<b>Gatebreaker<\/b> at 600: \d+ more points/);
+    expect(en).toMatch(/Title · Levels 15[^]*Torchbearer[^]*<b>Gatebreaker<\/b> at 600: \d+ more points/);
     expect(en).toMatch(/Timetamer<\/span>, Season 2/);
     const fr = await get("/leaderboards/character/Oni%20Hime-Doomhowl?lang=fr");
-    expect(fr).toMatch(/Titre de saison[^]*Porte-flambeau[^]*<b>Brise-portes<\/b> à 600 : encore \d+ points/);
+    expect(fr).toMatch(/Titre · Niveaux 15[^]*Porte-flambeau[^]*<b>Brise-portes<\/b> à 600\u00a0: encore \d+ points/);
     expect(fr).toMatch(/Dompte-temps<\/span>, Saison 2/);
   });
   it("puts the badge beside the name in the player ranking and the run's group", async () => {
     const get = site();
-    expect(await get("/leaderboards/characters/?bracket=15-29&lang=en")).toMatch(/Oni Hime<\/a> <span class="tt-badge"[^>]*aria-label="Torchbearer"/);
+    expect(await get("/leaderboards/characters/?bracket=15-29&lang=en")).toMatch(/Oni Hime<\/a><span class="tt-badge"[^>]*aria-label="Torchbearer"/);
     const page = await get("/leaderboards/run/wc?lang=fr");
     expect(page).toMatch(/Oni Hime<\/a>[^]*?aria-label="Porte-flambeau"/);
     expect(page.match(/aria-label="Porte-flambeau"/g)).toHaveLength(1);
@@ -296,10 +297,11 @@ describe("the pages and the app's data", () => {
   it("explains the titles on the scoring page from Season 3 on, and shows none before", async () => {
     const en = await site()("/leaderboards/scoring/?lang=en");
     expect(en).toContain('id="titles"');
-    expect(en).toMatch(/Timetamer<\/span><span class="muted">level 60: <b>1,600<\/b>/);
+    expect(en).toMatch(/Timetamer<\/span><span class="muted">Level 60:\u00a0<b>1,600<\/b>/);
+    expect(en).toMatch(/Deepwalker<\/span><span class="muted">Level 60:\u00a0<b>1,200<\/b><br>Levels 45 to 59:\u00a0<b>750<\/b><br>Levels 15 to 44:\u00a0<b>1,000<\/b>/);
     const before = site({ async titles() { return []; } }, new Date(SEASON3.getTime() - 5 * DAY), [run("old", "389", "Ragefire Chasm", 0.5, 30, "Oni Hime", SEASON2), run("old2", "43", "Wailing Caverns", 0.5, 31, "Oni Hime", SEASON2)]);
     expect(await before("/leaderboards/scoring/?lang=en")).not.toContain('id="titles"');
-    expect(await before("/leaderboards/character/Oni%20Hime-Doomhowl?lang=en")).not.toContain("Season title");
+    expect(await before("/leaderboards/character/Oni%20Hime-Doomhowl?lang=en")).not.toContain("class=\"ptitle");
     expect(await before("/leaderboards/characters/?bracket=15-29&lang=en")).not.toContain("tt-badge\"");
   });
   it("still shows every page when the titles cannot be read", async () => {

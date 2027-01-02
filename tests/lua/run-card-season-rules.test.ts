@@ -129,6 +129,46 @@ describe("end-of-run card under Season 3 rules", () => {
   });
 });
 
+// Season 3 also gives each dungeon its own time for 400 points, and a measured short route its own two times (1 January 2027).
+describe("end-of-run card with the 400 times", () => {
+  const base = reviseRules(rules, { bossScoring: { version: 2 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+  const QUICK = ["Jammal'an the Prophet", "Dreamscythe", "Weaver", "Atal'alarion"];
+  const proposed = season2Proposal(base, [{ key: "109", samples: 30, crews: 20, independentMedian: 4080, topShare: 0.66, skips: [{ missed: QUICK, count: 24, samples: 24, crews: 24, median: 660, topShare: 0.5 }] },
+    { key: "229:upper", samples: 80, crews: 60, independentMedian: 2820, topShare: 0.67 }] as never, new Date("2027-01-27T23:00:00Z"), "current-v1", SCORING_V2).rules;
+  // The runs of this file end on 12 December: the same rules, in force then.
+  const top = { ...proposed, recalibrations: proposed.recalibrations!.map((c) => ({ ...c, from: "2026-12-01T00:00:00.000Z" })) } as typeof proposed;
+  const topBoard = { ...board, levelRule: addonLevelRule(top), catalog: withRouteBosses(top.catalog.map((d) => ({ ...d })), top) };
+  const full = (key: string) => names(key, (b) => !b.optional), quick = names("109", (b) => !b.optional && !QUICK.includes(b.name));
+  const at = (label: string, instanceId: number, level: number, seconds: number, kills: Case["kills"]): Case => ({ label, instanceId, levels: [level, level, level, level, level], seconds, kills });
+  const cases: (Case & { want?: number | null })[] = [
+    { ...at("Upper Spire on its target", 229, 60, 2820, full("229:upper")), want: 200 },
+    at("Upper Spire, faster than its target", 229, 60, 2300, full("229:upper")),
+    { ...at("Upper Spire at its 400 time", 229, 60, Math.round(2820 * top.topScore!.routes["229:upper"]!.share), full("229:upper")), want: 400 },
+    { ...at("Upper Spire, far under its 400 time", 229, 60, 1500, full("229:upper")), want: null },
+    at("Upper Spire, slow", 229, 60, 4200, full("229:upper")),
+    at("Upper Spire, two levels under", 229, 58, 2300, full("229:upper")),
+    { ...at("Sunken Temple, the short route on its own target", 109, 52, 661, quick), want: 200 },
+    at("Sunken Temple, a fast short route", 109, 52, 450, quick),
+    { ...at("Sunken Temple, a short route too fast to believe", 109, 52, 200, quick), want: null },
+    at("Sunken Temple, one boss skipped that nobody measured", 109, 52, 3000, full("109").slice(1))
+  ];
+  for (const c of cases) it(c.label, () => {
+    const [points, reason] = cardPoints(load(topBoard), c).split("|");
+    const bot = botPoints(c, top);
+    expect(points).toBe(bot === null ? "nil" : String(bot));
+    if (c.want !== undefined) expect(bot).toBe(c.want);
+    if (bot === null) expect(reason).toContain("officer");
+  });
+  it("writes them only for a season that has them", () => {
+    const text = dungeonBoardToLua(topBoard, "2027-01-28T12:00:00Z").join("\n");
+    expect(text).toContain("topHold = 0.85");
+    expect(text).toMatch(/topShare = 0\.\d+, skips = \{ \{ missed = \{ [\d, ]+ \}, part = 0\.162, top = /);
+    expect(dungeonBoardToLua(board, "2026-12-12T12:00:00Z").join("\n")).not.toMatch(/topShare|topHold|skips/);
+    const odd = { ...topBoard, catalog: topBoard.catalog.map((d) => ({ ...d, topShare: 7, skips: [{ missed: ["x"], part: 1, top: 1 }] })) };
+    expect(dungeonBoardToLua(odd as never, "2027-01-28T12:00:00Z").join("\n")).not.toMatch(/topShare|skips/);
+  });
+});
+
 // 16 Dec 2026 (Kevin: Sunken Temple and other routes showed no target): the old public table the card falls back to when no season
 // board is loaded had only the 18 routes of October 2026, so every Season 2 endgame run said "No public target for this route".
 describe("end-of-run card without season rules", () => {

@@ -1,6 +1,7 @@
 import { characterId } from "./public-score.js";
 import { cleanCharacterName, displayCharacterName, fullNameBook } from "./character-display.js";
-import { oneRowPerPlayer } from "./one-row.js";
+import { oneRowPerPlayer, saysNoRealm } from "./one-row.js";
+import { dungeonDifficulty, sameDifficulty } from "./dungeon-difficulty.js";
 import { PUBLIC_LIMITS } from "./public-runs.js";
 import { integrityPresence, integrityStartReason, readPlayerIntegrity } from "./dungeon-integrity.js";
 import type { LeaderPlayer, LeaderRun } from "./public-leaderboard.js";
@@ -82,20 +83,39 @@ export function canonicalPlayers(runs: LeaderRun[]): LeaderRun[] {
   });
 }
 
+/**
+ * Who a player of a party is, whatever realm their client wrote: "Forever", "WoW Forever" or nothing say the same (one-row.ts). Only for telling
+ * whether two reports are of one party (scoring review, 1 January 2027: six clears were listed twice because of it). Board rows still go by
+ * characterId, so a player with two rows keeps both, each with this run.
+ */
+const personOf = (player: LeaderPlayer) => characterId({ character: player.character, realm: saysNoRealm(player.realm) ? "" : player.realm });
+
+/** A player the copies name under two realm spellings is one person of the party: the second spelling keeps its score and is left out of lists and counts. */
+function markRepeats(players: LeaderPlayer[]): LeaderPlayer[] {
+  const seen = new Set<string>();
+  return players.map((player) => {
+    if (player.hidden) return player;
+    const person = personOf(player);
+    if (seen.has(person)) return { ...player, repeat: true };
+    seen.add(person);
+    return player;
+  });
+}
+
 const endGapSec = (a: LeaderRun, b: LeaderRun) => Math.abs(a.endedAt.getTime() - b.endedAt.getTime()) / 1000;
 
 /** Same dungeon and difficulty, windows that truly overlap, one party. */
 function sameClear(a: LeaderRun, b: LeaderRun): boolean {
-  if ((a.gameEdition ?? "forever") !== (b.gameEdition ?? "forever") || a.instanceId !== b.instanceId || a.difficultyId !== b.difficultyId) return false;
+  if ((a.gameEdition ?? "forever") !== (b.gameEdition ?? "forever") || a.instanceId !== b.instanceId || !sameDifficulty(a.difficultyId, b.difficultyId)) return false;
   if (a.routeKey && b.routeKey && a.routeKey !== b.routeKey) return false;
   if (!!a.challenge !== !!b.challenge) return false;
   const endA = a.endedAt.getTime(), endB = b.endedAt.getTime();
   const overlap = Math.min(endA, endB) - Math.max(endA - a.durationSec * 1000, endB - b.durationSec * 1000);
   // Two clears by one party cannot overlap in time, so a window that truly overlaps is one clear.
   if (overlap < 0.5 * Math.min(a.durationSec, b.durationSec) * 1000) return false;
-  const mine = new Set(a.players.map(characterId));
-  const shared = b.players.filter((player) => mine.has(characterId(player))).length;
-  return shared / Math.max(a.players.length, b.players.length, 1) >= PUBLIC_LIMITS.agreePlayers;
+  const mine = new Set(a.players.map(personOf)), theirs = new Set(b.players.map(personOf));
+  const shared = [...theirs].filter((person) => mine.has(person)).length;
+  return shared / Math.max(mine.size, theirs.size, 1) >= PUBLIC_LIMITS.agreePlayers;
 }
 
 /** Whether two canonical runs are copies of one clear by the upload check's own tolerances: about the same length and finish. */
@@ -145,7 +165,7 @@ function mergeGroup(group: LeaderRun[], order: typeof better, ownPresence: boole
   let players = dedupePlayers([...primary.players, ...rest.flatMap((run) => run.players)]);
   if (ownPresence) players = players.map((player) => presenceOn(primary, rest, player));
   // Each copy is another party member's own report of the clear.
-  return { ...primary, players, confirmations: group.reduce((sum, run) => sum + run.confirmations, 0), mergedIds: group.flatMap((run) => run.mergedIds ?? [run.runId]).sort() };
+  return { ...primary, players: markRepeats(players), confirmations: group.reduce((sum, run) => sum + run.confirmations, 0), mergedIds: group.flatMap((run) => run.mergedIds ?? [run.runId]).sort() };
 }
 
 /** Runs that are copies of one clear become one run (the best report, every player once). Order follows the first copy. */
@@ -157,7 +177,7 @@ export function mergeCopies(runs: LeaderRun[]): LeaderRun[] {
 function mergeBy(runs: LeaderRun[], same: typeof sameRun, order: typeof better, ownPresence: boolean): LeaderRun[] {
   const buckets = new Map<string, { run: LeaderRun; index: number }[]>();
   runs.forEach((run, index) => {
-    const bucket = `${run.gameEdition ?? "forever"}:${run.instanceId}:${run.difficultyId}`;
+    const bucket = `${run.gameEdition ?? "forever"}:${run.instanceId}:${dungeonDifficulty(run.difficultyId)}`;
     buckets.set(bucket, [...(buckets.get(bucket) ?? []), { run, index }]);
   });
   const merged: { run: LeaderRun; index: number }[] = [];

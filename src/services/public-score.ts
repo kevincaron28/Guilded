@@ -7,6 +7,8 @@ import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
 import type { ChallengeEvidence } from "./challenge-evidence.js";
 import { bossTally, skipAdjustedSeconds, type BossTally } from "./dungeon-boss-scoring.js";
 import { wingBossName } from "./dungeon-bosses.js";
+import { sameDifficulty } from "./dungeon-difficulty.js";
+import { topShareOf } from "./dungeon-score-times.js";
 
 // Public dungeon score (website, 7.1). The same time rating as guild seasons, with the release
 // season's provisional all-level rules: 200 x target / time per route (50-400), the over-level
@@ -27,6 +29,8 @@ export interface ScorePlayer { character: string; realm: string; className: stri
   minLevel?: number | null; presentSec?: number | null; integrity?: unknown;
   /** A player who hid their profile (profile-privacy.ts): kept in the party as a placeholder, never scored or ranked. */
   hidden?: boolean;
+  /** A second spelling of somebody already in this party: scored, never counted in the party. */
+  repeat?: boolean;
   /** Read as one player whatever realm spelling the run was stored with (one-row.ts, from Season 3 on). */
   oneRow?: boolean }
 export interface RunEvidence { startedAt: Date; completedBy: string | null; encounters: unknown[]; integrity?: unknown; receivedAt?: Date | null }
@@ -40,7 +44,11 @@ export interface ScoreRun {
   /** Null on runs uploaded before 7.4. */
   evidence?: RunEvidence | null;
 }
-export interface RunScore { key: string; bracket: string; points: number; penaltyPercent: number; /** Bosses killed of the dungeon, when the season scores boss skips. */ bosses?: { killed: number; total: number } }
+export interface RunScore { key: string; bracket: string; points: number; penaltyPercent: number; /** Bosses killed of the dungeon, when the season scores boss skips. */ bosses?: { killed: number; total: number };
+  /** In a season with 400 times: the run's time as a part of its own 400 time, so runs with the same points (the most is 400) still rank by speed. */ pace?: number }
+/** Among runs with the same points, the one further under its own 400 time first (in a season with those), else the shorter one. */
+export const fasterFirst = (a: { score: RunScore | null | undefined; durationSec: number }, b: { score: RunScore | null | undefined; durationSec: number }): number =>
+  (a.score?.pace !== undefined && b.score?.pace !== undefined ? a.score.pace - b.score.pace : 0) || a.durationSec - b.durationSec;
 /** A run's score, or why it is unranked (still shown as activity, with its time). */
 export interface RunVerdict { score: RunScore | null; reason?: string }
 
@@ -80,6 +88,7 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
       ...(frozen.bossScoring ? { bossScoring: frozen.bossScoring } : {}),
       ...(frozen.curve ? { curve: frozen.curve } : {}),
       ...(frozen.fastReview ? { fastReview: frozen.fastReview } : {}),
+      ...(frozen.topScore ? { topScore: frozen.topScore } : {}),
       // A season frozen with scoring model 2 (Season 2) keeps it when it gains a route.
       ...(frozen.scoring ? { scoring: frozen.scoring } : {}),
       ...(frozen.onePlayer ? { onePlayer: frozen.onePlayer } : {}),
@@ -94,7 +103,7 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
 // The guild seasons' run shape, from a public run's evidence.
 function ratingRun(run: ScoreRun, evidence: RunEvidence): RatingRun {
   return { instanceId: run.instanceId, difficultyId: run.difficultyId, durationSec: run.durationSec, startedAt: evidence.startedAt, endedAt: run.endedAt, reviewedAt: run.reviewedAt ?? null,
-    createdAt: evidence.receivedAt ?? null, completedBy: evidence.completedBy, competitionData: { integrity: evidence.integrity, players: run.players.map(p => ({ name: p.character, level: p.level, minLevel: p.minLevel ?? null, integrity: p.integrity })), encounters: evidence.encounters },
+    createdAt: evidence.receivedAt ?? null, completedBy: evidence.completedBy, competitionData: { integrity: evidence.integrity, players: run.players.filter(p => !p.repeat).map(p => ({ name: p.character, level: p.level, minLevel: p.minLevel ?? null, integrity: p.integrity })), encounters: evidence.encounters },
     players: run.players.map(p => ({ character: p.character, memberId: null, presentSec: p.presentSec ?? 0, member: null })) };
 }
 
@@ -113,7 +122,8 @@ export function rateRun(run: ScoreRun, rules: BracketedRules = publicRules(), pl
     if (player && rules.evidencePolicy === "current-v2" && !integrityPresence(player.integrity, run.durationSec, run.evidence.startedAt ? run.evidence.startedAt.getTime()/1000 : undefined)) return { score: null, reason: "Known in-instance presence under 80%" };
     if (!player && rules.evidencePolicy === "current-v2" && !run.players.some(p=>presentEnough(p.presentSec??0,run.durationSec)
       && integrityPresence(p.integrity,run.durationSec,run.evidence?.startedAt ? run.evidence.startedAt.getTime()/1000 : undefined))) return {score:null,reason:"Known in-instance presence under 80%"};
-    return { score: { key: verdict.key, bracket: rules.routeBracket[verdict.key]!, points: verdictPoints(run.durationSec, verdict), penaltyPercent: verdict.penaltyPercent, ...(verdict.bosses ? { bosses: verdict.bosses } : {}) } };
+    return { score: { key: verdict.key, bracket: rules.routeBracket[verdict.key]!, points: verdictPoints(run.durationSec, verdict), penaltyPercent: verdict.penaltyPercent, ...(verdict.bosses ? { bosses: verdict.bosses } : {}),
+      ...(verdict.topShare ? { pace: run.durationSec / (verdict.targetSec * verdict.topShare) } : {}) } };
   }
   // Uploaded before 7.4: route, difficulty and party levels only.
   const key = run.routeKey ?? (ROUTE_WINGS[run.instanceId] ? null : String(run.instanceId));
@@ -121,16 +131,16 @@ export function rateRun(run: ScoreRun, rules: BracketedRules = publicRules(), pl
   const target = key ? routeTargetAt(rules, key, run.endedAt) : undefined;
   if (!key) return { score: null, reason: "Dungeon route unknown" };
   if (!band || !target) return { score: null, reason: "Route not rated yet" };
-  if (run.difficultyId !== band.difficultyId) return { score: null, reason: "Different difficulty" };
+  if (!sameDifficulty(run.difficultyId, band.difficultyId)) return { score: null, reason: "Different difficulty" };
   const levels = run.players.map(p => p.level);
   if (!levels.length || levels.some(l => l === null)) return { score: null, reason: "Party levels unknown" };
   const over = Math.max(0, ...(levels as number[]).map(l => l - band.max));
   if (over > leniencyOf(rules).overLevels) return { score: null, reason: "Overlevel carry" };
   if (Math.min(...(levels as number[])) < band.min - leniencyOf(rules).belowLevels) return { score: null, reason: "Below level range" };
   const penaltyPercent = over * rules.overlevelPenalty.percentPerLevel;
-  const held = reviewHoldReason(rules, run.durationSec, target, run.reviewedAt);
+  const held = reviewHoldReason(rules, run.durationSec, target, run.reviewedAt, topShareOf(rules.topScore, key));
   if (held) return { score: null, reason: held };
-  return { score: { key, bracket: rules.routeBracket[key]!, points: penalized(timeRating(run.durationSec, target, curveExponent(rules)), penaltyPercent), penaltyPercent } };
+  return { score: { key, bracket: rules.routeBracket[key]!, points: penalized(timeRating(run.durationSec, target, curveExponent(rules), topShareOf(rules.topScore, key)), penaltyPercent), penaltyPercent } };
 }
 
 /** Scarlet Monastery wing from the boss kills' names; the map id for every other dungeon. */
@@ -154,6 +164,8 @@ export interface ScoreBasis {
   /** The time it was rated on: its own, plus what skipped bosses add under boss rule 2. */
   countedSec: number;
   bosses: BossTally | null; penaltyPercent: number;
+  /** The time that was worth 400 to this run, in a season that gives each dungeon its own. */
+  topSec?: number;
 }
 export function scoreBasis(run: ScoreRun, rules: BracketedRules = publicRules()): ScoreBasis | null {
   const score = scoreRun(run, rules);
@@ -161,8 +173,9 @@ export function scoreBasis(run: ScoreRun, rules: BracketedRules = publicRules())
   if (!score || !routeTargetSec) return null;
   const verdict = run.evidence ? bracketedVerdict(ratingRun(run, run.evidence), rules) : null;
   const targetSec = verdict?.targetSec ?? routeTargetSec;
+  const topShare = verdict ? verdict.topShare : topShareOf(rules.topScore, score.key);
   return { targetSec, routeTargetSec, countedSec: verdict?.bossVersion === 2 ? Math.round(skipAdjustedSeconds(run.durationSec, targetSec, score.bosses)) : run.durationSec,
-    bosses: score.bosses ?? null, penaltyPercent: score.penaltyPercent };
+    bosses: score.bosses ?? null, penaltyPercent: score.penaltyPercent, ...(topShare === undefined ? {} : { topSec: Math.round(targetSec * topShare) }) };
 }
 
 /**
@@ -182,7 +195,7 @@ export function recordRun(run: ScoreRun, rules: BracketedRules = publicRules()):
   return !run.challenge && (!rules.evidencePolicy || !!scoreRun(run, rules)) && fullClear(run);
 }
 
-export interface ScoreRow { player: ScorePlayer; bracket: string; points: number; routes: { key: string; points: number; run: ScoreRun; counted: boolean }[] }
+export interface ScoreRow { player: ScorePlayer; bracket: string; points: number; routes: { key: string; points: number; run: ScoreRun; counted: boolean; /** See RunScore. */ pace?: number }[] }
 // A Forever "First First" in-game name ("Xaldin Xaldin") is the one character "Xaldin" (the cleaned display key); "Hulke" and "Hulke Hogan" stay apart.
 const undoubled = (name: string) => { const w = name.trim().split(/\s+/); return w.length === 2 && w[0]!.toLowerCase() === w[1]!.toLowerCase() ? w[0]! : name; };
 export const characterId = (p: { character: string; realm: string }) => `${undoubled(p.character).toLowerCase()}\0${p.realm.toLowerCase()}`;
@@ -201,8 +214,8 @@ export function characterScores(runs: ScoreRun[], rules: BracketedRules = public
       const id = `${characterId(player)}\0${score.bracket}`;
       const row = rows.get(id) ?? { player, bracket: score.bracket, points: 0, routes: [] };
       const current = row.routes.find(r => r.key === score.key);
-      if (!current) row.routes.push({ key: score.key, points: score.points, run, counted: false });
-      else if (score.points > current.points || score.points === current.points && run.durationSec < current.run.durationSec) Object.assign(current, { points: score.points, run });
+      if (!current) row.routes.push({ key: score.key, points: score.points, run, counted: false, ...(score.pace === undefined ? {} : { pace: score.pace }) });
+      else if (score.points > current.points || score.points === current.points && fasterFirst({ score, durationSec: run.durationSec }, { score: { ...score, ...current }, durationSec: current.run.durationSec }) < 0) Object.assign(current, { points: score.points, run, ...(score.pace === undefined ? {} : { pace: score.pace }) });
       // The newest run names the character's class and role.
       if (!seen.has(id) || run.endedAt > seen.get(id)!) { row.player = player; seen.set(id, run.endedAt); }
       rows.set(id, row);
@@ -214,7 +227,9 @@ export function characterScores(runs: ScoreRun[], rules: BracketedRules = public
     for (const route of row.routes) route.counted = counted.includes(route);
     row.points = counted.reduce((sum, r) => sum + r.points, 0);
   }
-  return [...rows.values()].sort((a, b) => b.points - a.points || a.player.character.localeCompare(b.player.character));
+  // Two players can both stand at the most points a dungeon gives: the faster one comes first (only in a season with 400 times).
+  const pace = (row: ScoreRow) => row.routes.reduce((sum, r) => sum + (r.counted && r.pace ? Math.log(r.pace) : 0), 0);
+  return [...rows.values()].sort((a, b) => b.points - a.points || (rules.topScore ? pace(a) - pace(b) : 0) || a.player.character.localeCompare(b.player.character));
 }
 
 // Public seasons: "beta" (before Season 1), "s1", "s2", ...; a week is the current one only.

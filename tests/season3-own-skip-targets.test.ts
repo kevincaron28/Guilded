@@ -47,27 +47,28 @@ describe("the target of a skip enough groups made", () => {
     const farmed = [...tribute(8, 4), run({ crew: 0, day: 0, seconds: 900, kills: [GORDOK] })];
     const seen = north([...farmed, ...full(8)]);
     expect(seen).toMatchObject({ count: 8, independentMedian: 1800 });
-    expect(seen.skips).toEqual([{ missed: ["Captain Kromcrush"], count: 9, samples: 8, crews: 4, median: 1500 }]);
+    expect(seen.skips).toEqual([{ missed: ["Captain Kromcrush"], count: 9, samples: 8, crews: 4, median: 1500, topShare: expect.any(Number) }]);
     expect(north(full(3))).not.toHaveProperty("skips");
   });
-  it("needs 8 times by 3 groups, and stays between half the target and the whole target", () => {
+  it("needs 8 times by 3 groups, and is never longer than the whole target", () => {
     const skip = (over: Partial<SkipObservation>) => proposeSkips("429:north", 1800, { skips: [{ missed: ["Captain Kromcrush"], count: 20, samples: 8, crews: 3, median: 1500, ...over }] });
-    expect(skip({})).toEqual([{ dungeonKey: "429:north", missed: ["Captain Kromcrush"], part: 0.83, runs: 8 }]);
+    expect(skip({})).toEqual([{ dungeonKey: "429:north", missed: ["Captain Kromcrush"], part: 0.833, runs: 8 }]);
     expect(skip({ samples: TARGET_POLICY.minSamples - 1 })).toEqual([]);
     expect(skip({ crews: TARGET_POLICY.minCrews - 1 })).toEqual([]);
     expect(skip({ median: 5000 })[0]!.part).toBe(1);
-    expect(skip({ median: 100 })[0]!.part).toBe(0.5);
+    // A route that leaves most of the dungeon out takes a small part of its time (Sunken Temple's two boss route: a sixth).
+    expect(skip({ median: 300 })[0]!.part).toBe(0.167);
     expect(proposeSkips("429:north", 1800, undefined)).toEqual([]);
   });
   it("pays a usual tribute run like a usual full clear in Season 3, where the shared share would ask for more", () => {
     const { rules, skips } = season3([...tribute(8, 4), ...full(8)]);
     expect(validBracketedRules(JSON.parse(JSON.stringify(rules)))).toBe(true);
     expect(rules.targets["429:north"]).toBe(1800);
-    expect(skips).toEqual([{ dungeonKey: "429:north", missed: ["Captain Kromcrush"], part: 0.83, runs: 8 }]);
+    expect(skips).toEqual([{ dungeonKey: "429:north", missed: ["Captain Kromcrush"], part: 0.833, runs: 8, top: expect.closeTo(0.7, 1) }]);
     expect(rules.bossScoring).toEqual({ version: 3, share: 0.5, more: 0.75, skips });
     const points = (r: typeof rules, seconds: number, kills: number[]) => rateRun(run({ crew: 1, day: 1, seconds, kills, from: SEASON3 }), r).score!.points;
     const plain = reviseRules(rules, { bossScoring: { version: 3, share: 0.5 } });
-    expect(points(rules, 1494, [GORDOK])).toBe(200);
+    expect(points(rules, 1499, [GORDOK])).toBe(200);
     expect(points(plain, 1350, [GORDOK])).toBe(200);
     expect(points(rules, 1800, [KROMCRUSH, GORDOK])).toBe(200);
     expect(points(rules, 1500, [GORDOK])).toBeGreaterThan(points(plain, 1500, [GORDOK]));
@@ -88,7 +89,7 @@ describe("the target of a skip enough groups made", () => {
       competitionData: { players: site.players.map((p) => ({ name: p.character, level: 60, minLevel: 60 })), encounters: site.evidence!.encounters },
       players: site.players.map((p) => ({ character: p.character, memberId: p.character, presentSec: 1400, member: { displayName: p.character } })) };
     const [row] = calculateDungeonRating([guild], rules);
-    expect(row!.details![0]).toMatchObject({ points: rateRun(site, rules).score!.points, targetSec: 1494, bossesKilled: 1, bossesTotal: 2 });
+    expect(row!.details![0]).toMatchObject({ points: rateRun(site, rules).score!.points, targetSec: 1499, bossesKilled: 1, bossesTotal: 2 });
     expect(frozenRating([row!])).not.toBeNull();
   });
   it("is measured again each season and never carried over, and Season 2's own rules have none", () => {

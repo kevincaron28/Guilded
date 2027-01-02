@@ -1,6 +1,8 @@
 import { EmbedBuilder } from "discord.js";
 import type { Lang } from "../i18n.js";
 import { seasonRuleTexts } from "./dungeon-boss-scoring.js";
+import { formatDuration } from "./dungeon-rules.js";
+import { routeTimes } from "./dungeon-score-times.js";
 import type { DungeonConfig } from "./dungeon-rules.js";
 import { hasDungeonRating, levelRuleText, provisionalNote, seasonDungeonCatalog } from "./dungeon-rating.js";
 import { BETA_DUNGEONS } from "./dungeon-beta-preset.js";
@@ -92,6 +94,12 @@ function bracketGuide(rules: BracketedRules, fr: boolean): EmbedBuilder {
     );
 }
 
+// A season with a time for 400 points per dungeon says it beside the target.
+function topText(rules: BracketedRules, key: string, fr: boolean): string {
+  const times = rules.topScore ? routeTimes(rules, key) : null;
+  return times ? ` · 400${fr ? " :" : ":"} ${formatDuration(times.sec400)}` : "";
+}
+
 // Provisional all-level season: which targets are still recommendations, and what is not rated yet.
 function provisionalFields(rules: BracketedRules, fr: boolean) {
   const waiting = rules.provisional!.waiting.length;
@@ -105,7 +113,7 @@ function provisionalFields(rules: BracketedRules, fr: boolean) {
       : `${waiting} planned dungeon(s) wait for launch data (no map ID observed): not rated yet.`] : [])
   ].join("\n") };
   return [note, ...rules.brackets.map(b => ({ name: `${fr ? "Parcours" : "Routes"} ${b.key}`, value: rules.catalog.filter(d => d.bracket === b.key)
-    .map(d => `${d.name} · ${d.minLevel === d.maxLevel ? d.minLevel : `${d.minLevel}–${d.maxLevel}`} · ${Math.round(d.targetSec / 60)} min${d.provisional ? "*" : ""}`)
+    .map(d => `${d.name} · ${d.minLevel === d.maxLevel ? d.minLevel : `${d.minLevel}–${d.maxLevel}`} · ${Math.round(d.targetSec / 60)} min${d.provisional ? "*" : ""}${topText(rules, d.dungeonKey, fr)}`)
     .join("\n").slice(0, 1024) || "—", inline: true }))];
 }
 

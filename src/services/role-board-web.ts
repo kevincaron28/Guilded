@@ -3,7 +3,7 @@ import { className } from "./dungeon-card.js";
 import { displayCharacterName } from "./character-display.js";
 import { BOARD_CSS, boardBar, boardHead, pickMenu, rankList, type RankRow } from "./leaderboard-board.js";
 import { HUB_CSS, hubTabs } from "./leaderboard-hub.js";
-import { type ComparedCount, type GradeCompared, gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, ROLE_GRADES_BETA, type GradeRole, type RoleBoard, type RunGrade } from "./role-grades.js";
+import { type ComparedCount, type GradeCompared, gradableRuns, GRADE_ROLES, gradeProgress, gradeRole, gradeTier, loadRoleBoard, ROLE_GRADE_RULES, ROLE_GRADES_BEST, ROLE_GRADES_BETA, type GradeRole, type RoleBoard, type RunGrade } from "./role-grades.js";
 import { currentEdition } from "./edition-context.js";
 import { loadLostLetters, type LostLetterBook } from "./lost-letters.js";
 import { hiddenLookup } from "./profile-privacy.js";
@@ -120,8 +120,12 @@ export function withShownNames(board: RoleBoard, book: LostLetterBook): RoleBoar
   }) };
 }
 
+/** The gold note the phone app shows under its boards: the app prints these words as they come (1.3.1 and later), so the rule's sentence sits on
+ * its own line above the beta line and needs no app update. When role grades leave beta, the sentence needs a place of its own in the app. */
+const appNote = (lang: "en" | "fr") => `${ROLE_GRADES_BEST[lang]}\n${ROLE_GRADES_BETA[lang]}`;
+
 export function roleBoardJson(board: RoleBoard): Record<string, unknown> {
-  return { role: PARAM_OF[board.role], beta: true, betaNote: { ...ROLE_GRADES_BETA }, since: board.since?.toISOString() ?? null, rules: { version: ROLE_GRADE_RULES.version, minCohort: ROLE_GRADE_RULES.minCohort, earlyCohort: ROLE_GRADE_RULES.earlyCohort, classFrom: ROLE_GRADE_RULES.classFrom, classFull: ROLE_GRADE_RULES.classFull, minDungeons: ROLE_GRADE_RULES.boardMinDungeons },
+  return { role: PARAM_OF[board.role], beta: true, betaNote: { en: appNote("en"), fr: appNote("fr") }, since: board.since?.toISOString() ?? null, rules: { version: ROLE_GRADE_RULES.version, minCohort: ROLE_GRADE_RULES.minCohort, earlyCohort: ROLE_GRADE_RULES.earlyCohort, classFrom: ROLE_GRADE_RULES.classFrom, classFull: ROLE_GRADE_RULES.classFull, minDungeons: ROLE_GRADE_RULES.boardMinDungeons },
     progress: gradeProgress(board.role).map((row) => ({ dungeon: row.dungeonKey, name: dungeonOfKey(row.dungeonKey), runs: row.runs })),
     players: board.rows.map((row, index) => ({ rank: index + 1, name: displayCharacterName(row.character), class: row.className, guild: row.guild, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs, ...(row.compared ? { compared: row.compared } : {}) })) };
 }

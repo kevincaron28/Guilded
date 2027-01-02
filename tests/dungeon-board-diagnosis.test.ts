@@ -18,7 +18,7 @@ describe("why a stored dungeon run is not on the board", () => {
     expect(whyNotOnBoard(run({ completedBy: "manual" }), season, "g1")).toMatch(/final boss kill was not detected/);
     expect(whyNotOnBoard(run({ seasonId: "old" }), season, "g1", new Map([["old", "Beta"]]))).toBe("stored under Beta");
     expect(whyNotOnBoard(run({ startedAt: new Date("2026-11-04T10:00:00Z") }), season, "g1")).toMatch(/started before Season 1/);
-    expect(whyNotOnBoard(run({ difficultyId: 1 }), season, "g1")).toMatch(/route could not be identified/);
+    expect(whyNotOnBoard(run({ difficultyId: 2 }), season, "g1")).toMatch(/route could not be identified/);
     expect(whyNotOnBoard(run({ players: [{ character: "Kev", memberId: "m1", presentSec: 300, inGuild: true, member: { guildId: "g1" } }] }), season, "g1")).toMatch(/nobody was in the run/);
     expect(whyNotOnBoard(run({ players: [{ character: "Kev", memberId: null, presentSec: 2700, inGuild: false, member: null }] }), season, "g1")).toMatch(/no player is linked/);
   });
@@ -26,7 +26,7 @@ describe("why a stored dungeon run is not on the board", () => {
     expect(whyNotOnBoard(run({ players: [{ character: "Kev", memberId: null, presentSec: 2700, inGuild: true, member: null }] }), season, "g1")).toBeNull();
   });
   it("summarises, orders reasons and writes the empty-board line", () => {
-    const d = diagnoseRuns([run({ completedBy: "manual" }), run({ completedBy: "manual" }), run({ difficultyId: 1 })], season, "g1");
+    const d = diagnoseRuns([run({ completedBy: "manual" }), run({ completedBy: "manual" }), run({ difficultyId: 2 })], season, "g1");
     expect(d).toMatchObject({ received: 3, counted: 0, reasons: [{ runs: 2 }, { runs: 1 }] });
     expect(emptyBoardNote(d, "en")).toMatch(/3 received, none counted \(2 × the final boss kill was not detected/);
     expect(emptyBoardNote(d, "fr")).toMatch(/3 reçu\(s\)/);

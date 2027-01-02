@@ -149,8 +149,8 @@ describe("a leaderboards-only sign-in", () => {
 });
 
 describe("All problems", () => {
-  const ids = ["settings-not-saved", "disk-space-low", "sign-in-expired", "bot-unreachable", "addon-missing", "addon-wrong-edition", "addon-outdated", "saved-file-missing", "saved-file-not-updated", "saved-file-unreadable", "upload-rejected", "parked-record-damaged", "wow-running-update", "companion-outdated"];
-  const variants = [{}, { offline: true, chosen: false, moved: true, tooBig: true, stuck: true, unfinished: true, store: true, applyError: true, freeMb: 5 }, { status: 403 }, { status: 413, reason: "Too big" }, { status: 400 }];
+  const ids = ["settings-not-saved", "disk-space-low", "sign-in-expired", "bot-unreachable", "bot-left-server", "addon-missing", "addon-wrong-edition", "addon-outdated", "saved-file-missing", "saved-file-not-updated", "saved-file-unreadable", "upload-rejected", "parked-record-damaged", "wow-running-update", "companion-outdated"];
+  const variants = [{}, { offline: true, chosen: false, moved: true, tooBig: true, stuck: true, unfinished: true, store: true, applyError: true, freeMb: 5, server: "Night Watch", other: true }, { status: 403 }, { status: 413, reason: "Too big" }, { status: 400 }];
 
   it("gives every problem a title and a fix, in both languages", () => {
     const source = readFileSync(new URL("../companion/problems.mjs", import.meta.url), "utf8");

@@ -1,3 +1,4 @@
+import { sameDifficulty } from "./dungeon-difficulty.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { lockDungeonCalendar } from "./dungeon-calendar-lock.js";
@@ -202,7 +203,7 @@ export function agrees(stored: RunEvidence, incoming: RunSummary): boolean {
   if (!challengesAgree(stored.challenge, incoming.challenge)) return false;
   const oldObservation = observationOf(stored,incoming.gameEdition), newObservation = observationOf(incoming,incoming.gameEdition);
   const observed = !!oldObservation && !!newObservation;
-  if (stored.instanceId !== incoming.instanceId || stored.difficultyId !== incoming.difficultyId) return false;
+  if (stored.instanceId !== incoming.instanceId || !sameDifficulty(stored.difficultyId, incoming.difficultyId)) return false;
   if (stored.routeKey && incoming.routeKey && stored.routeKey !== incoming.routeKey && !sameMapRoute(stored.routeKey, incoming.routeKey)) return false;
   if (Math.abs(stored.durationSec - incoming.durationSec) > PUBLIC_LIMITS.agreeDurationSec) return false;
   if (Math.abs(stored.endedAt.getTime() - incoming.endedAt.getTime()) > PUBLIC_LIMITS.agreeEndSec * 1000) return false;

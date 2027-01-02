@@ -1,11 +1,12 @@
 import type { Lang } from "../i18n.js";
 import { cardDate } from "./card-format.js";
 import { bossTally } from "./dungeon-boss-scoring.js";
-import { className, dungeonTheme, guildDisplayName, normalRole, roleName } from "./dungeon-card.js";
 import { formatDuration } from "./dungeon-rules.js";
+import { className, dungeonTheme, guildDisplayName, normalRole, roleName } from "./dungeon-card.js";
 import { showHiddenMarks } from "./profile-privacy.js";
 import type { LeaderPlayer, LeaderRun } from "./public-leaderboard.js";
 import { classColor, type ScoreCard } from "./score-card.js";
+import { paceNote, type RunPace } from "./score-explain.js";
 
 export interface RunPageCardInput {
   run: LeaderRun;
@@ -19,8 +20,8 @@ export interface RunPageCardInput {
   time: string;
   /** The run's score, or why it has none. */
   score?: number | undefined; unrated?: string | undefined;
-  /** The route's target time in seconds, when it has one. */
-  target?: number | undefined;
+  /** The target and time the score rests on (scoreBasis), as the page shows them; none for a run without a score. */
+  pace?: RunPace | null | undefined;
 }
 
 /**
@@ -28,14 +29,15 @@ export interface RunPageCardInput {
  * It keeps everything the page's plain card said (owner, 1 Jan 2027): pace, score scale, level bracket, party size and levels, bosses, each
  * player's role and class, and every name of a party up to twelve. A hidden player stays hidden; nothing comes from a member's season score.
  */
-export function runPageCard({ run, people, title, season, time, score, unrated, target }: RunPageCardInput, lang: Lang): ScoreCard {
+export function runPageCard({ run, people, title, season, time, score, unrated, pace: basis }: RunPageCardInput, lang: Lang): ScoreCard {
   const t = (en: string, fr: string) => lang === "fr" ? fr : en;
   const key = run.challenge;
-  const delta = target ? formatDuration(Math.abs(run.durationSec - target)) : "", goal = target ? formatDuration(target) : "";
   const pace = key ? (key.onTime ? t("Finished in time", "Terminé à temps") : t("Finished over the timer", "Terminé hors délai"))
-    : !target ? t("No target for this route yet", "Pas encore de cible pour ce parcours")
-      : run.durationSec <= target ? t(`Target ${goal} · ${delta} faster`, `Cible ${goal} · ${delta} plus vite`) : t(`Target ${goal} · ${delta} slower`, `Cible ${goal} · ${delta} plus lent`);
+    : basis ? paceNote(t, basis, run.durationSec) : t("No target for this route yet", "Pas encore de cible pour ce parcours");
   const bosses = key ? null : bossTally(run.instanceId, run.evidence?.encounters);
+  // What the skipped bosses add to the real time, where the season adds time for them: the time beside the big one is then explained on the card itself.
+  const skipped = bosses ? bosses.total - bosses.killed : 0, added = basis && skipped > 0 ? basis.countedSec - run.durationSec : 0;
+  const skipWords = added > 0 ? t(` (${skipped} skipped, +${formatDuration(added)})`, ` (${skipped} ${skipped === 1 ? "sauté" : "sautés"}, +${formatDuration(added)})`) : "";
   const scoreWords = score === undefined ? `${t("Run score", "Score de l'essai")} — ${unrated ?? t("Unrated", "Non classé")}` : t(`Run score ${score} (200 = target pace)`, `Score de l'essai ${score} (200 = rythme cible)`);
   const levels = people.flatMap((p) => p.level ?? []), low = Math.min(...levels), high = Math.max(...levels);
   const join = (parts: (string | null)[]) => parts.filter(Boolean).join("  ·  ");
@@ -46,7 +48,7 @@ export function runPageCard({ run, people, title, season, time, score, unrated, 
     people.length === 1 ? t("1 player", "1 joueur") : t(`${people.length} players`, `${people.length} joueurs`),
     key ? null : `${t("Level bracket", "Tranche de niveaux")} ${(run.bracket ?? "?").replace("-", "–")}`,
     levels.length ? `${t("Party levels", "Niveaux du groupe")} ${low === high ? low : `${low}–${high}`}` : null,
-    bosses ? `${t("Bosses", "Boss")} ${bosses.killed}/${bosses.total}` : null]);
+    bosses ? `${t("Bosses", "Boss")} ${bosses.killed}/${bosses.total}${skipWords}` : null]);
   const day = cardDate(run.endedAt, lang, "UTC");
   const footer = t("Community report · Provisional targets · Not Blizzard verified · guildedwow.com", "Rapport communautaire · Cibles provisoires · Non vérifié par Blizzard · guildedwow.com");
   return {

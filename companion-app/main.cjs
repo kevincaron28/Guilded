@@ -802,6 +802,15 @@ function trayAndWindowFollow(state, found) {
   if (decision.open && !win) return;
   if (decision.open) showWindow();
   autoOpenLatch = decision.latch;
+  // "Guilded is no longer in this server" can stay for weeks: once the member has seen it, the window does not open for it again.
+  const away = found.find((problem) => problem.id === "bot-left-server")?.data.server ?? null;
+  if (away && status.needsYou?.id === "bot-left-server" && win?.isVisible() && config.leftServerShown !== away) {
+    config.leftServerShown = away;
+    saveConfig().catch(() => {});
+  } else if (!away && config.leftServerShown && state.profiles?.length && state.profiles.every((profile) => !profile.enabled || profile.lastUpload)) {
+    delete config.leftServerShown;
+    saveConfig().catch(() => {});
+  }
 }
 
 function buildTrayMenu() {

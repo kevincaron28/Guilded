@@ -18,7 +18,9 @@ describe("public dungeon score", () => {
     expect(scoreRun(run("d", 1200, [14, 16]))?.points).toBe(200); // leniency: up to 3 under the band
     expect(scoreRun(run("d2", 1200, [10, 16]))).toBeNull();
     expect(scoreRun(run("e", 1200, [16, null as unknown as number]))).toBeNull();
-    expect(scoreRun(run("f", 1200, [16], { difficultyId: 1 }))).toBeNull();
+    expect(scoreRun(run("f", 1200, [16], { difficultyId: 2 }))).toBeNull();
+    // A few clients name the one difficulty of a dungeon 1 instead of 0 (scoring review, 1 January 2027).
+    expect(scoreRun(run("f1", 1200, [16], { difficultyId: 1 }))?.points).toBe(200);
     // Scarlet Monastery needs its wing.
     expect(scoreRun(run("g", 1200, [30], { instanceId: 189 }))).toBeNull();
   });

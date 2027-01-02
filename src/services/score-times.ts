@@ -1,45 +1,25 @@
-import { routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
-import { curveExponent, reviewHoldReason, timeRating } from "./dungeon-rating.js";
-import { MAX_DURATION_SEC } from "./dungeon-rules.js";
-import { SCORE_MAX, SCORE_ON_TARGET } from "./score-explain.js";
+import type { BracketedRules } from "./dungeon-november-rules.js";
+import { curveExponent, reviewHoldReason } from "./dungeon-rating.js";
+import { pointsForTime, routeTimes, timeForPoints, topShareOf } from "./dungeon-score-times.js";
 import type { ScoreBasis } from "./public-score.js";
+import { SCORE_MAX, SCORE_ON_TARGET } from "./score-explain.js";
 
-// "How do I get a higher score?" (Kevin, 1 January 2027: his friend asked how to score 400 and there was no answer to give). The time each
-// score needs on a dungeon, and how much faster a run has to be for its next step. Nothing is listed here: every time is found by asking
-// the season's own scoring function (timeRating), so a season with another curve or a 400 time of its own needs no change in this file.
+// "How do I get a higher score?" (Kevin, 1 January 2027: his friend asked how to score 400 and there was no answer to give): the times a
+// dungeon's page lists and a run's next step. Every time comes from dungeon-score-times.ts, the one place that knows them; none is written here.
 
 /** The scores a dungeon page gives a time for. */
 export const SCORE_GOALS = [SCORE_ON_TARGET, 250, 300, 350, SCORE_MAX] as const;
 
-/** What a time is worth against a target, under these rules: the one place this file scores a time. */
-const pointsAt = (rules: BracketedRules, targetSec: number) => (seconds: number): number => timeRating(seconds, targetSec, curveExponent(rules));
-
-/** The slowest whole second that still earns `points`, or null when no time does. A faster run never scores less, so halving finds it. */
-export function slowestFor(points: number, score: (seconds: number) => number): number | null {
-  if (score(1) < points) return null;
-  let fast = 1, slow = MAX_DURATION_SEC;
-  if (score(slow) >= points) return slow;
-  while (slow - fast > 1) {
-    const middle = Math.floor((fast + slow) / 2);
-    if (score(middle) >= points) fast = middle; else slow = middle;
-  }
-  return fast;
-}
-/** The time to show for a score: the target itself for 200 (rounding would allow a few seconds more), else the slowest time that earns it. */
-const goalSeconds = (rules: BracketedRules, targetSec: number, points: number): number | null =>
-  points === SCORE_ON_TARGET ? targetSec : slowestFor(points, pointsAt(rules, targetSec));
-/** Whether a run this fast waits for somebody to confirm it before it counts (the season's review hold). */
-const waitsForReview = (rules: BracketedRules, targetSec: number, seconds: number): boolean => reviewHoldReason(rules, seconds, targetSec, null) !== undefined;
-
-export interface ScoreTime { points: number; seconds: number; review: boolean }
-export interface RouteTimes { times: ScoreTime[]; /** The route's levels, and whether its target is still an estimate. */ min: number; max: number; estimate: boolean }
+export interface ScoreTime { points: number; seconds: number; /** A run this fast waits for somebody to confirm it before it counts. */ review: boolean }
+export interface DungeonTimes { times: ScoreTime[]; /** The dungeon's own levels, and whether its times were measured on few clears. */ min: number; max: number; estimate: boolean }
 
 /** The times of one dungeon or wing at its own levels with every required boss killed; null for a route without a target. */
-export function routeTimes(rules: BracketedRules, key: string, at: Date): RouteTimes | null {
-  const targetSec = routeTargetAt(rules, key, at), band = rules.levelBands[key];
-  if (!targetSec || !band) return null;
-  const times = SCORE_GOALS.flatMap((points) => { const seconds = goalSeconds(rules, targetSec, points); return seconds === null ? [] : [{ points, seconds, review: waitsForReview(rules, targetSec, seconds) }]; });
-  return { times, min: band.min, max: band.max, estimate: !!rules.catalog.find((route) => route.dungeonKey === key)?.provisional };
+export function dungeonTimes(rules: BracketedRules, key: string): DungeonTimes | null {
+  const row = routeTimes(rules, key), band = rules.levelBands[key];
+  if (!row || !band) return null;
+  const share = topShareOf(rules.topScore, key), target = row.sec200;
+  const seconds = [target, timeForPoints(250, target, curveExponent(rules), share), row.sec300, row.sec350, row.sec400];
+  return { times: SCORE_GOALS.map((points, i) => ({ points, seconds: seconds[i]!, review: reviewHoldReason(rules, seconds[i]!, target, null, share) !== undefined })), min: band.min, max: band.max, estimate: row.estimate };
 }
 
 export interface NextStep { points: number; seconds: number; fasterBy: number; review: boolean }
@@ -51,9 +31,12 @@ export function nextStep(rules: BracketedRules, run: { durationSec: number; poin
   if (basis.penaltyPercent) return null;
   const points = SCORE_GOALS.find((goal) => goal > run.points);
   if (points === undefined) return null;
-  const counted = goalSeconds(rules, basis.targetSec, points);
+  const exponent = curveExponent(rules), share = basis.topSec === undefined ? undefined : basis.topSec / basis.targetSec;
+  let counted = timeForPoints(points, basis.targetSec, exponent, share);
+  // The time is rounded to the second: never promise one that falls a point short.
+  while (counted > 1 && pointsForTime(counted, basis.targetSec, exponent, share) < points) counted--;
   // What skipped bosses add to the time stays added.
-  const seconds = counted === null ? 0 : counted - (basis.countedSec - run.durationSec);
+  const seconds = counted - (basis.countedSec - run.durationSec);
   if (seconds < 1 || seconds >= run.durationSec) return null;
-  return { points, seconds, fasterBy: run.durationSec - seconds, review: waitsForReview(rules, basis.targetSec, seconds) };
+  return { points, seconds, fasterBy: run.durationSec - seconds, review: reviewHoldReason(rules, seconds, basis.targetSec, null, share) !== undefined };
 }

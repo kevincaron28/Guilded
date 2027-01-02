@@ -68,6 +68,7 @@ npx tsx scripts/season-rules-change.ts --apply --by "name"     # apply: one tran
 npx tsx scripts/season-rules-change.ts --restore --by "name"   # undo the latest change (without --by: dry run of the undo)
 npx tsx scripts/season-rules-change.ts --history               # every recorded change
 npx tsx scripts/season-rules-change.ts --kill-shares           # read-only: per dungeon, each boss id with the share of completed runs that killed it
+npx tsx scripts/season-rules-change.ts --next-season           # read-only: the next season measured from the running one (times, short routes, boss shares)
 options: --off (switch the rule off instead) --top 20 --note "why"
 ```
 

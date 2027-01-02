@@ -168,7 +168,15 @@ function levelRuleField(board) {
   const r = board.levelRule;
   if (!r || typeof r !== "object") return "";
   const tpl = Number.isFinite(r.timePerLevel) && r.timePerLevel >= 0 && r.timePerLevel <= 0.5 ? r.timePerLevel : 0;
-  return `levelRule = { overLevels = ${luaInteger(r.overLevels, 60)}, belowLevels = ${luaInteger(r.belowLevels, 60)}, percentPerLevel = ${luaInteger(r.percentPerLevel, 100)}, timePerLevel = ${tpl}, minParty = ${luaInteger(r.minParty, 40)}, bossRule = ${r.bossRule === true ? "true" : "false"}${r.bossVersion === 2 ? ", bossVersion = 2" : Number.isFinite(r.skipShare) && r.skipShare >= 0 && r.skipShare <= 1 ? `, skipShare = ${r.skipShare}${Number.isFinite(r.skipMore) && r.skipMore >= 0 && r.skipMore <= 1 ? `, skipMore = ${r.skipMore}` : ""}` : ""}${Number.isFinite(r.curve) && r.curve >= 0.5 && r.curve <= 1 ? `, curve = ${r.curve}` : ""}${Number.isFinite(r.fastShare) && r.fastShare > 0 && r.fastShare < 1 ? `, fastShare = ${r.fastShare}` : ""} }, `;
+  return `levelRule = { overLevels = ${luaInteger(r.overLevels, 60)}, belowLevels = ${luaInteger(r.belowLevels, 60)}, percentPerLevel = ${luaInteger(r.percentPerLevel, 100)}, timePerLevel = ${tpl}, minParty = ${luaInteger(r.minParty, 40)}, bossRule = ${r.bossRule === true ? "true" : "false"}${r.bossVersion === 2 ? ", bossVersion = 2" : Number.isFinite(r.skipShare) && r.skipShare >= 0 && r.skipShare <= 1 ? `, skipShare = ${r.skipShare}${Number.isFinite(r.skipMore) && r.skipMore >= 0 && r.skipMore <= 1 ? `, skipMore = ${r.skipMore}` : ""}` : ""}${Number.isFinite(r.curve) && r.curve >= 0.5 && r.curve <= 1 ? `, curve = ${r.curve}` : ""}${Number.isFinite(r.fastShare) && r.fastShare > 0 && r.fastShare < 1 ? `, fastShare = ${r.fastShare}` : ""}${isShare(r.topHold) ? `, topHold = ${r.topHold}` : ""} }, `;
+}
+const isShare = (value) => Number.isFinite(value) && value > 0 && value <= 1;
+// (Season 3) The dungeon's own time for 400 points, as a part of its target, and its measured short routes (the places in `bosses` left alive).
+function routeTop(d) {
+  if (!isShare(d.topShare)) return "";
+  const skips = (Array.isArray(d.skips) ? d.skips : []).filter(s => isShare(s?.part) && isShare(s.top) && Array.isArray(s.missed) && s.missed.length && s.missed.every(n => Number.isInteger(n) && n > 0 && n <= 30)).slice(0, 12)
+    .map(s => `{ missed = { ${s.missed.slice(0, 30).join(", ")} }, part = ${s.part}, top = ${s.top} }`);
+  return `, topShare = ${d.topShare}${skips.length ? `, skips = { ${skips.join(", ")} }` : ""}`;
 }
 function routeBosses(d) {
   if (!Array.isArray(d.bosses) || d.bosses.length < 2 || d.bosses.length > 30) return "";
@@ -181,7 +189,7 @@ function routeBosses(d) {
 function seasonFields(board, shape, names) {
   if (board.detailsAvailable === undefined) return "";
   const details = (board.profiles ?? []).map(profile => !shape?.own || shape.own(profile) ? fullProfileToLua(profile) : guildmateProfileToLua(profile, shape.officer === true, names));
-  const catalog = (board.catalog ?? []).map(d => `{ dungeonKey = ${luaString(d.dungeonKey ?? String(d.instanceId))}, instanceId = ${Math.trunc(d.instanceId)}, name = ${luaString(d.name)}, targetSec = ${d.targetSec == null ? "nil" : Math.trunc(d.targetSec)}, minLevel = ${d.minLevel ?? "nil"}, maxLevel = ${d.maxLevel ?? "nil"}, provisional = ${d.provisional === true ? "true" : "false"}${typeof d.bracket === "string" ? `, bracket = ${luaString(d.bracket)}` : ""}${routeBosses(d)} }`);
+  const catalog = (board.catalog ?? []).map(d => `{ dungeonKey = ${luaString(d.dungeonKey ?? String(d.instanceId))}, instanceId = ${Math.trunc(d.instanceId)}, name = ${luaString(d.name)}, targetSec = ${d.targetSec == null ? "nil" : Math.trunc(d.targetSec)}, minLevel = ${d.minLevel ?? "nil"}, maxLevel = ${d.maxLevel ?? "nil"}, provisional = ${d.provisional === true ? "true" : "false"}${typeof d.bracket === "string" ? `, bracket = ${luaString(d.bracket)}` : ""}${routeBosses(d)}${routeTop(d)} }`);
   return `provisionalTargets = ${board.provisionalTargets === true ? "true" : "false"}, id = ${luaString(board.id ?? "")}, ratingVersion = ${Math.trunc(board.ratingVersion ?? 0)}, detailsAvailable = ${board.detailsAvailable === true ? "true" : "false"}, ${bracketList(board)}${levelRuleField(board)}profiles = { ${details.join(", ")} }, catalog = { ${catalog.join(", ")} }, `;
 }
 

@@ -3,7 +3,7 @@ import { prisma } from "../database.js";
 import { withEdition } from "../services/edition-context.js";
 import { validTimeZone, zonedInstant } from "../services/dungeon-season-schedule.js";
 import { activateSeason2, observationsEmbed, loadSeasonObservations, reviewSeason2, season2Embed } from "../services/dungeon-season2-admin.js";
-import { SCORING_V2, SEASON2_DATE } from "../services/dungeon-season2.js";
+import { nextPlannedStart, SCORING_V2, SEASON2_DATE } from "../services/dungeon-season2.js";
 import {
   cancelNextSeason, configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, scheduledNext, SeasonCalendarError, type OfficialWindow
 } from "../services/official-seasons.js";
@@ -27,7 +27,8 @@ export const ownerSeasonCommand = new SlashCommandBuilder()
   .addSubcommand(sub => sub.setName("rules").setDescription("Set reviewed dungeon rules for the next season")
     .addAttachmentOption(o => o.setName("file").setDescription("JSON with gameEdition, routes and brackets").setRequired(true)))
   .addSubcommand(sub => sub.setName("observations").setDescription("Real completion times per dungeon this season (observation only)"))
-  .addSubcommand(sub => sub.setName("season2-review").setDescription("Preview Season 2's targets computed from observed times (nothing is scheduled)")
+  .addSubcommand(sub => sub.setName("season2-review").setDescription("Preview the next season's target and 400 times from observed runs (nothing is scheduled)")
+    .addStringOption(o => o.setName("date").setDescription("Start date of the season to preview (default: the next planned one)"))
     .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v1, Season 1's rule)").addChoices({ name: "current-v1", value: "current-v1" }, { name: "current-v2", value: "current-v2" }))
     .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skip runs get a shorter target that matches their bosses (default on; false turns it off)")))
   .addSubcommand(sub => sub.setName("season2-activate").setDescription("Schedule Season 2 (default 9 December) and store the computed targets")
@@ -120,10 +121,10 @@ async function executeInEdition(interaction: ChatInputCommandInteraction): Promi
       if (!loaded) throw new SeasonCalendarError("No season has started yet: nothing to observe.");
       embeds = [observationsEmbed(loaded)];
     } else if (sub === "season2-review") {
-      const review = await reviewSeason2(prisma, season2Start(interaction), now, season2Policy(interaction), season2Scoring(interaction), season2BossScoring(interaction));
+      const review = await reviewSeason2(prisma, interaction.options.getString("date") ? season2Start(interaction) : nextPlannedStart(now), now, season2Policy(interaction), season2Scoring(interaction), season2BossScoring(interaction));
       if (!review) throw new SeasonCalendarError("No season has started yet: nothing to compute from.");
       embeds = [season2Embed(review)];
-      files = [new AttachmentBuilder(Buffer.from(JSON.stringify(review.proposal.rules, null, 2)), { name: "season2-rules.json" })];
+      files = [new AttachmentBuilder(Buffer.from(JSON.stringify(review.proposal.rules, null, 2)), { name: "next-season-rules.json" })];
     } else if (sub === "season2-activate") {
       const result = await activateSeason2(prisma, { startsAt: season2Start(interaction), name: null, actorId: interaction.user.id,
         keepRules: interaction.options.getBoolean("keep_rules") ?? false, policy: season2Policy(interaction), scoring: season2Scoring(interaction), bossScoring: season2BossScoring(interaction) }, now);

@@ -1,3 +1,4 @@
+import { difficultyIds, dungeonDifficulty, sameDifficulty } from "./dungeon-difficulty.js";
 import { escapeMarkdown } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
@@ -61,21 +62,21 @@ function runIsAllGuild(run: DungeonImportResult): boolean {
  */
 export function runHighlights(run: DungeonImportResult, prior: readonly PriorClear[]): DungeonHighlightItem[] {
   if (!run.runId || !run.valid || run.state !== "COMPLETED" || run.durationSec === null || run.runRef.startsWith("SIM-")) return [];
-  const sameDifficulty = prior.filter(row => row.difficultyId === run.difficultyId);
+  const earlierClears = prior.filter(row => sameDifficulty(row.difficultyId, run.difficultyId));
   const base = { instanceId: instanceOf(run), difficultyId: run.difficultyId, dungeonName: dungeonDisplayName(run),
     players: [...guildPlayers(run)].map(name => run.fullNames?.[name] ?? name) };
   const route = `${base.instanceId}:${run.difficultyId}`;
   const out: DungeonHighlightItem[] = [];
-  if (!sameDifficulty.length) out.push({ ...base, kind: "first", key: `first:${route}`, valueSec: run.durationSec });
+  if (!earlierClears.length) out.push({ ...base, kind: "first", key: `first:${route}`, valueSec: run.durationSec });
   if (run.guildRecord && run.previousGuildBest !== null)
     out.push({ ...base, kind: run.quickRun ? "quick" : "clear", key: `${run.quickRun ? "quick" : "clear"}:${route}:${run.runId}`, valueSec: run.durationSec, previousSec: run.previousGuildBest });
   for (const kill of bossKills(run.encounters)) {
-    const earlier = sameDifficulty.flatMap(row => row.kills.filter(other => other.id === kill.id).map(other => other.sec));
+    const earlier = earlierClears.flatMap(row => row.kills.filter(other => other.id === kill.id).map(other => other.sec));
     if (earlier.length && kill.sec < Math.min(...earlier))
       out.push({ ...base, kind: "boss", key: `boss:${kill.id}:${run.difficultyId}:${run.runId}`, label: kill.name, valueSec: kill.sec, previousSec: Math.min(...earlier) });
   }
-  if (runIsDeathless(run) && !sameDifficulty.some(row => row.deathless)) out.push({ ...base, kind: "deathless", key: `deathless:${route}`, valueSec: run.durationSec });
-  if (runIsAllGuild(run) && !sameDifficulty.some(row => row.allGuild)) out.push({ ...base, kind: "guild5", key: `guild5:${route}`, valueSec: run.durationSec });
+  if (runIsDeathless(run) && !earlierClears.some(row => row.deathless)) out.push({ ...base, kind: "deathless", key: `deathless:${route}`, valueSec: run.durationSec });
+  if (runIsAllGuild(run) && !earlierClears.some(row => row.allGuild)) out.push({ ...base, kind: "guild5", key: `guild5:${route}`, valueSec: run.durationSec });
   return out;
 }
 
@@ -85,7 +86,7 @@ const instanceOf = (run: DungeonImportResult) => run.instanceId ?? 0;
 async function previousHolders(db: RecordsDb, guildId: string, item: DungeonHighlightItem, runId: string): Promise<string[]> {
   try {
     const previous = await db.dungeonRun.findFirst({
-      where: { guildId, instanceId: item.instanceId, difficultyId: item.difficultyId, valid: true, state: "COMPLETED", durationSec: item.previousSec ?? -1,
+      where: { guildId, instanceId: item.instanceId, difficultyId: { in: difficultyIds(item.difficultyId) }, valid: true, state: "COMPLETED", durationSec: item.previousSec ?? -1,
         id: { not: runId }, NOT: { runRef: { startsWith: "SIM-" } } },
       orderBy: { endedAt: "asc" }, select: { players: { where: GUILD_PLAYER, select: { character: true } } }
     });
@@ -199,7 +200,7 @@ export async function guildBossRecords(db: Pick<PrismaClient, "dungeonRun"> & Pa
   });
   const best = new Map<string, BossRecordRow>();
   for (const run of runs) for (const kill of bossKills((run.competitionData as { encounters?: Encounter[] } | null)?.encounters)) {
-    const key = `${kill.id}:${run.difficultyId}`, previous = best.get(key);
+    const key = `${kill.id}:${dungeonDifficulty(run.difficultyId)}`, previous = best.get(key);
     if (!previous || kill.sec < previous.sec) best.set(key, { encounterId: kill.id, boss: kill.name, dungeonName: dungeonDisplayName({ dungeonName: run.dungeonName, instanceId: run.instanceId, encounters: (run.competitionData as { encounters?: Encounter[] } | null)?.encounters }), difficultyId: run.difficultyId, sec: kill.sec, endedAt: run.endedAt,
       players: run.players.map(player => player.character) });
   }

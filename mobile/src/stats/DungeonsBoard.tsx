@@ -26,7 +26,7 @@ const words = {
   wing: { en: "Wing", fr: "Aile" }, allWings: { en: "All wings", fr: "Toutes les ailes" },
   higher: { en: "How do I get a higher score?", fr: "Comment avoir un meilleur score?" },
   higherBody: { en: "Finish in this time or faster, with every required boss killed:", fr: "Termine dans ce temps ou plus vite, avec tous les boss requis tués :" },
-  estimate: { en: "These times are estimates until more groups have finished it.", fr: "Ces temps sont des estimations tant que peu de groupes l'ont terminé." },
+  estimate: { en: "Provisional: few full clears were measured for this dungeon.", fr: "Provisoire : peu de parcours complets ont été mesurés pour ce donjon." },
   bestFirst: { en: "BEST SCORE FIRST", fr: "MEILLEUR SCORE D'ABORD" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];

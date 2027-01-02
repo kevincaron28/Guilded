@@ -11,14 +11,14 @@ export interface AppRun {
   bosses: { killed: number; total: number } | null; targetSec: number | null; pace: string | null; notes: string[]; players: AppRunPlayer[];
 }
 export interface DungeonRuns { season: string; instanceId: number; wing: string | null; total: number; wings: { key: string; name: string }[]; runs: AppRun[];
-  /** The slowest time that earns each score here (one dungeon or wing, while the season runs); `estimate`: the dungeon's target still is one. */
+  /** The slowest time that earns each score here (one dungeon or wing, while the season runs); `estimate`: measured on few clears. */
   times?: { points: number; seconds: number }[]; estimate?: boolean }
 export interface DungeonRow { instanceId: number; wing: string | null; name: string; bracket: string | null; runs: number; record: { durationSec: number; players: string[] } | null }
 export interface DungeonList { season: string; brackets: { key: string; name: string }[]; dungeons: DungeonRow[] }
 export interface Scoring {
   intro: string; formula: string; scale: { min: number; target: number; max: number }; steps: { label: string; points: number }[]; season: string;
   example: { dungeon: string; points: number; pace: string; durationSec: number; targetSec: number } | null;
-  best: string[]; targets: { bracket: string; dungeons: { name: string; levels: string; targetSec: number }[] }[];
+  best: string[]; targets: { bracket: string; dungeons: { name: string; levels: string; targetSec: number; /** The dungeon's own time for 400 points (from Season 3). */ topSec?: number; estimate?: boolean }[] }[];
   /** The season titles with the season score each needs in every level range (Season 3 on); the crown has none. */
   titles?: { name: string; goals: { bracket: string; points: number }[] }[];
 }
@@ -75,7 +75,7 @@ export function parseScoring(body: unknown): Scoring {
     best: strings(data.best), ...(titles.length ? { titles } : {}),
     targets: arr(data.targets).flatMap((raw) => {
       const g = obj(raw);
-      return g && str(g.bracket) ? [{ bracket: str(g.bracket)!, dungeons: arr(g.dungeons).flatMap((r) => { const d = obj(r); return d && str(d.name) ? [{ name: str(d.name)!, levels: str(d.levels) ?? "", targetSec: num(d.targetSec) }] : []; }) }] : [];
+      return g && str(g.bracket) ? [{ bracket: str(g.bracket)!, dungeons: arr(g.dungeons).flatMap((r) => { const d = obj(r); return d && str(d.name) ? [{ name: str(d.name)!, levels: str(d.levels) ?? "", targetSec: num(d.targetSec), ...(optNum(d.topSec) ? { topSec: optNum(d.topSec)! } : {}), ...(d.estimate === true ? { estimate: true } : {}) }] : []; }) }] : [];
     })
   };
 }

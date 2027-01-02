@@ -124,7 +124,7 @@ linked to nobody ("Frank Shifter 🎮") is one player. Four rules keep them on t
   of theirs, linked to nobody, answers in game. Nothing the bot sees proves it: the names differ, a companion also uploads what
   guildmates did (`guildmate-relay.ts`), and two friends look the same as one player with two accounts. So the private answer under a
   role button, and the Class & role panel, list the raid's 🎮 answers the bot knows and ask "Is one of these characters you?". A yes
-  is the same link as `/character link`, with a Not mine button; "None of these" is a BLOCKED claim per name shown, so it is not asked
+  is the same link as Link a character in `/character list`, with a Not mine button; "None of these" is a BLOCKED claim per name shown, so it is not asked
   again. No message is sent, no pair is ever suggested to a player, and no answer changes nothing. The Officer menu names the 🎮
   answers left over, next to Same person.
   - **How often.** A sign-up reply asks a player about each character once, ever, on any raid (an ASKED claim, shared with the "Is this
@@ -137,7 +137,7 @@ linked to nobody ("Frank Shifter 🎮") is one player. Four rules keep them on t
     (`rank-roles.ts`). Each pick writes one line in the officers' log. The real player gets it back without an officer as soon as their
     own companion sends that character (`contestCharacter`, with an undo by private message); naming it instead sends the question to
     the officers. An officer uses `/character unlink` (that member is never offered it again) or `/character move`. The one who
-    picked it has Not mine, and `/character link` takes back a "none of these".
+    picked it has Not mine, and Link a character in `/character list` takes back a "none of these".
   - **Private core raids.** The question follows `visibleRaidWhere`: a core raid that isn't recruiting names its 🎮 answers only to its
     core and those already down for it, and nobody else can pick from it.
 - Already linked: the stored answers keep a name as "linked to nobody" until the next calendar read. `samePeopleOf` also looks up who

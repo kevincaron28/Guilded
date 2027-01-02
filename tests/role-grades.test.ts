@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy, ROLE_GRADES_BETA, classShare, comparedWith, ROLE_GRADE_RULES } from "../src/services/role-grades.js";
+import { cardWithGrades, isEarlyGrade, characterRoleGrades, gradeBeforePost, gradeKey, publicRunGrades, roleBoardsForAddon, gradeMetrics, gradeRuns, gradeTier, levelBand, loadRoleBoard, percentileOf, withGrades, type GradePlayer, type GradeRun, clearGradeProgress, gradableRuns, gradeProgress, publicRunMetered, regradeRoleGrades, roleWaitsOf, oneCopyPerClear, sameClearCopy, ROLE_GRADES_BEST, ROLE_GRADES_BETA, classShare, comparedWith, ROLE_GRADE_RULES } from "../src/services/role-grades.js";
 import { gradeLine, runCardsOf } from "../src/services/dungeon-card.js";
 import { roleBoardBody, roleBoardJson, gradeHtml, gradeNote, ownGradeNote, betaNote, comparedText } from "../src/services/role-board-web.js";
 import { canDispel, interruptBy } from "../src/services/class-abilities.js";
@@ -488,12 +488,23 @@ describe("role grades are beta (27 December 2026)", () => {
     expect(betaNote((en) => en)).toContain("timings and weights will be adjusted");
   });
   it("tells the phone app in roles.json", () => {
-    expect(roleBoardJson(board)).toMatchObject({ beta: true, betaNote: { en: ROLE_GRADES_BETA.en, fr: ROLE_GRADES_BETA.fr } });
+    // The app prints the note as it comes: the rule's sentence on its own line, then the beta line, whole.
+    expect(roleBoardJson(board)).toMatchObject({ beta: true, betaNote: { en: `${ROLE_GRADES_BEST.en}\n${ROLE_GRADES_BETA.en}`, fr: `${ROLE_GRADES_BEST.fr}\n${ROLE_GRADES_BETA.fr}` } });
   });
   it("marks the Discord board, with or without ranked players", () => {
     const empty = roleBoardEmbed(board, "en").toJSON(), full = roleBoardEmbed({ ...board, rows: [{ character: "Kev", className: "WARRIOR", guild: null, grade: 80, best: 90, dungeons: 3, runs: 3 }] } as never, "fr").toJSON();
     expect(empty.title).toBe("Role grades (beta): Tanks"); expect(empty.footer?.text).toBe(ROLE_GRADES_BETA.en);
     expect(full.title).toBe("Notes par rôle (bêta) : Tanks"); expect(full.footer?.text).toContain(ROLE_GRADES_BETA.fr);
+  });
+  it("the Discord board says that the best grade in each dungeon counts, between the lines it already had", () => {
+    const rows = Array.from({ length: 15 }, (_, i) => ({ character: `Averylongname Surname${i}`, className: "WARRIOR", guild: null, grade: 80.5, best: 90, dungeons: 8, runs: 30 }));
+    for (const lang of ["en", "fr"] as const) {
+      const embed = roleBoardEmbed({ ...board, rows } as never, lang).toJSON(), lines = embed.footer!.text.split("\n");
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toMatch(/^(Grade|Note) 0-100/); expect(lines[1]).toBe(ROLE_GRADES_BEST[lang]); expect(lines[2]).toBe(ROLE_GRADES_BETA[lang]);
+      expect(embed.description!.split("\n")).toHaveLength(15); // nobody is pushed out
+      expect(embed.footer!.text.length).toBeLessThan(2048);
+    }
   });
   it("the addon's role page shows the same line, translated", () => {
     const stats = readFileSync("addon/Guilded/Modules/DungeonStats.lua", "utf8");

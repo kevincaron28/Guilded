@@ -135,7 +135,7 @@ export function isOfficerLevel(rankName: string | null | undefined, rankIndex: n
   return rankIndex == null || rankIndex <= OFFICER_MAX_RANK_INDEX || OFFICER_NAME.test(rankName ?? "");
 }
 /** Officer level by what is known (a missing rank index does not count): for rows the bot may suggest moving UP out of an alt rank. */
-function knownOfficerLevel(rankName: string | null | undefined, rankIndex: number | null | undefined): boolean {
+export function knownOfficerLevel(rankName: string | null | undefined, rankIndex: number | null | undefined): boolean {
   return (rankIndex != null && rankIndex <= OFFICER_MAX_RANK_INDEX) || OFFICER_NAME.test(rankName ?? "");
 }
 

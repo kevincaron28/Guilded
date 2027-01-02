@@ -40,11 +40,15 @@ export function skipTarget(target: number, tally: BossTally | null | undefined, 
  * of the shared share. `part` is that time as a part of the route's whole target, so it follows level differences and later corrections of
  * the target. Example: a Dire Maul North tribute run leaves Captain Kromcrush alive on purpose and still takes most of a full clear.
  */
-export interface SkipPart { dungeonKey: string; missed: string[]; part: number; runs: number }
+export interface SkipPart { dungeonKey: string; missed: string[]; part: number; runs: number; /** Its own 400 time, as a part of its own target (dungeon-score-times.ts). */ top?: number | undefined }
 export const sameBosses = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+/** The measured skip this run made, when the season has one for the same bosses left alive. */
+export function ownSkip(run: { key: string; missed: readonly string[] | null }, skips: readonly SkipPart[] | undefined): SkipPart | undefined {
+  return run.missed?.length ? skips?.find((skip) => skip.dungeonKey === run.key && sameBosses(skip.missed, run.missed!)) : undefined;
+}
 /** The target of a run under boss rule 3: its own bosses' measured target when the season has one, else the shared share. */
 export function matchedTarget(target: number, run: { key: string; tally: BossTally | null; missed: readonly string[] | null }, rule: { share: number; more?: number | undefined; skips?: readonly SkipPart[] | undefined }): number {
-  const own = run.missed?.length ? rule.skips?.find((skip) => skip.dungeonKey === run.key && sameBosses(skip.missed, run.missed!)) : undefined;
+  const own = ownSkip(run, rule.skips);
   return own ? Math.max(1, Math.round(target * own.part)) : skipTarget(target, run.tally, rule.share, rule.more);
 }
 /** The score of a full clear exactly on target (`200 x target / time` at time = target). */
@@ -139,16 +143,24 @@ export function validTally(killed: unknown, total: unknown): boolean {
  * Every optional scoring rule a season carries, in plain words (12 Dec 2026 scoring review): the boss rule, the softer curve and the review
  * hold. Empty when the season has none of them. `curve: false` leaves the curve out, for a page that already gives the formula.
  */
-export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined; skips?: readonly SkipPart[] | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined }, show: { curve?: boolean } = {}): string[] {
+export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined; skips?: readonly SkipPart[] | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined; topScore?: { hold: number } | undefined }, show: { curve?: boolean } = {}): string[] {
   const fr = lang === "fr";
   const out: string[] = [];
   if (rules.bossScoring) out.push(bossRuleText(lang, rules.bossScoring));
-  if (rules.curve && show.curve !== false) {
+  if (rules.topScore && show.curve !== false) {
+    const e = rules.curve?.exponent ?? 1, power = e === 1 ? "" : fr ? ` à la puissance ${String(e).replace(".", ",")}` : ` to the power ${e}`;
+    out.push(fr ? `Chaque donjon a deux temps : la cible donne 200 points et son propre temps pour 400 en donne 400, environ un groupe sur cent l'atteint. Entre les deux, plus vite donne plus. Plus lent que la cible : 200 × (cible ÷ durée)${power}, jamais moins de 50.`
+      : `Each dungeon has two times: the target is worth 200, and its own 400 time is worth 400, which about 1 group in 100 reaches. In between, faster scores more. Slower than the target: 200 × (target ÷ time)${power}, never under 50.`);
+  } else if (rules.curve && show.curve !== false) {
     const e = fr ? String(rules.curve.exponent).replace(".", ",") : String(rules.curve.exponent);
     out.push(fr ? `Courbe adoucie : 200 × (cible ÷ durée) à la puissance ${e}, toujours entre 50 et 400. Deux fois plus vite que la cible donne environ ${Math.round(200 * 2 ** rules.curve.exponent)}, pas 400.`
       : `Softer curve: 200 × (target ÷ time) to the power ${e}, still 50 to 400. Twice as fast as the target gives about ${Math.round(200 * 2 ** rules.curve.exponent)}, not 400.`);
   }
-  if (rules.fastReview) {
+  if (rules.topScore) {
+    const share = Math.round((1 - rules.topScore.hold) * 100);
+    out.push(fr ? `Un essai plus rapide de ${share} % que le temps pour 400 attend la vérification d'un officier avant d'être classé.`
+      : `A run more than ${share}% faster than the 400 time waits for an officer's review before it is ranked.`);
+  } else if (rules.fastReview) {
     const share = Math.round(rules.fastReview.share * 100);
     out.push(fr ? `Un essai plus rapide que ${share} % de la cible attend la vérification d'un officier avant d'être classé.`
       : `A run faster than ${share}% of the target waits for an officer's review before it is ranked.`);

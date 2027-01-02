@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { guildWhere } from "../services/guild-scope.js";
 import { className } from "../services/dungeon-card.js";
 import { displayCharacterName } from "../services/character-display.js";
-import { loadRoleBoard, ROLE_GRADE_RULES, ROLE_GRADES_BETA, type GradeRole, type RoleBoard } from "../services/role-grades.js";
+import { loadRoleBoard, ROLE_GRADE_RULES, ROLE_GRADES_BEST, ROLE_GRADES_BETA, type GradeRole, type RoleBoard } from "../services/role-grades.js";
 import { BRAND } from "../brand.js";
 
 // (10.0) /leaderboard board:tanks|healers|dps: this guild's role board. Each member's best role grade in each dungeon this season,
@@ -29,7 +29,7 @@ export function roleBoardEmbed(board: RoleBoard, lang: Lang, options: { siteUrl?
   }
   const lines = board.rows.slice(0, 15).map((row, index) => `**${index + 1}.** ${displayCharacterName(row.character)}${row.className ? ` (${className(row.className, lang)})` : ""}: **${row.grade}** · ${fr ? "meilleure" : "best"} ${row.best} · ${row.dungeons} ${fr ? "donjons" : "dungeons"}`);
   return embed.setDescription(lines.join("\n"))
-    .setFooter({ text: `${fr ? "Note 0-100 face au même rôle (et à sa classe dès qu'assez de parcours le permettent) dans le même donjon cette saison. Ne change pas la cote." : "Grade 0-100 against the same role (and the same class once enough runs allow it) in the same dungeon this season. It does not change the rating."}\n${beta}` });
+    .setFooter({ text: `${fr ? "Note 0-100 face au même rôle (et à sa classe dès qu'assez de parcours le permettent) dans le même donjon cette saison. Ne change pas la cote." : "Grade 0-100 against the same role (and the same class once enough runs allow it) in the same dungeon this season. It does not change the rating."}\n${fr ? ROLE_GRADES_BEST.fr : ROLE_GRADES_BEST.en}\n${beta}` });
 }
 
 export async function executeRoleBoard(interaction: ChatInputCommandInteraction, role: GradeRole): Promise<void> {

@@ -62,6 +62,13 @@ export const ROLE_GRADES_BETA = {
   fr: "Bêta : les notes par rôle sont nouvelles. Leurs temps et leurs poids seront ajustés à mesure que d'autres parcours arrivent, alors les notes peuvent encore changer."
 } as const;
 
+/** (1 January 2027, Kevin: "Draft the line") What a board's grade is made of, in one sentence, so nobody thinks a poor first run holds them
+ * back (loadRoleBoard). On the Discord boards, and in the phone app through roles.json; the website's boards and the addon already say it. */
+export const ROLE_GRADES_BEST = {
+  en: "Your best grade in each dungeon counts, so a better run replaces a poor one.",
+  fr: "Ta meilleure note dans chaque donjon compte : un meilleur parcours remplace donc un moins bon."
+} as const;
+
 export type GradeRole = "TANK" | "HEALER" | "DPS";
 export const GRADE_ROLES: readonly GradeRole[] = ["TANK", "HEALER", "DPS"];
 type Metric = "dps" | "hps" | "interrupts" | "dispels" | "survival" | "time" | "takenShare" | "avoidable";

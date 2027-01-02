@@ -115,7 +115,7 @@ const STRINGS = {
   "level.phoneOther": { en: "{name} is level {level}, and {raid} needs {min}. Sign up with {other} on the Discord post, or answer Maybe.", fr: "{name} est niveau {level}, et {raid} demande {min}. Inscris-toi avec {other} sur le message Discord, ou réponds Peut-être." },
   "level.phoneNone": { en: "{name} is level {level}, and {raid} needs {min}. Answer Maybe if it will be ready by then.", fr: "{name} est niveau {level}, et {raid} demande {min}. Réponds Peut-être s'il sera prêt d'ici là." },
   // "Is one of these characters you?" in a private raid answer (services/raid-mine.ts).
-  "mine.ask": { en: "🎮 These characters answered this raid in game and aren't linked to anyone. If one of them is you, pick it below so you're counted once.", fr: "🎮 Ces personnages ont répondu à ce raid en jeu et ne sont liés à personne. Si l'un d'eux est toi, choisis-le ci-dessous pour être compté une seule fois." },
+  "mine.ask": { en: "🎮 These characters answered this raid in game and aren't linked to anyone. If one of them is you, pick it below so you're counted once.", fr: "🎮 Ces personnages ont répondu à ce raid en jeu et ne sont liés à personne. Si l'un d'eux, c'est toi, choisis-le ci-dessous pour être compté une seule fois." },
   "mine.askOne": { en: "🎮 **{name}** answered this raid in game and isn't linked to anyone. If that's you, say so below so you're counted once.", fr: "🎮 **{name}** a répondu à ce raid en jeu et n'est lié à personne. Si c'est toi, dis-le ci-dessous pour être compté une seule fois." },
   "mine.prompt": { en: "Is one of these characters you?", fr: "L'un de ces personnages est-il à toi ?" },
   "mine.yes": { en: "Yes, {name} is mine", fr: "Oui, {name} est à moi" },

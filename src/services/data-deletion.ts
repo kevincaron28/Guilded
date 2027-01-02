@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { clearLeaderboardCaches } from "./leaderboard-cache-hooks.js";
+import { titlePlayerKey } from "./season-titles.js";
 
 // "Delete my data" (8.5). Everything about a member is shared, so the only privacy control left is this one request,
 // which the Microsoft Store privacy policy and Discord's developer terms require. It removes what identifies the
@@ -123,6 +124,20 @@ export async function anonymiseRaidKills(database: Pick<PrismaClient, "raidKill"
   }
 }
 
+/** The season titles of the member's characters (season-titles.ts) go with them: a title without its player says nothing. */
+export async function deleteDungeonTitles(database: Pick<PrismaClient, "dungeonTitle">, characters: OwnCharacter[]): Promise<number> {
+  // The record's key is the name as the boards compare it, so "Kev Kev" is looked up as "kev" too.
+  const keys = [...new Set(characters.map(row => titlePlayerKey({ character: row.name.trim(), realm: "" })))].filter(key => key !== "|");
+  if (!keys.length) return 0;
+  const rows = await database.dungeonTitle.findMany({ where: { OR: keys.map(key => ({ playerKey: { startsWith: key } })) }, select: { id: true, playerKey: true } });
+  const mine = rows.filter(row => {
+    const [name, realm] = row.playerKey.split("|");
+    return characters.some(own => isOwnName({ ...own, name: titlePlayerKey({ character: own.name.trim(), realm: "" }).slice(0, -1) }, name!, realm || null));
+  });
+  if (mine.length) await database.dungeonTitle.deleteMany({ where: { id: { in: mine.map(row => row.id) } } });
+  return mine.length;
+}
+
 export async function deleteMyData(database: PrismaClient, discordUserId: string): Promise<DeletionSummary> {
   if (!/^\d{5,25}$/.test(discordUserId)) throw new Error("A Discord user id is required.");
   // The public run and duel rows go first, outside the transaction (set-based, batched, safe to repeat): if this fails nothing else has been
@@ -133,6 +148,7 @@ export async function deleteMyData(database: PrismaClient, discordUserId: string
     await anonymisePublicRuns(database, named, ties);
     await anonymisePublicDuels(database, named, ties);
     await anonymiseRaidKills(database, named);
+    await deleteDungeonTitles(database, named);
     return await deleteWithinTransaction(database, discordUserId);
   } finally {
     clearLeaderboardCaches(); // the public pages drop what they cached (rosters, observed guilds) at once, even if the transaction failed after the public rows changed

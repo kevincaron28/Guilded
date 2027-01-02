@@ -1993,6 +1993,29 @@ model OfficialSeason {
   @@unique([gameEdition, startsAt])
 }
 
+// Dungeon season titles (season-titles.ts, from Season 3): who earned which title, with what score and on which runs. A title stays when
+// scores or rules change later; `revokedAt` is set only when a run it rested on was taken off the public boards and the score went with it.
+// `playerKey` is the public character (lowercase name, "|", lowercase realm), as the boards tell players apart; no Discord id is kept.
+model DungeonTitle {
+  id          String    @id @default(cuid())
+  gameEdition String    @default("forever")
+  season      Int
+  // The level range ("15-29", "30-44", "45-59", "60").
+  bracket     String
+  playerKey   String
+  // torchbearer, gatebreaker, deepwalker, timetamer, legend or crown.
+  title       String
+  points      Int
+  // The crown only: the place at the season's end (1 to 3).
+  place       Int?
+  // The public runs the score added up when the title was earned.
+  runIds      String[]
+  earnedAt    DateTime  @default(now())
+  revokedAt   DateTime?
+  @@unique([gameEdition, season, bracket, playerKey, title])
+  @@index([gameEdition, playerKey])
+}
+
 model DungeonSeason {
   id           String                    @id @default(cuid())
   guildId      String

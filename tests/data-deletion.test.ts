@@ -22,6 +22,7 @@ function fixture() {
     character: { findMany: vi.fn(async () => [{ name: "Kev Caron", realm: "Doomhowl", member: { guildId: "g1" } }]) },
     publicRunPlayer: { findMany: vi.fn(async () => []) }, publicRun: { findUnique: vi.fn(async () => null), update: vi.fn(async () => ({})) }, publicRunUpload: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
     raidKill: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
+    dungeonTitle: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
     publicDuel: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) }, publicDuelReport: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
     $executeRaw: vi.fn(async (...args: unknown[]) => { void args; return 0; })
   };

@@ -4,6 +4,8 @@ import { routeTimes } from "./dungeon-score-times.js";
 import type { DungeonRecordRow, LeaderPlayer, LeaderRun, RankedRun } from "./public-leaderboard.js";
 import { shownParty } from "./lost-letters.js";
 import { scoreBasis, type ScoreBasis, type ScoreRow } from "./public-score.js";
+import { nextStep } from "./score-times.js";
+import { nextStepWords } from "./season-titles-web.js";
 import { SCORE_MAX, SCORE_MIN, SCORE_ON_TARGET, paceWords, scoreFormula, scoreNotes, scoreStepRows } from "./score-explain.js";
 
 // What the phone app needs to show the five leaderboard upgrades on its own screens (Kevin, 31 December 2026: "make sure this
@@ -16,15 +18,16 @@ const nameOf = (player: LeaderPlayer) => player.displayName || player.character;
 /** One run of a dungeon with its score in words. `players` holds a hidden profile's placeholder name, as on the site's run lists. */
 export interface AppRun {
   runId: string; rank: number | null; points: number | null; dungeon: string; durationSec: number; endedAt: string;
-  bosses: { killed: number; total: number } | null; targetSec: number | null; pace: string | null; notes: string[];
+  bosses: { killed: number; total: number } | null; targetSec: number | null; pace: string | null; /** Why the score is what it is, then, while the season runs, what the next one takes: every installed app shows these lines. */ notes: string[];
   players: { name: string; className: string | null; role: string | null; hidden?: true }[];
 }
-export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRules, dungeon: string): AppRun {
+export function appRun(t: T, { run, score, rank }: RankedRun, rules: BracketedRules, dungeon: string, running = false): AppRun {
   const basis = score ? scoreBasis(run, rules) : null;
+  const next = running && score && basis ? nextStepWords(t, score.points, nextStep(rules, { durationSec: run.durationSec, points: score.points }, basis)) : null;
   return {
     runId: run.runId, rank, points: score?.points ?? null, dungeon, durationSec: run.durationSec, endedAt: run.endedAt.toISOString(),
     bosses: bossTally(run.instanceId, run.evidence?.encounters) ?? null,
-    targetSec: basis?.targetSec ?? null, pace: basis ? paceWords(t, basis) : null, notes: basis ? scoreNotes(t, run, basis) : [],
+    targetSec: basis?.targetSec ?? null, pace: basis ? paceWords(t, basis) : null, notes: [...(basis ? scoreNotes(t, run, basis) : []), ...(next ? [`${next.lead} ${next.text}`.trim()] : [])],
     players: shownParty(run.players as LeaderPlayer[]).map((player) => ({ name: nameOf(player), className: player.className ?? null, role: player.role ?? null, ...(player.hidden ? { hidden: true } : {}) }))
   };
 }

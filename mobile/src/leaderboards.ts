@@ -16,7 +16,7 @@ export interface DungeonList { season: string; brackets: { key: string; name: st
 export interface Scoring {
   intro: string; formula: string; scale: { min: number; target: number; max: number }; steps: { label: string; points: number }[]; season: string;
   example: { dungeon: string; points: number; pace: string; durationSec: number; targetSec: number } | null;
-  best: string[]; targets: { bracket: string; dungeons: { name: string; levels: string; targetSec: number }[] }[];
+  best: string[]; targets: { bracket: string; dungeons: { name: string; levels: string; targetSec: number; /** The dungeon's own time for 400 points (from Season 3). */ topSec?: number; estimate?: boolean }[] }[];
 }
 
 const obj = (v: unknown): Record<string, unknown> | null => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -68,7 +68,7 @@ export function parseScoring(body: unknown): Scoring {
     best: strings(data.best),
     targets: arr(data.targets).flatMap((raw) => {
       const g = obj(raw);
-      return g && str(g.bracket) ? [{ bracket: str(g.bracket)!, dungeons: arr(g.dungeons).flatMap((r) => { const d = obj(r); return d && str(d.name) ? [{ name: str(d.name)!, levels: str(d.levels) ?? "", targetSec: num(d.targetSec) }] : []; }) }] : [];
+      return g && str(g.bracket) ? [{ bracket: str(g.bracket)!, dungeons: arr(g.dungeons).flatMap((r) => { const d = obj(r); return d && str(d.name) ? [{ name: str(d.name)!, levels: str(d.levels) ?? "", targetSec: num(d.targetSec), ...(optNum(d.topSec) ? { topSec: optNum(d.topSec)! } : {}), ...(d.estimate === true ? { estimate: true } : {}) }] : []; }) }] : [];
     })
   };
 }

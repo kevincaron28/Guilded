@@ -2,6 +2,8 @@ import { calibrationSample, CALIBRATION_POLICY } from "./dungeon-calibration.js"
 import { missedBosses } from "./dungeon-boss-scoring.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
+import { measuredShare } from "./dungeon-score-times.js";
+import { REVIEW_HOLD_REASON } from "./dungeon-rating.js";
 import { characterId, fullClear, rateRun, type ScoreRun } from "./public-score.js";
 
 // Observation only (owner request, 6 November 2026): real completion times per dungeon route and
@@ -10,7 +12,7 @@ import { characterId, fullClear, rateRun, type ScoreRun } from "./public-score.j
 // docs/DUNGEON_SEASON_2_PLAN.md explains what is counted and why.
 
 /** Runs of one route that left the same bosses alive, timed like full clears are (one time per crew and day). */
-export interface SkipObservation { missed: string[]; count: number; samples: number; crews: number; median: number | null }
+export interface SkipObservation { missed: string[]; count: number; samples: number; crews: number; median: number | null; /** Runs the review hold keeps unranked. */ held?: number; /** As on a route: its 400 time as a part of its median, measured. */ topShare?: number | null }
 export interface RouteObservation {
   key: string; name: string; bracket: string; targetSec: number;
   /** Ranked, unpenalised full clears on this route (every accepted public run counts once, whoever uploaded it). */
@@ -19,6 +21,8 @@ export interface RouteObservation {
   /** One time per crew and UTC day (repeat farming and swapped-in crews add no weight): the number the formula trusts. */
   samples: number; crews: number; days: number;
   independentMedian: number | null; independentP25: number | null; independentP75: number | null;
+  /** Its 400 time as a part of the median, from how far ahead the fastest tenth is (dungeon-score-times.ts); null with few clears. */
+  topShare?: number | null;
   /** The crew/day policy of dungeon-calibration.ts is met (20 samples, 5 crews, 3 days). */
   ready: boolean;
   /** Runs whose recorded start was not a first combat or a peer-confirmed one (excluded from the independent sample). */
@@ -61,7 +65,19 @@ const timed = (run: ScoreRun) => ({ id: run.runId, seconds: run.durationSec, end
 export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Date, to: Date | null): SeasonObservations {
   const v2Rules = withIntegrityWindow({ ...rules, evidencePolicy: "current-v2" as const }, from, to);
   const byRoute = new Map<string, { run: ScoreRun; bracket: string; v2: boolean }[]>();
-  const skipped = new Map<string, Map<string, { missed: string[]; runs: ScoreRun[] }>>();
+  const skipped = new Map<string, Map<string, { missed: string[]; runs: ScoreRun[]; held: number }>>();
+  const addSkip = (run: ScoreRun, key: string, held: boolean) => {
+    const missed = missedBosses(run.instanceId, run.evidence?.encounters);
+    if (!missed?.length) return;
+    const same = skipped.get(key) ?? new Map<string, { missed: string[]; runs: ScoreRun[]; held: number }>();
+    const id = [...missed].sort().join("|"), row = same.get(id) ?? { missed, runs: [], held: 0 };
+    row.runs.push(run); if (held) row.held++;
+    same.set(id, row); skipped.set(key, same);
+  };
+  // The same rules without the review hold: a short route is far under the whole target, so the hold keeps most of its runs, and a skip nobody
+  // ever timed would stay held for good (1 January 2027: 20 of 24 such Sunken Temple runs).
+  const unheld: BracketedRules = { ...rules, ...(rules.topScore ? { topScore: { ...rules.topScore, hold: 0 } } : {}) };
+  delete unheld.fastReview;
   const unrated = new Map<number, { name: string; times: number[]; levels: number[] }>();
   let ratedRuns = 0, penalisedRuns = 0, v2Runs = 0, totalRuns = 0, skipRuns = 0;
   for (const run of runs) {
@@ -69,6 +85,10 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     totalRuns++;
     const verdict = rateRun(run, rules);
     if (!verdict.score) {
+      if (verdict.reason === REVIEW_HOLD_REASON && !fullClear(run)) {
+        const score = rateRun(run, unheld).score;
+        if (score && !score.penaltyPercent) addSkip(run, score.key, true);
+      }
       // A completed clear of a map no route covers yet: what the next season could add.
       if (verdict.reason === "Route not rated yet" && run.evidence?.completedBy === "final boss") {
         const row = unrated.get(run.instanceId) ?? { name: run.dungeonName, times: [], levels: [] };
@@ -85,12 +105,7 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     // Runs that skipped the same bosses are timed together: enough of them give that skip its own target (dungeon-season2.ts proposeSkips).
     if (!fullClear(run)) {
       skipRuns++;
-      const missed = missedBosses(run.instanceId, run.evidence?.encounters);
-      if (missed?.length) {
-        const same = skipped.get(verdict.score.key) ?? new Map<string, { missed: string[]; runs: ScoreRun[] }>();
-        const id = [...missed].sort().join("|"), row = same.get(id) ?? { missed, runs: [] };
-        row.runs.push(run); same.set(id, row); skipped.set(verdict.score.key, same);
-      }
+      addSkip(run, verdict.score.key, false);
       continue;
     }
     const v2 = rateRun(run, v2Rules).score !== null;
@@ -105,14 +120,14 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     const sample = calibrationSample(rows.map(r => timed(r.run)));
     const skips = [...skipped.get(route.dungeonKey)?.values() ?? []].map((row): SkipObservation => {
       const s = calibrationSample(row.runs.map(timed));
-      return { missed: row.missed, count: row.runs.length, samples: s.times.length, crews: s.crews, median: s.median };
+      return { missed: row.missed, count: row.runs.length, samples: s.times.length, crews: s.crews, median: s.median, ...(row.held ? { held: row.held } : {}), topShare: measuredShare(s.times) };
     }).sort((a, b) => b.count - a.count || a.missed.join().localeCompare(b.missed.join()));
     return {
       key: route.dungeonKey, name: names.get(route.dungeonKey) ?? route.dungeonKey, bracket: rules.routeBracket[route.dungeonKey] ?? "",
       targetSec: rules.targets[route.dungeonKey]!, count: rows.length,
       median: medianOf(times), p25: quantileOf(times, 0.25), p75: quantileOf(times, 0.75),
       samples: sample.times.length, crews: sample.crews, days: sample.days,
-      independentMedian: sample.median, independentP25: sample.p25, independentP75: sample.p75, ready: sample.ready,
+      independentMedian: sample.median, independentP25: sample.p25, independentP75: sample.p75, topShare: measuredShare(sample.times), ready: sample.ready,
       otherStart: starts.filter(s => s.known && s.trigger !== "first combat").length,
       unverifiedStart: starts.filter(s => !s.known).length,
       v2Count: rows.filter(r => r.v2).length, ...(skips.length ? { skips } : {})

@@ -2,6 +2,7 @@ import { BOSS_SCORING_V3, type SkipPart } from "./dungeon-boss-scoring.js";
 import { createBracketedDungeonRules, ONE_ROW_APPROVED, type BracketRoute, type BracketedRules } from "./dungeon-november-rules.js";
 import { commonShare, proposeShare, TOP_POLICY, type TopScore } from "./dungeon-score-times.js";
 import type { RouteObservation } from "./dungeon-season-observations.js";
+import { zonedTime } from "./raid-time.js";
 import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_ROUTES, endgameRoutes, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
 
 // Season 2 proposal (owner request, 6 November 2026). Season 1 keeps its frozen current-v1 rules;
@@ -11,7 +12,6 @@ import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_ROUTES,
 
 /** Forever's first raids open on 9 December 2026; 15:00 Pacific is the same 23:00 UTC as Season 1. */
 export const SEASON2_DATE = { date: "2026-12-09", hour: 15, timeZone: "America/Los_Angeles" } as const;
-export const SEASON2_NAME = "Season 2";
 /**
  * Season 3 is planned for 27 January 2027, 15:00 Pacific (23:00 UTC, a Wednesday like the other starts): owner decision of 30 November 2026,
  * a short Season 2 so the guessed level 45-60 targets are replaced by measured ones. Only one season can wait to start, so it is scheduled
@@ -20,6 +20,16 @@ export const SEASON2_NAME = "Season 2";
 export const SEASON3_DATE = { date: "2027-01-27", hour: 15, timeZone: "America/Los_Angeles" } as const;
 /** The planned official season starts, in order (number, date). The owner reminder and the activation default read this list. */
 export const PLANNED_SEASONS = [{ number: 2, ...SEASON2_DATE }, { number: 3, ...SEASON3_DATE }] as const;
+
+/** A planned start as an instant. */
+export const plannedStart = (p: { date: string; hour: number; timeZone: string }): Date => {
+  const [year, month, day] = p.date.split("-").map(Number) as [number, number, number];
+  return zonedTime(year, month, day, p.hour, 0, p.timeZone);
+};
+/** The next planned season that has not started at `now` (the season a review measures for), or the last one when every planned date has passed. */
+export const nextPlannedStart = (now: Date): Date => { const starts = PLANNED_SEASONS.map(plannedStart); return starts.find(at => at > now) ?? starts.at(-1)!; };
+/** "Season 3" for a start on or after its planned day, whatever the exact hour. */
+export const seasonNameAt = (startsAt: Date): string => `Season ${[...PLANNED_SEASONS].reverse().find(p => startsAt.toISOString().slice(0, 10) >= p.date)?.number ?? 2}`;
 
 export const TARGET_POLICY = {
   /** From this many full clears (one time per group and day) by this many groups, the target is their median (Season 3, 26 December 2026). */

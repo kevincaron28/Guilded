@@ -5,7 +5,7 @@ import { observeSeason, type RouteObservation, type SeasonObservations } from ".
 import type { ScoreRun } from "./public-score.js";
 import { SEASON3_BANDS } from "./dungeon-endgame-routes.js";
 import { scoreTimes } from "./dungeon-score-times.js";
-import { AFTER_SEASON2_START, season2Proposal, SEASON2_NAME, TARGET_POLICY, type Season2Policy, type Season2Proposal } from "./dungeon-season2.js";
+import { AFTER_SEASON2_START, season2Proposal, seasonNameAt, TARGET_POLICY, type Season2Policy, type Season2Proposal } from "./dungeon-season2.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, SeasonCalendarError, type OfficialWindow } from "./official-seasons.js";
@@ -81,31 +81,28 @@ export function season2Embed(review: Season2Review): EmbedBuilder {
   const c = proposal.counts;
   const movedNames = proposal.rows.filter(r => !r.added && loaded.rules.routeBracket[r.key] !== r.bracket)
     .map(r => { const band = proposal.rules.levelBands[r.key]!; return `${r.name} (now levels ${band.min}-${band.max}, bracket ${r.bracket})`; });
-  const embed = new EmbedBuilder().setColor(BRAND.colors.good).setTitle(`${SEASON2_NAME} · proposed targets (not active)`)
+  const embed = new EmbedBuilder().setColor(BRAND.colors.good).setTitle(`${seasonNameAt(startsAt)} · proposed targets (not active)`)
     .setDescription([
       `Computed from ${loaded.window.name}'s observed times. Starts **<t:${Math.floor(startsAt.getTime() / 1000)}:f>**; evidence policy **${review.proposal.rules.evidencePolicy}**; levels, brackets, best-N and over-level penalty unchanged${movedNames.length ? `, except ${movedNames.join(", ")}` : ""}.`,
       `${c.measured} measured · ${c.blended} blended · ${proposal.rows.filter(r => r.basis === "carried" && !r.added).length} carried (kept at their ${loaded.window.name} estimate) · ${proposal.added} new routes. Measured: the median full clear, from ${TARGET_POLICY.minSamples} full clears by ${TARGET_POLICY.minCrews} groups. Blended: fewer clears, still an estimate. Runs that skipped a boss never set a target (${loaded.observations.skipRuns} left out). Each target is within ${TARGET_POLICY.floor}x–${TARGET_POLICY.ceiling}x of the old one and rounded to a minute.`,
-      `Readiness for current-v2: **${loaded.observations.v2Runs} of ${loaded.observations.ratedRuns}** ranked runs so far also carry the stricter evidence (observed first-combat start, native boss checkpoint, known presence). If that share is low, hold Season 2 on current-v1 or wait for more addon updates.`,
-      "Nothing is scheduled yet. `/guilded-season season2-activate` schedules the season and stores these targets; run it only after reviewing the attached rules."
+      `Readiness for current-v2: **${loaded.observations.v2Runs} of ${loaded.observations.ratedRuns}** ranked runs so far also carry the stricter evidence (observed first-combat start, native boss checkpoint, known presence). If that share is low, hold the season on current-v1 or wait for more addon updates.`,
+      `Nothing is scheduled yet. \`/guilded-season season2-activate${startsAt.getTime() < AFTER_SEASON2_START ? "" : ` date:${startsAt.toISOString().slice(0, 10)}`}\` schedules the season and stores these targets; run it only after reviewing the attached rules.`
     ].join("\n\n"));
+  // The time for 400 points stands beside each target, the ones on few clears marked.
+  const tops = new Map(proposal.rules.topScore ? scoreTimes(proposal.rules).map(r => [r.key, ` · 400: ${minutes(r.sec400)}${r.estimate ? "*" : ""}`]) : []);
   for (const bracket of [...new Set(proposal.rows.map(r => r.bracket))]) {
     const rows = proposal.rows.filter(r => r.bracket === bracket);
-    embed.addFields({ name: `${bracketLabel(bracket)}`, value: rows.map(r =>
-      r.added ? `${r.name} · **${minutes(r.targetSec)}** · ${r.basis === "carried" ? "provisional, no data" : `new route, ${r.basis} (${r.samples})`}`
-        : `${r.name} · ${minutes(r.previousSec)} → **${minutes(r.targetSec)}** · ${r.basis}${r.basis === "carried" ? "" : ` (${r.samples})`}`).join("\n").slice(0, 1024) });
+    embed.addFields({ name: `${bracketLabel(bracket)}${tops.size ? " (* the time for 400 is an estimate, fewer than 20 full clears)" : ""}`, value: rows.map(r =>
+      (r.added ? `${r.name} · **${minutes(r.targetSec)}** · ${r.basis === "carried" ? "provisional, no data" : `new route, ${r.basis} (${r.samples})`}`
+        : `${r.name} · ${minutes(r.previousSec)} → **${minutes(r.targetSec)}** · ${r.basis}${r.basis === "carried" ? "" : ` (${r.samples})`}`) + (tops.get(r.key) ?? "")).join("\n").slice(0, 1024) });
   }
   if (proposal.skips.length) embed.addFields({ name: "Skips with their own target", value: proposal.skips.map(s =>
     `${proposal.rows.find(r => r.key === s.dungeonKey)!.name} without ${s.missed.join(", ")} · **${minutes(Math.round(proposal.rows.find(r => r.key === s.dungeonKey)!.targetSec * s.part))}** (${s.runs})`).join("\n").slice(0, 1024) });
-  // The time for 400 points, the ones on few clears marked.
-  if (proposal.rules.topScore) {
-    const times = scoreTimes(proposal.rules).map(r => `${r.name} ${minutes(r.sec400)}${r.estimate ? "*" : ""}`);
-    embed.addFields({ name: "Time for 400 points (* fewer than 20 full clears)", value: times.join(" · ").slice(0, 1024) });
-  }
   const o = loaded.observations;
   const routed = new Set(proposal.rules.routes.map(r => r.instanceId));
   const unrated = o.unrated.filter(u => !routed.has(u.instanceId));
-  if (unrated.length) embed.addFields({ name: "Not in Season 2 yet (no route)", value: `${unrated.slice(0, 8).map(u => `${u.name} (map ${u.instanceId}) ×${u.count}`).join("\n")}\nAdd them with a reviewed rules file before activating: current-v2 seasons cannot gain routes later.`.slice(0, 1024) });
-  if (proposal.waiting.length) embed.addFields({ name: "Waiting for a map id (not in Season 2)", value: `${proposal.waiting.map(w => w.id).join(", ")}\nNo run has reported their map id yet; none is invented. Add each to the reviewed rules once a run shows it.`.slice(0, 1024) });
+  if (unrated.length) embed.addFields({ name: `Not in ${seasonNameAt(startsAt)} yet (no route)`, value: `${unrated.slice(0, 8).map(u => `${u.name} (map ${u.instanceId}) ×${u.count}`).join("\n")}\nAdd them with a reviewed rules file before activating: current-v2 seasons cannot gain routes later.`.slice(0, 1024) });
+  if (proposal.waiting.length) embed.addFields({ name: `Waiting for a map id (not in ${seasonNameAt(startsAt)})`, value: `${proposal.waiting.map(w => w.id).join(", ")}\nNo run has reported their map id yet; none is invented. Add each to the reviewed rules once a run shows it.`.slice(0, 1024) });
   return embed;
 }
 

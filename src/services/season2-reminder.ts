@@ -1,8 +1,7 @@
 import type { Client } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { currentEdition } from "./edition-context.js";
-import { PLANNED_SEASONS, SEASON2_DATE } from "./dungeon-season2.js";
-import { zonedTime } from "./raid-time.js";
+import { PLANNED_SEASONS, plannedStart, SEASON2_DATE } from "./dungeon-season2.js";
 
 // Owner reminder (owner decision, 16 November 2026): everything seasonal changes season together at the official Season 2 start, and that
 // only happens once the owner has scheduled it (`/guilded-season season2-review`, then `season2-activate`). From 7 days before the planned
@@ -12,11 +11,6 @@ import { zonedTime } from "./raid-time.js";
 export const REMINDER_DAYS = 7;
 export const REMINDER_PREFIX = "📅 Season 2 reminder";
 
-/** A planned start as an instant. */
-const plannedStart = (p: { date: string; hour: number; timeZone: string }): Date => {
-  const [year, month, day] = p.date.split("-").map(Number) as [number, number, number];
-  return zonedTime(year, month, day, p.hour, 0, p.timeZone);
-};
 /** The planned start of Season 2 as an instant (9 December 2026, 15:00 Pacific). */
 export const plannedSeason2Start = (): Date => plannedStart(SEASON2_DATE);
 /** Every planned season start (Season 2 on 9 December 2026, Season 3 on 27 January 2027), in order. */

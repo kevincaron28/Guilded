@@ -6,11 +6,12 @@ import { createBracketedDungeonRules, reviseRules, validBracketedRules, type Bra
 import { calculateDungeonRating, frozenRating, levelScenario, REVIEW_HOLD_REASON, timeRating, type RatingRun } from "../src/services/dungeon-rating.js";
 import { commonShare, measuredShare, pointsForTime, proposeShare, routeTimes, scoreTimes, timeForPoints, TOP_POLICY } from "../src/services/dungeon-score-times.js";
 import { observeSeason } from "../src/services/dungeon-season-observations.js";
-import { SCORING_V2, season2Proposal } from "../src/services/dungeon-season2.js";
+import { nextPlannedStart, SCORING_V2, season2Proposal, seasonNameAt } from "../src/services/dungeon-season2.js";
 import { addedRouteObservations, season2Embed } from "../src/services/dungeon-season2-admin.js";
 import { appScoring } from "../src/services/leaderboard-app-json.js";
 import { rankRuns, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { addedRules, characterScores, publicRules, rateRun, scoreBasis, type ScoreRun } from "../src/services/public-score.js";
+import { seasonMeasureLines, seasonReach } from "../src/services/season-measure-report.js";
 import { scoreFormula, scoreNotes, scoreStepRows } from "../src/services/score-explain.js";
 
 // Kevin, 1 January 2027: "make sure the time for 400 is perfectly optimal, achievable but difficult to achieve, take example on Raider.IO
@@ -198,9 +199,30 @@ describe("what people read", () => {
     expect(rows.find((r) => r.name === SCHOLO)).not.toHaveProperty("estimate");
     expect(rows.find((r) => r.name === "429:east")).toMatchObject({ estimate: true });
     const proposal = propose(clears), loaded = { window: { name: "Season 2", start: SEASON2, end: null }, rules: running, observations: observeSeason(clears, running, SEASON2, null) } as never;
-    expect(JSON.stringify(season2Embed({ loaded, startsAt: SEASON3, proposal }).data)).toMatch(/Time for 400 points.*Scholomance/);
+    expect(JSON.stringify(season2Embed({ loaded, startsAt: SEASON3, proposal }).data)).toMatch(/Scholomance · [\d:]+ → \*\*45:00\*\* · measured \(41\) · 400: [\d:]+\\n/);
     const made = run({ key: SCHOLO, seconds: 2000 });
     expect(scoreNotes(t, made, scoreBasis(made, next)!).join(" ")).toMatch(/400 points took \d+:\d\d here/);
     expect(scoreNotes(t, made, scoreBasis(made, running)!).join(" ")).not.toContain("400 points took");
+  });
+});
+
+describe("the measurement before the season starts", () => {
+  const loaded = { window: { name: "Season 2", start: SEASON2, end: null }, rules: running, observations: observeSeason(clears, running, SEASON2, null), runs: clears } as never;
+  const review = { loaded, startsAt: SEASON3, proposal: propose(clears) };
+  it("measures the next planned season without being told its date", () => {
+    expect(nextPlannedStart(new Date("2027-01-20T12:00:00Z"))).toEqual(SEASON3);
+    expect(nextPlannedStart(new Date("2026-12-01T12:00:00Z"))).toEqual(SEASON2);
+    expect([SEASON2, SEASON3].map(seasonNameAt)).toEqual(["Season 2", "Season 3"]);
+    expect(JSON.stringify(season2Embed(review).data)).toMatch(/Season 3 · proposed targets.*season2-activate date:2027-01-27/);
+  });
+  it("prints each dungeon's times, how many runs would have got there, and names nobody", () => {
+    const text = seasonMeasureLines(review).join("\n"), times = routeTimes(next, SCHOLO)!;
+    expect(text).toContain("Season starting 2027-01-27. Nothing is written.");
+    expect(text).toMatch(/\| Scholomance \| 60 \| 41 \| [\d:]+ \| 45:00 \|/);
+    expect(text).toMatch(/\| Dire Maul: East .* \*/);
+    expect(text).not.toMatch(/c\d+p\d/);
+    const at400 = clears.filter((r) => r.routeKey === SCHOLO && r.durationSec <= times.sec400 && r.durationSec >= times.sec400 * TOP_POLICY.hold).length;
+    expect(seasonReach(clears, review).byRoute.get(SCHOLO)).toMatchObject({ runs: 41, at400, bestSec: 1500 });
+    expect(seasonReach(clears, review).full.runs).toBe(71);
   });
 });

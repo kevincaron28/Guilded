@@ -170,6 +170,8 @@ local FR = {
   ["Saved in game. Type /reload or log out to let your companion upload it. Discord validates the run and awards points."] = "Enregistr\195\169 en jeu. Tape /reload ou d\195\169connecte-toi pour permettre l'envoi par le compagnon. Discord valide les points.",
   ["scores from recorded dungeon runs"] = "scores des donjons enregistr\195\169s",
   ["Race to 60"] = "Course au 60",
+  -- GuildEvents.lua: a former member is back (officers only)
+  -- GuildEvents.lua: their main
   ["Guild events in the Guilded tab: joins"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : arriv\195\169es",
   ["Guild events in the Guilded tab: leaves"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : d\195\169parts",
   ["Guild events in the Guilded tab: removals"] = "\195\137v\195\169nements de guilde dans l'onglet Guilded : renvois",
@@ -478,6 +480,8 @@ local DE = {
   ["Administration"] = "Verwaltung",
   ["Alert me for"] = "Mich benachrichtigen f\195\188r",
   ["Race to 60"] = "Rennen auf 60",
+  -- GuildEvents.lua: a former member is back (officers only)
+  -- GuildEvents.lua: their main
   ["Guild events in the Guilded tab: joins"] = "Gildenereignisse im Guilded-Tab: Beitritte",
   ["Guild events in the Guilded tab: leaves"] = "Gildenereignisse im Guilded-Tab: Austritte",
   ["Guild events in the Guilded tab: removals"] = "Gildenereignisse im Guilded-Tab: Entfernungen",
@@ -1113,6 +1117,8 @@ local ES = {
   ["Administration"] = "Administraci\195\179n",
   ["Alert me for"] = "Avisarme de",
   ["Race to 60"] = "Carrera al 60",
+  -- GuildEvents.lua: a former member is back (officers only)
+  -- GuildEvents.lua: their main
   ["Guild events in the Guilded tab: joins"] = "Eventos de hermandad en la pesta\195\177a Guilded: entradas",
   ["Guild events in the Guilded tab: leaves"] = "Eventos de hermandad en la pesta\195\177a Guilded: salidas",
   ["Guild events in the Guilded tab: removals"] = "Eventos de hermandad en la pesta\195\177a Guilded: expulsiones",

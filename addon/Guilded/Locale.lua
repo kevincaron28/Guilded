@@ -772,6 +772,12 @@ local FR = {
   ["Guild map"] = "Carte de guilde",
   ["Race to 60"] = "Course au 60",
   ["%s joined the guild."] = "%s a rejoint la guilde.",
+  -- GuildEvents.lua: a former member is back (officers only)
+  ["%s was in the guild before: rank %s, left %d day(s) ago."] = "%s \195\169tait d\195\169j\195\160 dans la guilde : rang %s, parti(e) il y a %d jour(s).",
+  ["Their name was %s then."] = "Son nom \195\169tait alors %s.",
+  -- GuildEvents.lua: their main
+  ["They were an alt of %s."] = "C'\195\169tait un reroll de %s.",
+  ["%s is on the officers' do-not-invite list."] = "%s est sur la liste des officiers \195\160 ne pas inviter.",
   ["%s left the guild."] = "%s a quitt\195\169 la guilde.",
   ["%s was removed from the guild by %s."] = "%s a \195\169t\195\169 renvoy\195\169 de la guilde par %s.",
   ["%s was promoted to %s by %s."] = "%s a \195\169t\195\169 promu au rang de %s par %s.",
@@ -2473,6 +2479,12 @@ local DE = {
   ["Guild map"] = "Gildenkarte",
   ["Race to 60"] = "Rennen auf 60",
   ["%s joined the guild."] = "%s ist der Gilde beigetreten.",
+  -- GuildEvents.lua: a former member is back (officers only)
+  ["%s was in the guild before: rank %s, left %d day(s) ago."] = "%s war schon in der Gilde: Rang %s, vor %d Tag(en) gegangen.",
+  ["Their name was %s then."] = "Der Name war damals %s.",
+  -- GuildEvents.lua: their main
+  ["They were an alt of %s."] = "Es war ein Twink von %s.",
+  ["%s is on the officers' do-not-invite list."] = "%s steht auf der Liste der Offiziere: nicht einladen.",
   ["%s left the guild."] = "%s hat die Gilde verlassen.",
   ["You are no longer in %s: Guilded marked %s as out of the guild."] = "Du bist nicht mehr in %s: Guilded hat %s als aus der Gilde ausgetreten vermerkt.",
   ["%s was removed from the guild by %s."] = "%s wurde von %s aus der Gilde entfernt.",
@@ -5797,6 +5809,12 @@ local ES = {
   ["Guild map"] = "Mapa de hermandad",
   ["Race to 60"] = "Carrera al 60",
   ["%s joined the guild."] = "%s se uni\195\179 a la hermandad.",
+  -- GuildEvents.lua: a former member is back (officers only)
+  ["%s was in the guild before: rank %s, left %d day(s) ago."] = "%s ya estuvo en la hermandad: rango %s, sali\195\179 hace %d d\195\173a(s).",
+  ["Their name was %s then."] = "Entonces se llamaba %s.",
+  -- GuildEvents.lua: their main
+  ["They were an alt of %s."] = "Era un alt de %s.",
+  ["%s is on the officers' do-not-invite list."] = "%s est\195\161 en la lista de los oficiales de no invitar.",
   ["%s left the guild."] = "%s dej\195\179 la hermandad.",
   ["You are no longer in %s: Guilded marked %s as out of the guild."] = "Ya no est\195\161s en %s: Guilded marc\195\179 a %s como fuera de la hermandad.",
   ["%s was removed from the guild by %s."] = "%s fue expulsado de la hermandad por %s.",

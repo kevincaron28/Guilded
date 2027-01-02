@@ -203,6 +203,12 @@ local function dniSet()
   end
   return set
 end
+-- Is this name on the officers' do-not-invite list (only an officer's feed holds it)?
+function module.onDoNotInvite(name)
+  if type(name) ~= "string" or name == "" then return false end
+  local k = key(name)
+  return dniSet()[k] == true or dniSet()[(splitRealm(k))] == true
+end
 function module.sections()
   if not officer() then return nil, L("Current officer access is required.") end
   local out = { todo = {}, invited = {}, handled = {} }

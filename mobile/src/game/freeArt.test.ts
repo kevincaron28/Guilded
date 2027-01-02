@@ -1,3 +1,4 @@
+import { shopItem } from "./shop"; // the shop's frames have their own sign (shopArt.ts) or the plain studs
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +18,7 @@ describe("the pictures of the free cosmetics", () => {
   const source = read("freeArt.ts");
   it("has a crest and a stud for every free frame and something behind the hero for every free look, all on disk", () => {
     const frames = pictures(source, "frames"), looks = pictures(source, "looks");
-    for (const f of FRAMES.filter((x) => !x.painted && x.id !== "supporter")) for (const part of ["crest", "gem"]) expect(frames.some((p) => p.endsWith(`/${f.id}-${part}.webp`)), f.id).toBe(true);
+    for (const f of FRAMES.filter((x) => !x.painted && !shopItem(x.id) && x.id !== "supporter")) for (const part of ["crest", "gem"]) expect(frames.some((p) => p.endsWith(`/${f.id}-${part}.webp`)), f.id).toBe(true);
     for (const l of LOOKS.filter((x) => !x.skin)) expect(looks.some((p) => p.endsWith(`/${l.id}.webp`)), l.id).toBe(true);
     for (const p of [...frames, ...looks]) expect(existsSync(join(here, p)), p).toBe(true);
   });

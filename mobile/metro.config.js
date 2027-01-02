@@ -11,6 +11,8 @@ const next = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   // The request is the import as written in the source ("../clash/entry"), so it always uses forward slashes.
   if (!clash && /(^|\/)clash\/entry$/.test(moduleName)) return { type: 'empty' };
+  // Trash Pull's shop outfits (src/play/shop-sheets.ts, 4 MB) are worn only in the game's own app: the Guilded app's fights go without them.
+  if (process.env.APP_VARIANT !== 'game' && /(^|\/)shop-sheets$/.test(moduleName)) return { type: 'empty' };
   return (next ?? context.resolveRequest)(context, moduleName, platform);
 };
 module.exports = config;

@@ -14,9 +14,11 @@ import { RAID_ART } from "./atlas-raid";
 import { FOE_SHEET } from "./atlas-foes";
 import { FOE_SHEET_FILES } from "./foe-sheets";
 import { SKIN_SHEETS } from "./skin-sheets";
-import { HERO_LOOK } from "./looks";
+import { HERO_LOOK, type Wear } from "./looks";
+import { SET_IDS } from "./atlas-shop";
+import { SET_SHEETS } from "./shop-sheets";
 import { Fx, FrameMeter, FramePace, FrameWatch, StartGate } from "./fx";
-import { loadGameImage, useGameImage } from "./gameImages";
+import { loadGameImage, useGameImage, useSmallImages } from "./gameImages";
 import { decorFor, drawFrame, viewUnits, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { Fingers } from "./fingers";
@@ -73,6 +75,7 @@ const WALLS: Record<string, number> = {
 /** The campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
 const CAMPAIGN_ATLAS_PNG = require("../../assets/play/atlas-campaign.png") as number;
 const CHEST_PNG = require("../../assets/play/ui/chest.webp") as number;
+const SHOP_ATLAS_PNG = require("../../assets/play/atlas-shop.webp") as number;
 const RAID_ATLAS_PNG = require("../../assets/play/atlas-raid.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -82,6 +85,15 @@ export function warmUp(): void {
   void loadGameImage(ATLAS_PNG).then(() => loadGameImage(CAMPAIGN_ATLAS_PNG));
   void readSoundOn().then((on) => { if (on) warmSounds(); });
 }
+
+/** The shop's sheets, for a player who wears a piece: the first fight then opens as fast as anyone's. */
+export function warmShopArt(wear: Wear): void {
+  if (needsShopAtlas(wear)) void loadGameImage(SHOP_ATLAS_PNG);
+  const set = wear.set ? SET_SHEETS[wear.set] : undefined;
+  if (set !== undefined) void loadGameImage(set, true);
+}
+/** Whether something worn is drawn from the shop's shared sheet (an outfit has its own). */
+const needsShopAtlas = (w: Wear | null | undefined): boolean => !!w && !!(w.back || w.pet || w.finish || w.trail || w.pull);
 
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
@@ -189,8 +201,16 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const foeSheet = FOE_SHEET_FILES[FOE_SHEET[session.run.boss] ?? ""];
   const foeArt = !raidArt && foeSheet !== undefined;
   const atlas4 = useGameImage(foeArt ? foeSheet : null);
-  // the painted set my hero wears (looks.ts HERO_LOOK, set before the fight): the usual hero stands in until its sheet is read
-  const skinSheet = useMemo(() => (HERO_LOOK.skin ? SKIN_SHEETS[HERO_LOOK.skin][session.run.hero] : null), [session]);
+  // what the hero and any partner wear from the shop (game/shop.ts)
+  const { shopArt, setSheets } = useMemo(() => {
+    const worn = [HERO_LOOK.wear?.(session.run.hero), ...session.partners.map((p) => p.wear)];
+    return { shopArt: worn.some(needsShopAtlas), setSheets: [...new Set(worn.flatMap((w) => (w?.set && SET_SHEETS[w.set] !== undefined ? [SET_SHEETS[w.set]!] : [])))] };
+  }, [session]);
+  const atlas5 = useGameImage(shopArt ? SHOP_ATLAS_PNG : null);
+  // the outfits' own sheets, the same way as a painted set: the usual hero stands in until each is read
+  const setImages = useSmallImages(setSheets);
+  // the painted set my hero wears (looks.ts HERO_LOOK, set before the fight): the usual hero stands in until its sheet is read. An outfit from the shop goes over it
+  const skinSheet = useMemo(() => (HERO_LOOK.skin && !HERO_LOOK.wear?.(session.run.hero).set ? SKIN_SHEETS[HERO_LOOK.skin][session.run.hero] : null), [session]);
   const skin = useGameImage(skinSheet);
   const floor = useGameImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useGameImage(WALLS[session.run.arena] ?? WALLS.crypt!);
@@ -350,8 +370,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   // ---- the frame loop ----
   useEffect(() => {
-    if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4)) return;
-    const images: Images = { atlas, atlas2, atlas3, atlas4, skin, floor, wall };
+    if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) || (shopArt && !atlas5)) return;
+    const sets = setImages.size ? SET_IDS.map((id) => setImages.get(SET_SHEETS[id]!)) : undefined;
+    const images: Images = { atlas, atlas2, atlas3, atlas4, atlas5, sets, skin, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
@@ -524,7 +545,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, atlas4, skin, raidArt, foeArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
+  }, [atlas, atlas2, atlas3, atlas4, atlas5, setImages, skin, raidArt, foeArt, shopArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter, gate, blitz, title, tutorial]);
 
   // ---- touch: a floating stick anywhere on the screen, and in a one-minute fight a tap or a second finger for the PULL and the cards ----
   // One layer hears every finger of the fight: Android gives all touches of a gesture to the view the first one landed on, so the
@@ -647,7 +668,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
+    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) || (foeArt && !atlas4) || (shopArt && !atlas5) ? <LoadingScene arena={session.run.arena} text={w(lang, "loading")} /> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} onPull={doPull} cards={!!live} />

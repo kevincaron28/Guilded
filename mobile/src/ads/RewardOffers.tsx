@@ -101,17 +101,23 @@ export function EmberCacheOffer({ lang, renownLevel, onGranted }: { lang: Lang; 
   </Animated.View>;
 }
 
+/** "Remove ads" for a screen that sells it (Settings, the shop): whether it shows, and what Google Play last answered in words. */
+export function useRemoveAdsOffer(): { ads: ReturnType<typeof useRemoveAds>; sell: boolean; note: "removeAdsPending" | "removeAdsFailed" | "removeAdsNothing" | null } {
+  const ads = useRemoveAds();
+  useEffect(() => { startGameRewards(); }, []);
+  const note = ads.owned ? null : ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : ads.note === "nothingToRestore" ? "removeAdsNothing" : null;
+  // "Remove ads" is only sold in a build that has ads (game-admob.js); an owner always sees their thanks.
+  return { ads, sell: ads.owned || (ads.price !== null && adsConfigOn(Constants.expoConfig?.extra)), note };
+}
+
 /**
  * Settings: "Remove ads" (shown once Google Play offers the product or this account owns it) and Google's ad privacy choices
  * where its consent form applies (EEA, UK and similar).
  */
 export function RemoveAdsSection({ lang }: { lang: Lang }) {
-  const ads = useRemoveAds();
+  const { ads, sell, note } = useRemoveAdsOffer();
   const [privacy, setPrivacy] = useState(false);
-  useEffect(() => { startGameRewards(); let live = true; void adPrivacyOptionsRequired().then((on) => { if (live) setPrivacy(on); }); return () => { live = false; }; }, []);
-  const note = ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : ads.note === "nothingToRestore" ? "removeAdsNothing" : null;
-  // "Remove ads" is only sold in a build that has ads (game-admob.js); an owner always sees their thanks.
-  const sell = ads.owned || (ads.price !== null && adsConfigOn(Constants.expoConfig?.extra));
+  useEffect(() => { let live = true; void adPrivacyOptionsRequired().then((on) => { if (live) setPrivacy(on); }); return () => { live = false; }; }, []);
   if (!sell && !privacy) return null;
   return <>
     {sell ? <>
@@ -127,7 +133,7 @@ export function RemoveAdsSection({ lang }: { lang: Lang }) {
             <Text style={st.link}>{aw(lang, "removeAdsRestore")}</Text>
           </Pressable>
         </>}
-        {note && !ads.owned ? <Text style={[common.muted, { marginTop: 8 }]} accessibilityLiveRegion="polite">{aw(lang, note)}</Text> : null}
+        {note ? <Text style={[common.muted, { marginTop: 8 }]} accessibilityLiveRegion="polite">{aw(lang, note)}</Text> : null}
       </View>
     </> : null}
     {privacy ? <Pressable onPress={() => void showAdPrivacyOptions()} accessibilityRole="button" style={{ marginTop: 14 }}>

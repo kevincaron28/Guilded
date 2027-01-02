@@ -9,6 +9,7 @@ import { HEROES } from "./daily-run-engine.js";
 import { CoopRelay, type RelayConn, type RoomInfo } from "./coop-relay.js";
 import type { Edge, HubStore, PlayerRow } from "./trash-pull-store.js";
 import type { RecallService } from "./play-games-recall.js";
+import { PACK_COINS, REFUND_EVERY_MS, cleanToken, refundsSince, tokenHash, type PackService } from "./trash-pull-packs.js";
 
 const HERO_IDS = new Set<string>(HEROES.map((h) => h.id));
 const ROLE_OF = new Map<string, "tank" | "healer" | "damage">(HEROES.map((h) => [h.id, h.role]));
@@ -43,16 +44,18 @@ interface Ticket {
   conn: RelayConn; player: string; name: string; hero: string; save: Record<string, unknown>; level: number; rules: number;
   role: "tank" | "healer" | "damage"; fights: Fight[]; since: number;
 }
-interface Online { row: PlayerRow; conns: Set<RelayConn>; edges: Edge[]; pres: string; runCode: string }
+interface Online { row: PlayerRow; /** Shinies bought (services/trash-pull-packs.ts), read at sign-in. */ coins?: number; conns: Set<RelayConn>; edges: Edge[]; pres: string; runCode: string }
 interface ConnState {
   io: { message: (text: string) => void; closed: () => void };
   player: string | null; chain: Promise<void>; count: number; windowAt: number; made: boolean;
   /** Play Games Recall sessions used on this connection (at most 3). */
   recalls?: number;
+  /** Packs handed over lately (at most 10 a minute: each one asks Google). */
+  claims?: number[];
 }
-interface HubMsg { t?: unknown; id?: unknown; key?: unknown; name?: unknown; code?: unknown; on?: unknown; hero?: unknown; save?: unknown; fights?: unknown; rules?: unknown; data?: unknown; recall?: unknown }
+interface HubMsg { t?: unknown; id?: unknown; key?: unknown; name?: unknown; code?: unknown; on?: unknown; hero?: unknown; save?: unknown; fights?: unknown; rules?: unknown; data?: unknown; recall?: unknown; product?: unknown; token?: unknown }
 
-export interface HubOptions { now?: () => number; random?: () => number; relay?: CoopRelay; log?: (msg: string, error?: unknown) => void; recall?: RecallService | null }
+export interface HubOptions { now?: () => number; random?: () => number; relay?: CoopRelay; log?: (msg: string, error?: unknown) => void; recall?: RecallService | null; /** The shop's packs; without it phones hear nothing of a shop. */ packs?: PackService | null }
 
 export class TrashPullHub {
   readonly relay: CoopRelay;
@@ -62,6 +65,8 @@ export class TrashPullHub {
   private readonly waits: Record<"tank" | "healer" | "damage", number[]> = { tank: [], healer: [], damage: [] };
   private readonly invited = new Map<string, number>();
   private readonly recall: RecallService | null;
+  private readonly packs: PackService | null;
+  private refundsAt = 0;
   private made: number[] = [];
   private lastPass = 0;
   private readonly now: () => number;
@@ -74,6 +79,7 @@ export class TrashPullHub {
     this.relay = options.relay ?? new CoopRelay({ now: this.now });
     this.log = options.log ?? ((m, e) => console.error(m, e));
     this.recall = options.recall ?? null;
+    this.packs = options.packs ?? null;
   }
 
   connect(conn: RelayConn): { message: (text: string) => void; closed: () => void } {
@@ -90,6 +96,7 @@ export class TrashPullHub {
     this.relay.tick();
     const now = this.now();
     if (now - this.lastPass >= PASS_MS) { this.lastPass = now; this.pass(); this.presence(); }
+    if (this.packs && now - this.refundsAt >= REFUND_EVERY_MS) { this.refundsAt = now; void this.refunds(); }
   }
 
   /** Settled once every queued message has been handled (tests). */
@@ -172,6 +179,7 @@ export class TrashPullHub {
         const s = await this.store.save(me.row.id);
         return this.send(conn, { t: "cloud", data: s?.data ?? null, at: s ? s.at.getTime() : 0 });
       }
+      case "pack": return this.pack(conn, state, me, msg);
       case "forget": {
         const friends = this.friendIds(me);
         await this.store.forget(me.row.id);
@@ -181,6 +189,45 @@ export class TrashPullHub {
         return;
       }
     }
+  }
+
+  // ---- the shop's packs ----
+
+  private shop(me: Online): Record<string, unknown> { return this.packs ? { shop: { ready: true, bought: me.coins ?? 0 } } : {}; }
+  private async countCoins(me: Online): Promise<void> { if (this.packs) me.coins = await this.store.coins(me.row.id); }
+
+  /** A paid pack from a phone: Google's word first, then the coins, once a token, then the pack is used up. "ok" only when it is counted. */
+  private async pack(conn: RelayConn, state: ConnState, me: Online, msg: HubMsg): Promise<void> {
+    const product = typeof msg.product === "string" ? msg.product : "", coins = Object.hasOwn(PACK_COINS, product) ? PACK_COINS[product]! : 0;
+    if (!cleanToken(msg.token)) return;
+    const token = msg.token, now = this.now(), answer = (ok: boolean) => this.send(conn, { t: "packed", token, ok, ...this.shop(me) });
+    state.claims = (state.claims ?? []).filter((at) => now - at < 60_000);
+    if (!this.packs || !coins || state.claims.length >= 10) return answer(false);
+    state.claims.push(now);
+    const hash = tokenHash(token);
+    try {
+      // counted before: a phone that lost our answer asks again. Someone else's is theirs
+      const owner = await this.store.packOwner(hash);
+      if (owner !== undefined) return answer(owner === me.row.id);
+      const said = await this.packs.paid(product, token);
+      if (!said.paid) return answer(false);
+      if (!await this.store.addPack({ hash, playerId: me.row.id, product, coins: coins * said.quantity })) return answer(false);
+    } catch (error) { this.log("Trash Pull pack check failed", error); return answer(false); }
+    await this.countCoins(me);
+    answer(true);
+    for (const c of me.conns) if (c !== conn) this.sendMe(me, c);
+    // the phone does this too: whoever comes second is refused, and nothing is lost by it
+    await this.packs.consume(product, token).catch((error: unknown) => this.log("Trash Pull pack could not be used up", error));
+  }
+
+  private async refunds(): Promise<void> {
+    try {
+      const tokens = await this.packs!.voided(refundsSince(this.now()));
+      for (const id of await this.store.refund(tokens.map(tokenHash))) {
+        const me = this.online.get(id);
+        if (me) { await this.countCoins(me); this.sendMe(me); }
+      }
+    } catch (error) { this.log("Trash Pull refunds could not be read", error); }
   }
 
   // ---- accounts ----
@@ -221,6 +268,7 @@ export class TrashPullHub {
     let me = this.online.get(row.id);
     if (!me) { me = { row, conns: new Set(), edges: await this.store.edges(row.id), pres: "", runCode: "" }; this.online.set(row.id, me); }
     me.conns.add(conn);
+    await this.countCoins(me);
     this.sendMe(me, conn, key, recalled);
     await this.sendFriends(me, conn);
     this.presence();
@@ -250,7 +298,7 @@ export class TrashPullHub {
   }
 
   private sendMe(me: Online, only?: RelayConn, key?: string | null, recalled = false): void {
-    const msg = { t: "me", id: me.row.id, name: me.row.name, tag: me.row.tag, code: me.row.friendCode, hidden: me.row.hidden, ...(key ? { key } : {}), ...(recalled ? { recalled: true } : {}) };
+    const msg = { t: "me", id: me.row.id, name: me.row.name, tag: me.row.tag, code: me.row.friendCode, hidden: me.row.hidden, ...this.shop(me), ...(key ? { key } : {}), ...(recalled ? { recalled: true } : {}) };
     if (only) this.send(only, msg); else for (const c of me.conns) this.send(c, msg);
   }
 
@@ -523,6 +571,6 @@ export class TrashPullHub {
   private send(conn: RelayConn, msg: Record<string, unknown>): void { try { conn.send(JSON.stringify(msg)); } catch { /* a closing socket */ } }
 }
 
-const HUB_TYPES = new Set(["hello", "rename", "hide", "friend", "accept", "decline", "unfriend", "block", "unblock", "invite", "lobbies", "queue", "unqueue", "save", "load", "forget"]);
+const HUB_TYPES = new Set(["hello", "rename", "hide", "friend", "accept", "decline", "unfriend", "block", "unblock", "invite", "lobbies", "queue", "unqueue", "save", "load", "pack", "forget"]);
 const int = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : fallback;

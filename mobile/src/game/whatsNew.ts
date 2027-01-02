@@ -33,6 +33,17 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       { en: "A new home: one big button, and the next fight is one tap away.", fr: "Un nouvel accueil : un gros bouton, et le prochain combat à une touche." },
       { en: "Anonymous play counts help improve the game; turn them off in Settings.", fr: "Des statistiques anonymes aident à améliorer le jeu ; désactive-les dans les Réglages." }
     ]
+  },
+  {
+    // the shop, with no coins for sale yet (shopOpen.ts)
+    version: "1.4",
+    title: { en: "The shop is open", fr: "La boutique est ouverte" },
+    lines: [
+      { en: "Outfits, wings, companions, trails and PULL effects: 64 new pieces to collect.", fr: "Tenues, ailes, compagnons, sillages et effets de PULL : 64 nouvelles pièces à collectionner." },
+      { en: "Earn Shinies with daily bounties, the weekly crypt and sign-in gifts, then pick what you like.", fr: "Gagne des brillants avec les primes du jour, la crypte de la semaine et les cadeaux de connexion, puis choisis ce qui te plaît." },
+      { en: "Not sure? Try one piece in one fight, every day.", fr: "Tu hésites ? Essaie une pièce dans un combat, chaque jour." },
+      { en: "It's all looks: nothing in the shop makes you stronger.", fr: "C'est du style : rien dans la boutique ne te rend plus fort." }
+    ]
   }
 ];
 

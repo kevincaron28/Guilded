@@ -5347,6 +5347,19 @@ model TrashPullPlayer {
   lastSeen    DateTime  @default(now())
 }
 
+// Trash Pull's packs of Shinies (services/trash-pull-packs.ts), one row per Google Play purchase counted, kept so none counts twice. The
+// token itself is not kept, only its hash; a player who deletes their account leaves the row with no player.
+model TrashPullPack {
+  hash       String    @id
+  playerId   String?
+  product    String
+  coins      Int
+  createdAt  DateTime  @default(now())
+  refundedAt DateTime?
+
+  @@index([playerId])
+}
+
 // Friend edges, one row per direction: "asked" (from asked to), "friend" (both rows), "blocked" (from blocked to).
 // Trash Pull 1.1: anonymous play counts per UTC day and event (services/trash-pull-counter.ts). No player, device or address.
 model TrashPullPlayCount {

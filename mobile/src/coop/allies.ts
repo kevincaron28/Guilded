@@ -6,7 +6,8 @@ import { ARENA, HEROES, SUB, STEPS_PER_SECOND, dirOf, featDef, isBear, powerOf, 
 import { eventsOf, snapshot } from "../play/events";
 import { Session, STEP_MS, type Advance, type Partner } from "../play/session";
 import { CardPace } from "./cardPace";
-import { partyRun, type Seat } from "./party";
+import { partyRun, wornBy, type Seat } from "./party";
+import { HERO_LOOK } from "../play/looks";
 
 /** Seats a party of this many heroes (me included) for a dungeon or a raid. */
 export const ALLY_PARTY = { dungeon: 3, raid: 5 } as const;
@@ -35,7 +36,7 @@ export function allyHeroes(mine: HeroId, size: number): HeroId[] {
 export function allySeats(me: Seat, size: number, allyName: (hero: HeroId) => string): Seat[] {
   // everyone here is on this phone, so the whole party knows this version's cards
   const account: NonNullable<Seat["account"]> = { hall: {}, renown: 0, ...me.account, held: true };
-  return [{ ...me, account }, ...allyHeroes(me.hero, size).map((hero): Seat => ({ name: allyName(hero), hero, save: JSON.parse(JSON.stringify(me.save)) as Seat["save"], account }))];
+  return [{ ...me, account }, ...allyHeroes(me.hero, size).map((hero): Seat => ({ name: allyName(hero), hero, save: JSON.parse(JSON.stringify(me.save)) as Seat["save"], account: { ...account, wear: {} } }))];
 }
 
 /** How an ally of each role plays (in units, not steps of the engine): how close it lets monsters come, and how far from the
@@ -197,6 +198,7 @@ export class AllySession extends Session {
     const party = partyRun(fight, seats, seed, heroic, heat);
     super({ mode: "coop", seed, day: null, hero: seats[0]!.hero, run: viewAs(party, 0) });
     this.party = party; this.pace = new CardPace(party, true);
+    HERO_LOOK.wear = wornBy(seats[0]!);
     this.refreshPartners();
   }
 

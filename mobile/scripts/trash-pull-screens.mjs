@@ -7,7 +7,7 @@
 //
 // Usage: node trash-pull-screens.mjs EXPORT_DIR OUT_DIR [--only name,name] [--lang en,fr] [--size small,large] [--part 1/4] [--log]
 /* global localStorage, document, getComputedStyle -- used inside the page, not here */
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,17 +29,27 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const save = (who, change = () => {}) => { const c = clone(parse(WALK[who]["trashpull.campaign.v1"])), a = clone(parse(WALK[who]["trashpull.account.v1"])); change(c, a); return { "trashpull.campaign.v1": c, "trashpull.account.v1": a }; };
 /** Today's sign-in gifts already taken, so the sheet stays closed where it is not the subject. */
 const claimed = (day, stores) => { const a = stores["trashpull.account.v1"]; if (a && !a.calendar) { a.calendar = { claimed: 4, last: day }; a.signIn = { last: day, streak: 4, best: 4, paid: [3] }; if (a.festivals === undefined && day >= "2027-01-07" && day <= "2027-01-24") a.festivals = { "great-pull-2027": { stamps: [], n: {}, claimed: [], gifts: { n: 3, last: day } } }; } return stores; };
+/** Everything the shop sells, worn (game/shop.ts ShopWear). */
+const WORN = { sets: { rogue: "bandit_king", warrior: "gravekeeper", mage: "snowy_owl", hunter: "luna_moth", priest: "candle_keeper", druid: "autumn_stag", paladin: "bell_ringer", shaman: "blue_dart", warlock: "white_raven" }, back: "ghostbone", pet: "scraps", finish: "grave_grab", trail: "trail_leaves", pull: "pull_blizzard" };
+/** A wallet that got every piece (game/shinies.ts), the ids as game/shop.ts writes them. */
+const EVERYTHING = Object.fromEntries([...readFileSync(new URL("../src/game/shop.ts", import.meta.url), "utf8").matchAll(/(?:outfit\(|piece\("\w+", |\[)"(\w+)", /g)].map((m) => [m[1], 100]));
+const wallet = (earned, got = {}) => ({ earned: earned + Object.values(got).reduce((n, x) => n + x, 0), bought: 0, got, zones: [] });
 const CLOSED = { "trashpull.whatsnew.v1": "99.0.0", "trashpull.opened.v1": ["raid_roost", "arsenal", "codex", "raid_crown", "raid_court", "keys"] };
 
 const ART_LOOKS = ["frostbite", "aurora", "snowblind", "golden", "embercoat", "spotlight", "moonlit", "cinder", "magma", "phoenix"];
 const ART_FRAMES = ["rime", "aurora", "glacier", "frostfire", "confetti", "grand_opening", "horde_iron", "keycup", "ticket", "hearth", "centennial", "ash", "ember", "magma", "phoenix", "cinderstorm"];
 const ART_TITLES = ["frostbitten", "day_one", "early_bird", "frost_monarch", "emberborn", "great_puller", "last_standing"];
 const HEROES = ["mage", "warrior", "rogue", "hunter", "priest", "druid", "paladin", "shaman", "warlock"];
+/** For each hero: an outfit, a trail, a PULL, wings and a companion from the shop, worn in the fights below. */
+const WORN_FIGHTS = [["rogue", "red_panda", "trail_paws", "pull_cherry_gust", "moth_wings", "acorn_squirrel"], ["warrior", "royal_tomb", "trail_candles", "pull_vigil", "candle_wings", "lantern_moth"], ["mage", "night_owl", "trail_snow", "pull_blizzard", "owl_wings", "owl_chick"], ["hunter", "moth_hunter", "trail_moths", "pull_moth_moon", "moth_wings", "lantern_moth"], ["priest", "candle_keeper", "trail_candles", "pull_vigil", "candle_wings", "acorn_squirrel"],
+  ["druid", "autumn_stag", "trail_leaves", "pull_leaf_storm", "leaf_wings", "acorn_squirrel"], ["paladin", "bell_ringer", "trail_song", "pull_cherry_gust", "leaf_wings", "owl_chick"], ["shaman", "toad_caller", "trail_bubbles", "pull_plague_toll", "owl_wings", "little_toad"], ["warlock", "crow_doctor", "trail_feathers", "pull_plague_toll", "crow_wings", "errand_crow"]];
 const NAMES = ["Marlowe", "Tessaline", "Brix", "Oakhollow", "Juniper", "Vex", "Sablewing", "Dorrin", "Pim", "Quillfeather", "Grumbold", "Isolde"];
 const world = (day) => ({ enabled: true, day, engineVersion: 4, nextDayAt: null, world: NAMES.map((name, i) => ({ name, guild: ["The Night Shift", "Pull First", "Les Raclures"][i % 3], score: 48210 - i * 2870, won: i < 7, hero: HEROES[i % 9], seconds: 60 - (i % 4), kills: 300 - i * 9 })) });
 
 /** The online server, made up: my account, three friends, one open party. Never connects anywhere. */
-const online = (at, off) => (ws) => {
+const online = (at, off, party) => (ws) => {
+  let mine = null, sent = 0, clock = null;
+  const seats = () => [mine, ...(party ?? [["Tessaline", "priest"]]).map(([name, hero, wear]) => ({ name, hero, save: { ...mine.save, account: { ...mine.save.account, wear } } }))];
   const say = (msg) => ws.send(JSON.stringify(msg));
   ws.onMessage((raw) => {
     const m = JSON.parse(String(raw));
@@ -51,8 +61,20 @@ const online = (at, off) => (ws) => {
         { id: "f3", name: "Oakhollow", tag: "2054", state: "friend", st: "off", at: at - 7_200_000 }, { id: "f4", name: "Quillfeather", tag: "9032", state: "in" }, { id: "f5", name: "Pim", tag: "3309", state: "played" }] });
     } else if (m.t === "create") {
       say({ t: "room", code: "QWERT", seat: 0, token: "x", host: 0, phase: "lobby", dungeon: m.dungeon, heroic: false, heat: {}, public: true,
-        members: [{ name: m.name, hero: m.hero, save: m.save, ready: false, online: true }, { name: "Tessaline", hero: "priest", save: m.save, ready: true, online: true }] });
-    } else if (m.t === "save") say({ t: "saved", at });
+        members: (mine = { name: m.name, hero: m.hero, save: m.save, s: 0, p: -1 }, seats()).map((x, i) => ({ name: x.name, hero: x.hero, save: x.save, ready: i > 0, online: true })) });
+    } else if (m.t === "start") {
+      // the fight, stepped as the relay does: my stick and card come back in a step, the partners walk in small circles beside me and take their first card
+      say({ t: "start", seed: 20270203, dungeon: "brightvale-9", heroic: false, heat: {}, in: 1000, seats: seats().map(({ name, hero, save }) => ({ name, hero, save })) });
+      const from = Date.now() + 1000;
+      clock = setInterval(() => {
+        const due = Math.floor((Date.now() - from) * 30 / 1000), s = [], k = sent;
+        for (; sent < due && s.length < 6; sent++) { s.push(seats().map((_, i) => (i ? (((sent >> 3) + i * 5) % 16 + 1) * 4 + (sent % 20 === 0 ? 1 : 0) : mine.s * 4 + mine.p + 1))); mine.p = -1; }
+        if (s.length) try { say({ t: "f", k, s }); } catch { clearInterval(clock); }
+      }, 33);
+      clock.unref(); // it must not keep the script alive once the page is gone
+    } else if (m.t === "in") { mine.s = m.s; if (m.p !== undefined) mine.p = m.p; }
+    else if (m.t === "done" || m.t === "leave") clearInterval(clock);
+    else if (m.t === "save") say({ t: "saved", at });
     else if (m.t === "lobbies") say({ t: "lobbies", list: [{ room: "ABCD", fight: "brightvale-9", heroic: false, seats: 2, lo: 5, hi: 9, roles: { tank: 1, healer: 0, damage: 1 }, host: "Tessaline", friend: true }] });
   });
 };
@@ -76,6 +98,63 @@ const SCENES = {
   "friends-none": { day: "2027-01-12", offline: true, store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.page.waitForTimeout(7000); await s.shot("friends-none"); } },
   friends: { day: "2027-01-12", store: () => ({ ...save("young"), ...CLOSED }), run: async (s) => { await s.home("Friends", "Amis"); await s.shot("friends"); } },
   settings: { day: "2027-01-12", store: () => ({ ...save("veteran"), ...CLOSED }), run: async (s) => { await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("settings"); await s.tap("Link my guild", "Lier ma guilde"); await s.shot("sign-in"); } },
+  // the shop (src/game/ShopPage.tsx, with the pretend shop's prices): a shelf at a time with one of its pieces on the pedestal, a second tap on Buy, then the purse
+  shop: { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.embers = 520; a.shiny = wallet(440, { bandit_king: 400 }); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { rogue: "bandit_king" } } }; }), ...CLOSED }), run: async (s) => {
+    const look = async (key, name) => { await s.page.getByRole("button", { name }).first().click(); await s.page.waitForTimeout(700); await s.shot(`shop-${key}`, { fold: true }); };
+    await s.shot("shop-hub", { fold: true }); await s.tap("Shop", "Boutique"); await s.shot("shop-first");
+    await look("bandit", /^(Bandit King|Roi des bandits)\./); await look("red-panda", /^(Red Panda|Panda roux)$/); await look("stag", /^(Autumn Stag|Cerf d'automne)\./); await look("winter-stag", /^(Winter Stag|Cerf d'hiver)$/);
+    await s.tap("Extras", "Extras"); await look("scraps", /^(Scraps|Grappille)/); await look("sure", /^(Buy|Acheter)/);
+    await s.tap("Effects", "Effets"); await look("pull", /^(Whiteout|Blanc total)\./); await look("trail", /^(Falling Leaves|Feuilles mortes)\./); await look("grab", /^(Grave Grab|Poigne du tombeau)/);
+    await s.tap("Names", "Noms"); await look("frame", /^(Moth frame|Cadre du papillon)\./); await look("embers", /^(Lantern frame|Cadre de la lanterne)/);
+    await s.tap("Outfits", "Tenues"); await s.page.getByRole("button", { name: /^(Shinies|Brillants):/ }).first().click(); await s.page.waitForTimeout(700); await s.shot("shop-purse"); } },
+  // the shop open with its packs on hold (src/game/shopOpen.ts), and the pieces of a look seen together
+  "shop-hold": { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.embers = 520; a.shiny = wallet(263, { gravekeeper: 400 }); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { warrior: "gravekeeper" } } }; }), ...CLOSED, "demo.hold": "1" }), run: async (s) => {
+    const pick = async (name) => { await s.page.getByRole("button", { name }).first().click(); await s.page.waitForTimeout(1300); };
+    await s.shot("shop-hold-hub", { fold: true }); await s.tap("Shop", "Boutique"); await s.page.waitForTimeout(600); await s.shot("shop-hold-first", { fold: true });
+    for (const [key, name] of [["crow", /^(Crow Doctor|Docteur corbeau)\./], ["owl", /^(Snowy Owl Sage|Sage harfang)\./], ["stag", /^(Autumn Stag|Cerf d'automne)\./], ["moth", /^(Moth Hunter|Chasse-papillons)\./]]) {
+      await pick(name); await s.shot(`shop-hold-${key}`, { fold: true }); await pick(/^(See the whole look|Voir l'ensemble)$/); await s.shot(`shop-hold-${key}-whole`, { fold: true }); await pick(/^(Just this piece|Cette pièce seule)$/); }
+    await s.tap("Effects", "Effets"); await pick(/^(Vigil|Veillée)\./).catch(() => {}); await s.shot("shop-hold-get", { fold: true });
+    await s.page.getByRole("button", { name: /^(Shinies|Brillants):/ }).first().click(); await s.page.waitForTimeout(700); await s.shot("shop-hold-purse"); } },
+  // the day the shop opens: a player from the version before, with no Shinies yet
+  "shop-day": { day: "2027-01-15", store: () => ({ ...save("young"), "trashpull.whatsnew.v1": "1.3.4", "demo.hold": "1" }), run: async (s) => {
+    await s.shot("shop-day-news", { fold: true }); await s.page.getByText(/^(Got it|Compris|OK|C'est noté)!?$/).first().click({ timeout: 3000 }).catch(() => {}); await s.page.waitForTimeout(900); await s.shot("shop-day-hub", { fold: true });
+    await s.tap("Shop", "Boutique"); await s.page.waitForTimeout(700); await s.shot("shop-day-page"); } },
+  // each PULL and trail on the pedestal
+  "shop-effects": { day: "2027-02-03", sizes: ["large"], langs: ["en"], store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(2000, {}); a.cosmetics = { titles: [], frames: [], looks: [], shop: {} }; }), ...CLOSED }), run: async (s) => {
+    await s.tap("Shop", "Boutique"); await s.tap("Effects", "Effets");
+    for (const n of ["Leaf Storm", "Whiteout", "Moth Moon", "Plague Toll", "Vigil", "Cherry Gust", "Falling Leaves", "First Snow", "Candlelight", "Moth Wake", "Guilty Paws", "Loose Feathers", "Swamp Bubbles", "Little Tune"]) {
+      await s.page.getByRole("button", { name: new RegExp(`^${n}\\.`) }).first().click(); await s.page.waitForTimeout(1300); await s.shot(`shop-effects-${n.toLowerCase().replaceAll(" ", "-")}`, { fold: true }); } } },
+  // every wing, companion and finisher on the pedestal
+  "shop-extras": { day: "2027-02-03", store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(2000, { bandit_king: 400 }); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { rogue: "bandit_king" } } }; }), ...CLOSED }), run: async (s) => {
+    const each = async (names, key) => { for (const [i, [en, fr]] of names.entries()) { await s.page.getByRole("button", { name: new RegExp(`^(${en}|${fr})\\.`) }).first().click(); await s.page.waitForTimeout(700); await s.shot(`shop-extras-${key}-${i}`, { fold: true }); } };
+    await s.tap("Shop", "Boutique"); await s.tap("Extras", "Extras");
+    await each([["Moth Wings", "Ailes de papillon de nuit"], ["Crow Wings", "Ailes de corbeau"], ["Snowy Owl Wings", "Ailes de harfang"], ["Maple Wings", "Ailes d'érable"], ["Candlelight Wings", "Ailes de cierges"]], "wings");
+    await each([["Lily the Toad", "Nénu le crapaud"], ["Quill the Crow", "Plume le corbeau"], ["Professor Fluff", "Professeur Duvet"], ["Wick the Moth", "Mèche le papillon"], ["Sir Acorn", "Sire Gland"]], "pet");
+    await s.tap("Effects", "Effets");
+    await each([["Bell Toll", "Coup de cloche"], ["Toad Gulp", "Gobe-boss"], ["Root Grasp", "Poigne des racines"], ["Murder of Crows", "Nuée de corbeaux"]], "finish"); } },
+  "shop-worn": { day: "2027-02-03", store: () => ({ ...save("veteran", (c, a) => { c.heroes.rogue = clone(c.heroes.warrior); c.hero = "rogue"; a.shiny = wallet(1250, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], frame: "moth", shop: WORN }; }), ...CLOSED }), run: async (s) => {
+    await s.shot("shop-worn-hub", { fold: true }); await s.tap("Shop", "Boutique"); await s.shot("shop-worn-page", { fold: true }); } },
+  // the painted frames round the name on the home
+  ...Object.fromEntries(["bell", "wax", "lily", "feather", "maple"].map((f) => [`shop-frame-${f}`, { day: "2027-02-03", sizes: ["large"], langs: ["en"], store: () => ({ ...save("veteran", (_c, a) => { a.shiny = wallet(1250, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], frame: f, shop: {} }; }), ...CLOSED }), run: async (s) => { await s.shot(`shop-frame-${f}`, { fold: true }); } }])),
+  // what the pieces look like in a fight: one hero at a time, a few blasts of its PULL, then the walk in between
+  ...Object.fromEntries(WORN_FIGHTS.map(([hero, set, trail, pull, back, pet]) => [`shop-fight-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"],
+    store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { [hero]: set }, trail, pull, back, pet } }; }), ...CLOSED }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(5000); await s.shot(`shop-fight-${hero}-0`, { fold: true });
+    // the walk, with what it leaves behind
+    for (const [i, dx, dy] of [[1, 90, 20], [2, -60, 80]]) { await s.page.mouse.move(215, 520); await s.page.mouse.down(); await s.page.mouse.move(215 + dx, 520 + dy, { steps: 4 }); await s.page.waitForTimeout(1500); await s.shot(`shop-walk-${hero}-${i}`, { fold: true }); await s.page.mouse.up(); }
+    await s.blasts(`shop-fight-${hero}`, 2); } }])),
+  // the same looks with the class powers at work: the bear, the shadows, the wolf, and a PULL that ends the class's own way
+  ...Object.fromEntries(WORN_FIGHTS.map(([hero, set, trail, pull, back, pet]) => [`shop-power-${hero}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"],
+    store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = { ...clone(c.heroes.mage), talents: {}, level: 14 }; c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { [hero]: set }, trail, pull, back, pet } }; }), ...CLOSED }), run: async (s) => { await s.pull(); await s.power(`shop-power-${hero}`); } }])),
+  // a fight to its end, everything worn: the boss's finisher and what the run paid
+  ...Object.fromEntries([["", "druid", {}], ["-bell", "paladin", { finish: "bell_toll", back: "candle_wings", pet: "owl_chick" }], ["-toad", "shaman", { finish: "toad_gulp", back: "moth_wings", pet: "little_toad" }], ["-roots", "rogue", { finish: "root_grasp", back: "leaf_wings", pet: "acorn_squirrel" }], ["-crows", "warlock", { finish: "crow_murder", back: "crow_wings", pet: "errand_crow" }]].map(([key, hero, more]) => [`shop-end${key}`, { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], store: () => ({ ...save("young", (c, a) => { c.heroes[hero] = clone(c.heroes.mage); c.hero = hero; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { ...WORN, ...more } }; }), ...CLOSED }), run: async (s) => {
+    await s.pull(); await s.page.waitForTimeout(4000); await s.play(400000, { every: [1, 2, 3, 4].map((n) => `shop-end${key}-${n}`), until: async () => await s.over() || await s.bossNear(20) }); await s.fall(`shop-end${key}-fall`); await s.page.waitForTimeout(3500); await s.shot(`shop-end${key}-result`, { fold: true }); } }])),
+  // a group fight: partners wearing the shop's pieces, in the lobby's list and in the dungeon (the made-up relay above)
+  "shop-party": { day: "2027-02-03", slow: true, sizes: ["large"], langs: ["en"], party: [["Tessaline", "hunter", { set: "sunset_moth", back: "ghostbone", trail: "trail_moths" }], ["Brix", "paladin", { set: "midnight_bell", pet: "scraps", trail: "trail_song" }], ["Pim", "priest", { set: "rose_wax", trail: "trail_candles" }]],
+    store: () => ({ ...save("young", (c, a) => { c.heroes.mage.level = 14; a.shiny = wallet(0, EVERYTHING); a.cosmetics = { titles: [], frames: [], looks: [], shop: { sets: { mage: "snowy_owl" }, pet: "scraps", trail: "trail_snow" } }; }), ...CLOSED }), run: async (s) => {
+      await s.home("Fights", "Combats"); await s.tap("Co-op dungeons", "Donjons en coop"); await s.page.getByRole("button", { name: /^(Make a party|Créer un groupe)$/ }).click(); await s.page.waitForTimeout(1200); await s.shot("shop-party", { fold: true });
+      await s.page.getByText(/^(Start the run|Lancer la partie)$/).last().click(); await s.page.waitForTimeout(6000);
+      for (let i = 0; i < 6; i++) { await s.shot(`shop-party-fight-${i}`, { fold: true }); if (await s.page.getByTestId("live-card").count()) await s.page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); await s.page.waitForTimeout(7000); } } },
   // what an owner of the supporter pack sees (the pretend shop, src/ads/demoStore.ts): before and after wearing it, and its PULL blast
   "supporter-owned": { day: "2027-02-20", store: () => ({ ...save("veteran"), ...CLOSED, "demo.owned": "supporter_pack" }), run: async (s) => {
     await s.page.getByRole("button", { name: /^(Settings|Réglages|Paramètres)$/ }).first().click(); await s.page.waitForTimeout(900); await s.shot("supporter-thanks");
@@ -220,7 +299,7 @@ async function scene(name, lang, size) {
       for (const [k, v] of Object.entries(store)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }
   }, { at, store: def.gifts ? def.store() : claimed(def.day, def.store()), lang });
-  await ctx.routeWebSocket(() => true, online(at, def.offline));
+  await ctx.routeWebSocket(() => true, online(at, def.offline, def.party));
   const page = await ctx.newPage();
   await page.route((url) => !url.href.startsWith(origin) && !/^(data|blob):/.test(url.href), (route) => {
     if (!def.offline && /daily-run\.json/.test(route.request().url())) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(world(def.day)) });
@@ -229,6 +308,7 @@ async function scene(name, lang, size) {
   page.on("console", (m) => { if (m.type() === "error" && /React|hook|undefined|not a function/i.test(m.text())) problems.push(`${name} ${tag} console: ${m.text().slice(0, 300)}`); });
   page.on("pageerror", (e) => problems.push(`${name} ${tag}: ${e.message.slice(0, 300)}`));
   const say = (en, fr) => (lang === "fr" ? fr : en);
+  const print = (path) => { if (toLog) { const data = readFileSync(path).toString("base64"); const lines = [`THUMB-BEGIN ${path.split("/").pop()}`]; for (let i = 0; i < data.length; i += 4000) lines.push("THUMB " + data.slice(i, i + 4000)); console.log([...lines, "THUMB-END"].join("\n")); } };
   const s = {
     page,
     async tap(en, fr, { last } = {}) {
@@ -240,7 +320,6 @@ async function scene(name, lang, size) {
     },
     async shot(label, { fold } = {}) {
       const file = (part) => join(outDir, `${label}-${tag}${part}.jpg`);
-      const print = (path) => { if (toLog) { const data = readFileSync(path).toString("base64"); const lines = [`THUMB-BEGIN ${path.split("/").pop()}`]; for (let i = 0; i < data.length; i += 4000) lines.push("THUMB " + data.slice(i, i + 4000)); console.log([...lines, "THUMB-END"].join("\n")); } };
       await page.screenshot({ path: file(""), type: "jpeg", quality: 72 }); print(file(""));
       if (fold) return;
       // the whole page: a screen tall enough for the longest scrolling list
@@ -257,6 +336,18 @@ async function scene(name, lang, size) {
     async pull() { await page.getByRole("button", { name: /^PULL!/ }).first().click({ timeout: 15000 }); await page.waitForTimeout(1500); },
     /** The result is up: its big button is there. */
     over: () => page.getByRole("button", { name: /^(NEXT PULL!|PULL SUIVANT !|AGAIN|ENCORE|REVENGE!|REVANCHE !)$/ }).filter({ visible: true }).count(),
+    /** The last boss's bar is up, with at most this much of its Health left. */
+    bossNear: (pct) => page.evaluate((most) => /yells|Tusker the Unbroken/.test(document.body.innerText) && [...document.querySelectorAll("div")].some((el) => !el.children.length && /^\d+%$/.test(el.textContent ?? "") && Number.parseInt(el.textContent, 10) <= most), pct),
+    /** Pictures as fast as they come while the boss goes down, keeping the ones around its end (its fall lasts a second and a half). */
+    async fall(label) {
+      const { width: w, height: h } = SIZE[size], end = Date.now() + 60000, kept = [];
+      for (let turn = 0, gone = 0; Date.now() < end && gone < 7; turn++) {
+        if (await page.getByTestId("live-card").count()) { await page.getByTestId("live-card").first().click({ timeout: 1500 }).catch(() => {}); continue; }
+        kept.push(await page.screenshot({ type: "jpeg", quality: 72 }));
+        if (gone || !(await s.bossNear(100))) gone++; else await page.mouse.click(w / 2, h * 0.45);
+      }
+      for (const [i, data] of kept.slice(-8).entries()) { const path = join(outDir, `${label}-${i}-${tag}.jpg`); writeFileSync(path, data); print(path); }
+    },
     /** Plays until the PULL is charged, presses it and takes pictures as fast as they come (the blast lasts half a second), `times` over. */
     async blasts(label, times) {
       const { width: w, height: h } = SIZE[size], end = Date.now() + 240000, button = page.getByRole("button", { name: /^PULL ?: / });

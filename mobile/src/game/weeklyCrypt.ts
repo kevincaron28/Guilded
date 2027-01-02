@@ -4,6 +4,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createDailyRun, dayKey, fnv1a32, type HeroId, type RunState } from "../play/engine";
 import type { Account } from "../campaign/account";
+import { SHINY_PAY, earnShinies } from "./shinies";
 
 /** Embers for the week's first finished weekly crypt. */
 export const WEEKLY_CHEST = 60;
@@ -41,19 +42,20 @@ export async function readWeekly(week: string): Promise<WeeklyRecord> {
 }
 async function writeWeekly(r: WeeklyRecord): Promise<void> { try { await AsyncStorage.setItem(KEY, JSON.stringify(r)); } catch { /* not kept */ } }
 
-/** A finished weekly run: the week's best, and the chest the first time this week (a run with a score). Returns the new record and the embers paid. */
-export function finishWeekly(record: WeeklyRecord, account: Account, score: number): { record: WeeklyRecord; account: Account; embers: number } {
+/** A finished weekly run: the week's best, and the chest the first time this week (a run with a score). Returns the new record and what was paid. */
+export function finishWeekly(record: WeeklyRecord, account: Account, score: number): { record: WeeklyRecord; account: Account; embers: number; shinies: number } {
   // a run quit before scoring a point never opens the chest
-  if (score <= 0) return { record, account, embers: 0 };
+  if (score <= 0) return { record, account, embers: 0, shinies: 0 };
   const embers = record.chest ? 0 : WEEKLY_CHEST;
-  return { record: { ...record, best: Math.max(record.best, Math.round(score)), chest: true }, account: embers ? { ...account, embers: account.embers + embers } : account, embers };
+  const after = embers ? { ...account, embers: account.embers + embers } : account, shinies = embers ? earnShinies(after, SHINY_PAY.weekly) : 0;
+  return { record: { ...record, best: Math.max(record.best, Math.round(score)), chest: true }, account: after, embers, shinies };
 }
 
 /** Saves a finished weekly run to the phone and the account. */
-export async function saveWeekly(week: string, score: number, readAccount: () => Promise<Account>, writeAccount: (a: Account) => Promise<void>): Promise<{ best: number; embers: number }> {
+export async function saveWeekly(week: string, score: number, readAccount: () => Promise<Account>, writeAccount: (a: Account) => Promise<void>): Promise<{ best: number; embers: number; shinies: number }> {
   const [rec, acc] = await Promise.all([readWeekly(week), readAccount()]);
   const out = finishWeekly(rec, acc, score);
   await writeWeekly(out.record);
   if (out.embers) await writeAccount(out.account);
-  return { best: out.record.best, embers: out.embers };
+  return { best: out.record.best, embers: out.embers, shinies: out.shinies };
 }

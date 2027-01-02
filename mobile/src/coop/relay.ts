@@ -53,6 +53,11 @@ type Socket = Pick<WebSocket, "send" | "close" | "readyState"> & {
   onclose: ((e: unknown) => void) | null; onerror: ((e: unknown) => void) | null;
 };
 
+const shopView = (v: unknown): { ready: boolean; bought: number } | null => {
+  const r = v && typeof v === "object" ? v as Record<string, unknown> : null;
+  return r && typeof r["bought"] === "number" && r["bought"] >= 0 ? { ready: r["ready"] === true, bought: Math.floor(r["bought"]) } : null;
+};
+
 /** One phone's link to the relay. `frames[k]` is step k's inputs (per seat: stick * 4 + pick + 1). */
 export class CoopLink {
   state: LinkState = "connecting";
@@ -71,6 +76,9 @@ export class CoopLink {
   invite: Invite | null = null;
   cloud: { data: string | null; at: number } | null = null;
   savedAt = 0;
+  /** The shop's coins on the server (ads/packs.ts): whether it can check a purchase, and all this account ever bought. Null: an older server, or none yet. */
+  shop: { ready: boolean; bought: number } | null = null;
+  private claims = new Map<string, (ok: boolean) => void>();
   hubError: HubError | null = null;
   /** A recovery code just restored or an account just made: set until the next sign-in finishes. */
   signingIn = false;
@@ -120,6 +128,17 @@ export class CoopLink {
   stopFinding(): void { this.queueMsg = null; this.queue = null; this.send({ t: "unqueue" }); this.changed(); }
   saveCloud(data: string): void { this.send({ t: "save", data }); }
   loadCloud(): void { this.cloud = null; this.send({ t: "load" }); }
+  /** Hands a paid pack to the server. True once the server has counted it (now or before); false: not now, or Google said it is not paid. */
+  claimPack(product: string, token: string): Promise<boolean> {
+    if (!this.me || this.state !== "open") return Promise.resolve(false);
+    this.claims.get(token)?.(false);
+    return new Promise((resolve) => {
+      const end = (ok: boolean) => { clearTimeout(late); if (this.claims.get(token) === end) this.claims.delete(token); resolve(ok); };
+      const late = setTimeout(() => end(false), 20_000);
+      this.claims.set(token, end);
+      this.send({ t: "pack", product, token });
+    });
+  }
   /** Delete the online account (friends, cloud save) on the server and on this phone. */
   forget(): void { this.send({ t: "forget" }); }
   /** Sign in with a recovery code (another phone's account). */
@@ -243,8 +262,10 @@ export class CoopLink {
         this.signingIn = false;
         if (typeof key === "string" && this.identity) void this.identity.store(this.me.id, key);
         if (msg["recalled"] === true) this.recalled = true;
+        this.shop = shopView(msg["shop"]);
         break;
       }
+      case "packed": this.shop = shopView(msg["shop"]) ?? this.shop; this.changed(); this.claims.get(String(msg["token"]))?.(msg["ok"] === true); return;
       case "linked": if (this.me && this.identity?.linked) void this.identity.linked(this.me.id); return;
       case "recall-offer": this.recallOffer = { name: String(msg["name"]), tag: String(msg["tag"]) }; break;
       case "friends": this.friends = (msg["list"] as Friend[]) ?? []; break;

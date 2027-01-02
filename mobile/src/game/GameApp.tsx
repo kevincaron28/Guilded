@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { CryptDoor } from "./CryptDoor";
 import { music } from "../play/sound";
-import { warmGame } from "../play/skiaReady";
+import { warmGame, warmShop } from "../play/skiaReady";
 import { loadPrefs, readSoundOn } from "../play/save";
 import { ARENAS, BOSSES, ENGINE_VERSION, type HeroId, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef, previousDay } from "../play/engine";
 import { PORTRAITS } from "../play/art";
@@ -30,6 +30,13 @@ import { HomeScreen } from "./HomeScreen";
 import { GoldButton, Panel, say, type Medallion } from "./gameKit";
 import { CRYPT_SCENE, HEADLINER_ART } from "./eventScenes";
 import { FightsPage } from "./FightsPage";
+import { ShopPage } from "./ShopPage";
+import { SHOP_ART } from "./shopArt";
+import type { Outfit } from "./shop";
+import { shinies } from "./shinies";
+import { useShinies } from "./useShinies";
+import { SHOP_OPEN } from "./shopOpen";
+import { sh } from "./shopWords";
 import { syncPlayGames } from "./playGames";
 import { onCryptReminderOpened, readReminderChoice, setReminderChoice, syncCryptReminders } from "./cryptNotify";
 import { DEFAULT_REMINDER_HOUR, type ReminderHour } from "./cryptReminders";
@@ -63,7 +70,7 @@ import { DEFAULT_WEB_ORIGIN } from "../links";
 import { EventPage } from "./EventPage";
 import { EventBanner, festivalView, liveLine, type BannerView } from "./EventBanner";
 import { eventArt, SEASON_ART } from "./eventArt";
-import { DRAGONFIRE, titleName, wearDragonfire } from "./cosmetics";
+import { DRAGONFIRE, shownOutfit, titleName, wearDragonfire } from "./cosmetics";
 import { PaintedPlate } from "./Nameplate";
 import { skinHero } from "./skins";
 import { useSignupNews } from "../ads/useSignupReward";
@@ -78,9 +85,9 @@ import { GLYPHS, Glyph } from "../play/Glyph";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | `event:${string}` | "festival";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends" | "endless" | "season" | "codex" | "fights" | "shop" | `event:${string}` | "festival";
 /** The pages painted from edge to edge, with their own way back: they keep clear of the phone's bars themselves. */
-const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights"]);
+const PAINTED: ReadonlySet<Page> = new Set<Page>(["home", "festival", "campaign", "daily", "endless", "coop", "friends", "world", "settings", "signIn", "season", "codex", "fights", "shop"]);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -167,6 +174,7 @@ export function GameApp({ origin }: { origin: string }) {
   const { lang } = guild;
   // the online hub opens with the game: friends see me online, invites arrive on any page
   const link = useLink();
+  useShinies(link, setAccount);
   const online = link.friends.filter((f) => f.state === "friend" && f.st && f.st !== "off").length;
   const requests = link.friends.filter((f) => f.state === "in").length;
   // cloud save: back to the menu with changed heroes uploads them
@@ -241,10 +249,11 @@ export function GameApp({ origin }: { origin: string }) {
   const nav: Nav = { friends: online, requests, go: (where) => { setStart(undefined); setFriendCode(undefined); if (where === "fights" || where === "friends") setPage(where); else openCampaign(where); } };
 
   let body;
-  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} door={CryptDoor} onExit={() => setPage("home")} />;
+  if (page === "daily") body = <PlayTab lang={lang} guild={guild} friends={friendSet} wear={(h) => shownOutfit(account, h)} door={CryptDoor} onExit={() => setPage("home")} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} {...(homeHero ? { startHero: homeHero } : {})} nav={{ ...nav, go: (where) => { setHomeHero(null); nav.go(where); } }} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "endless") body = <EndlessPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "season") body = <SeasonPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "shop") body = <ShopPage lang={lang} hero={homeHero ?? save?.hero ?? "warrior"} onExit={() => setPage("home")} onTry={(hero) => { setHomeHero(hero); openCampaign("go"); }} />;
   else if (page === "codex") body = <CodexPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "festival") body = <EventPage key={festival ?? "event"} lang={lang} id={festival ?? ""} onExit={() => setPage("home")}
     onPlay={(where) => { if (where === "campaign") openCampaign(save && Object.keys(save.heroes).length ? "continue" : "first"); else setPage(where); }} />;
@@ -281,6 +290,9 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
 
 function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsNew, onGifts, gift, dropGift, lang, world, reload, go, nav, save, account, openCampaign, homeHero, setHomeHero, fights }: { /** Puts the sign-up gift on. */ wearGift: () => void; homeHero: HeroId | null; setHomeHero: (hero: HeroId) => void; /** The Fights page, not the home itself. */ fights: boolean; opened: UnlockDef | null; dropOpened: () => void; openFestival: (id: string) => void; whatsNew: WhatsNewEntry | null; dropWhatsNew: () => void; onGifts: () => void; gift: { days: number; embers: number } | null; dropGift: () => void; lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   nav: Nav; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void }) {
+  const dressed = JSON.stringify(shownOutfit(account, homeHero ?? save?.hero ?? "warrior"));
+  // the shop's sheets, after the fight's own (warmGame): only for a hero that wears something
+  useEffect(() => { if (dressed === "{}") return; const t = setTimeout(() => { void warmShop(JSON.parse(dressed) as Outfit).catch(() => undefined); }, 4000); return () => clearTimeout(t); }, [dressed]);
   const [giftNews, closeGiftNews] = useSignupNews();
   const today = world?.day ?? dayKey(gameNow());
   const run = createDailyRun(dailySeed(today), "warrior");
@@ -312,7 +324,9 @@ function Home({ wearGift, opened, dropOpened, openFestival, whatsNew, dropWhatsN
   ];
   const right1: Medallion[] = [
     { key: "crypt", label: g(lang, "medalCrypt"), sub: left.slice(0, -3), art: cryptPortrait, color: "#5fd0ff", onPress: () => go("daily") },
-    ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : [])
+    ...(!fresh && account ? [{ key: "gift", label: g(lang, "medalGift"), art: GLYPHS.gift, color: "#ffc94a", hot: waiting, onPress: onGifts }] : []),
+    // the shop: only once it has opened (useShinies.ts), never with a red mark
+    ...(!fresh && account?.shiny && (SHOP_OPEN || account.shiny.bought > 0) ? [{ key: "shop", label: sh(lang, "title"), sub: `${shinies(account)}`, art: SHOP_ART["scraps"]!, color: "#d99a3a", onPress: () => go("shop") }] : [])
   ];
   // one notice at a time, over the scene: the sign-up gift, a streak's gift, what is new, what just opened, the reminder's question
   const notice = giftNews ? <DragonfireNews lang={lang} hero={heroId} onWear={() => { wearGift(); closeGiftNews(); }} onLater={closeGiftNews} /> : gift ? <Pressable onPress={dropGift} accessibilityRole="button" style={styles.gift}>

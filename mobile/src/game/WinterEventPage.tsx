@@ -27,6 +27,7 @@ import { SHORT_PHONE, fitSize, twoLines } from "./textFit";
 import { readCampaign } from "../campaign/save";
 import { heroSave, judge, type CampaignSave } from "../campaign/progress";
 import { gearTier } from "../campaign/gear";
+import { ShinyGain } from "../campaign/bits";
 import { grantRun, readAccount, writeAccount, type Account } from "../campaign/account";
 import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
@@ -50,7 +51,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
   const [account, setAccount] = useState<Account | null>(null);
   const [Game, setGame] = useState<{ screen: typeof GameScreen } | null>(null);
   const [run, setRun] = useState<{ key: number; day: string; run: RunState } | null>(null);
-  const [done, setDone] = useState<{ won: boolean; points: number; embers: number; renown: number; firstWin: boolean } | null>(null);
+  const [done, setDone] = useState<{ won: boolean; points: number; embers: number; shinies: number; renown: number; firstWin: boolean } | null>(null);
   const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), small = height < SHORT_PHONE;
   useBack(true, onExit);
   useEffect(() => {
@@ -92,7 +93,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
       const ev = finishEvent(a, def, won, day, seasonPreview());
       await writeAccount(a);
       setAccount(a);
-      setDone({ won, points: season.points, embers: gain.embers + season.codex.embers, renown: gain.renown, firstWin: ev.firstWin });
+      setDone({ won, points: season.points, embers: gain.embers + season.codex.embers, shinies: gain.shinies, renown: gain.renown, firstWin: ev.firstWin });
     })();
   };
 
@@ -126,6 +127,7 @@ export function WinterEventPage({ lang, def, onExit }: { lang: Lang; def: EventD
           <View style={{ flex: 1 }} />
           {done.firstWin ? <Panel lit><Text style={[say.name, { textAlign: "center" }]}>{sw(lang, "eventFirstWin", { name: titleName(lang, def.title) ?? "" })}</Text></Panel> : null}
           <Pill>{sw(lang, "eventGain", { p: done.points, e: done.embers, r: done.renown })}</Pill>
+          <ShinyGain lang={lang} n={done.shinies} />
           <View style={{ alignSelf: "stretch", gap: 8, marginTop: 8 }}>
             {phase === "live" ? <PlateButton label={sw(lang, "again").toUpperCase()} small={small} onPress={start} /> : null}
             <GoldButton quiet label={sw(lang, "back")} onPress={() => { setRun(null); setDone(null); }} />

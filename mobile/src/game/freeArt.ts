@@ -42,5 +42,6 @@ export const TITLE_MARK: Readonly<Record<string, GlyphName>> = {
   last_standing: "skull", crypt_regular: "skull", horde_breaker: "damage", warden_breaker: "unlock", tidebreaker: "damage",
   emberborn: "season_embers", ash_walker: "season_embers", flamecaller: "streak", cinder_tank: "tank", ember_monarch: "crown", kindled: "streak", night_burner: "streak",
   supporter: "heart", dragonfire: "streak",
+  window_shopper: "coin_g",
   trash_panda: "coin_c", puller: "damage", tank_and_spank: "tank", wipe_survivor: "healer", raid_ready: "star", pack_leader: "skull", legend: "crown", trash_king: "crown"
 };

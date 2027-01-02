@@ -20,13 +20,14 @@ import { hw } from "../campaign/hallWords";
 import { KIND_ICON, UPGRADE_ICON } from "../campaign/uiArt";
 import { quickPick } from "../campaign/quickPick";
 import { g } from "./words";
-import { rgb, shownFrame, shownLook, shownTitle, titleName } from "./cosmetics";
+import { shownFrame, shownLook, shownOutfit, shownTitle, titleName } from "./cosmetics";
 import { useSignupReward } from "../ads/useSignupReward";
 import { useSupporterPack } from "../ads/useSupporterPack";
-import { LookAura, WASH } from "./LookAura";
+import { HeroFigure } from "./HeroFigure";
+import { LookAura } from "./LookAura";
 import { Nameplate, PaintedPlate } from "./Nameplate";
 import { skinHero } from "./skins";
-import { GLASS, HERO_ART, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
+import { GLASS, Medal, PlateButton, Purse, sceneOf, useBreath, type Medallion } from "./gameKit";
 import { Glyph } from "../play/Glyph";
 import { appear, rise } from "./motion";
 import { NavBar, type Nav } from "./NavBar";
@@ -54,7 +55,9 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
   // 1.3: the chosen title, nameplate frame and hero look (game/cosmetics.ts)
   const title = titleName(lang, shownTitle(account)), frame = shownFrame(account), look = shownLook(account);
   // a short phone keeps everything, smaller
-  const small = height < 700, heroSize = Math.min(width * 0.86, height * (small ? 0.36 : 0.4), 380);
+  // and worn wings are wider than the hero: it stands a little smaller, so their tips stay on the screen
+  const outfit = shownOutfit(account, heroId);
+  const small = height < 700, heroSize = Math.min(width * (outfit.back ? 0.68 : 0.86), height * (small ? 0.36 : 0.4), 380);
 
   const bobStyle = useBreath();
   const turn = (by: number) => onHero(HEROES[(at + by + HEROES.length) % HEROES.length]!.id);
@@ -74,7 +77,7 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
             </View>
           </View>
         </PaintedPlate>
-      </Pressable> : <Nameplate frame={frame} style={{ borderRadius: 24, flexShrink: 1 }}>
+      </Pressable> : <Nameplate frame={frame} low style={{ borderRadius: 24, flexShrink: 1 }}>
         <Pressable onPress={onHall} accessibilityRole="button" accessibilityLabel={hw(lang, "renownLevel", { n: r.level })} style={[st.account, frame && { borderWidth: 0 }]}>
           <View style={st.gem}><Text style={st.gemText}>{r.level}</Text></View>
           <View style={{ flexShrink: 1 }}>
@@ -100,14 +103,13 @@ export function HomeScreen({ lang, logo, save, account, heroId, onHero, onPull, 
       <View style={[st.side, { right: 10 }]}>{right.map((m, i) => <Animated.View key={m.key} entering={FadeInRight.delay(120 + i * 70)}><Medal m={m} small={small} /></Animated.View>)}</View>
       <View style={st.shadow} />
       <Animated.View key={heroId} entering={appear()} style={{ width: heroSize, height: heroSize }} pointerEvents="none">
-        <LookAura look={look} size={heroSize} />
-        <Animated.Image source={look?.skin ? skinHero(look.skin, heroId) : HERO_ART[heroId]} style={[{ width: heroSize, height: heroSize }, bobStyle]} resizeMode="contain" />
-        {look && !look.skin ? <Animated.Image source={HERO_ART[heroId]} style={[StyleSheet.absoluteFill, { width: heroSize, height: heroSize }, bobStyle, { tintColor: rgb(look.tint), opacity: look.strength * WASH }]} resizeMode="contain" /> : null}
+        {outfit.set ? null : <LookAura look={look} size={heroSize} />}
+        <Animated.View style={bobStyle}><HeroFigure hero={heroId} size={heroSize} outfit={outfit} look={look?.skin ? null : look} {...(look?.skin ? { plain: skinHero(look.skin, heroId) } : {})} /></Animated.View>
       </Animated.View>
       <Pressable onPress={() => turn(-1)} accessibilityRole="button" accessibilityLabel={g(lang, "prevHero")} hitSlop={10} style={[st.arrow, { left: 10 }]}><Text style={st.arrowText}>◀</Text></Pressable>
       <Pressable onPress={() => turn(1)} accessibilityRole="button" accessibilityLabel={g(lang, "nextHero")} hitSlop={10} style={[st.arrow, { right: 10 }]}><Text style={st.arrowText}>▶</Text></Pressable>
     </View>
-    <View style={st.who}>
+    <View style={st.who} pointerEvents="none">
       <Outlined size={small ? 26 : 32} color={readable(def.color)} edge="#120818">{def.name[lang].toUpperCase()}</Outlined>
       <View style={st.whoRow}>
         <Text style={st.level}>{g(lang, "heroLevel", { n: h?.level ?? 1 })}</Text>
@@ -143,10 +145,10 @@ const st = StyleSheet.create({
   fill: { height: 6, backgroundColor: "#c08bff" },
   gear: { width: 38, height: 38, borderRadius: 19, backgroundColor: GLASS, alignItems: "center", justifyContent: "center" },
   logo: { width: "74%", alignSelf: "center", marginTop: 4, overflow: "hidden" },
-  stage: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
+  stage: { flex: 1, alignItems: "center", justifyContent: "flex-end", zIndex: 1 },
   side: { position: "absolute", top: 4, zIndex: 2, gap: 10 },
   shadow: { position: "absolute", bottom: 0, width: 210, height: 24, borderRadius: 105, backgroundColor: "rgba(0,0,0,0.5)" },
-  arrow: { position: "absolute", bottom: 14, width: 48, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: GLASS },
+  arrow: { position: "absolute", bottom: -52, zIndex: 3, width: 48, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: GLASS },
   arrowText: { color: "#ffc94a", fontSize: 24 },
   who: { alignItems: "center", marginTop: 2 },
   whoRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -4 },

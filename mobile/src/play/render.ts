@@ -10,7 +10,8 @@ import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
-import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, SKIN_CELL, SKIN_PITCH, SKIN_PX, type ArenaTheme } from "./looks";
+import { SET_CELL, SET_IDS, SET_PITCH, SHOP_ATLAS, SHOP_PX } from "./atlas-shop";
+import { ARENA_THEMES, BOSS_LOOKS, FINISH_MOVES, HERO_LOOK, PET_MOVES, SKIN_CELL, SKIN_PITCH, SKIN_PX, TRAIL_LOOKS, pullLookOf, type ArenaTheme, type Wear } from "./looks";
 import { ALL_WEAPONS, ARENA_UNITS, BLITZ_HERO, LIGHT_R, PULL_BLAST, PULL_REACH, PULL_STEPS, RING_R, RING_WARN, STAR_FALL, SUN_R, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, weaponStats, type HeroId, type PowerState, type RunState, type Shot, type ShrineKind } from "./engine";
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
@@ -22,11 +23,14 @@ import { STICK_RADIUS, type StickState } from "./stick";
 
 /** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
  * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run.
+ * `atlas5` is the shop's wings, companions, finishers and the small things of its trails and PULLs (atlas-shop.ts), loaded only while one is worn.
+ * `sets` are the sheets of the outfits worn in this fight, by their place in atlas-shop.ts SET_IDS: until one is read, the hero's own clothes stand in.
  * `skin` is the small sheet of the painted set my hero wears (looks.ts SKIN_CELL), loaded only while it is worn. */
-export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; skin?: SkImage | null; floor: SkImage; wall: SkImage }
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; atlas5?: SkImage | null; sets?: readonly (SkImage | null | undefined)[]; skin?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1 | 2 | 3 | 4; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
+/** Sheet 0 to 5 as in Images, then one for each outfit of the shop. */
+type Sprite = { sheet: number; w: number; h: number; px: number; /** Its box on the sheet, once Skia is ready. */ rect?: SkRect };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_LOW_PX[k] ?? CAMPAIGN_PX });
@@ -34,9 +38,13 @@ for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k
 for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet: 2, w, h, px: RAID_PX });
 // the named foes' painted sheets: a run fights one named foe, and only its zone's sheet is loaded (keys are per foe, so they never clash)
 for (const [k, [, , w, h]] of Object.entries(FOES_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 3, w, h, px: FOES_PX });
+for (const [k, [, , w, h]] of Object.entries(SHOP_ATLAS)) SPRITES.set(k, { sheet: 4, w, h, px: SHOP_PX });
 // a painted set's sheet holds one hero, so its names carry none: skin:<side><0-3, a the strike>
 const SKIN_AT: [string, number, number][] = ["r", "l"].flatMap((side, row) => ["0", "1", "2", "3", "a"].map((f, i): [string, number, number] => [`skin:${side}${f}`, i * SKIN_PITCH, row * SKIN_PITCH]));
-for (const [k] of SKIN_AT) SPRITES.set(k, { sheet: 4, w: SKIN_CELL, h: SKIN_CELL, px: SKIN_PX });
+for (const [k] of SKIN_AT) SPRITES.set(k, { sheet: 5, w: SKIN_CELL, h: SKIN_CELL, px: SKIN_PX });
+const SET_SHEET = 6;
+const CELLS: [string, number, number][] = ["r", "l"].flatMap((side, row) => ["0", "1", "2", "3", "a"].map((f, i): [string, number, number] => [`${side}${f}`, i * SET_PITCH, row * SET_PITCH]));
+SET_IDS.forEach((id, i) => { for (const [f] of CELLS) SPRITES.set(`shop:${id}:${f}`, { sheet: SET_SHEET + i, w: SET_CELL, h: SET_CELL, px: SHOP_PX }); });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -60,7 +68,9 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(FOES_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, [x, y, w, h]] of Object.entries(SHOP_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, x, y] of SKIN_AT) rects.set(k, Skia.XYWHRect(x, y, SKIN_CELL, SKIN_CELL));
+  for (const [f, x, y] of CELLS) { const box = Skia.XYWHRect(x, y, SET_CELL, SET_CELL); for (const id of SET_IDS) rects.set(`shop:${id}:${f}`, box); }
   // each sprite knows its own box: a frame draws hundreds, and looked every one up by name three times
   for (const [k, e] of SPRITES) { const r = rects.get(k); if (r) e.rect = r; }
   return {
@@ -200,7 +210,7 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 };
 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
-type Segment = { sheet: 0 | 1 | 2 | 3 | 4; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
+type Segment = { sheet: number; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
   private segs: Segment[] = [];
   private n = 0;
@@ -233,7 +243,7 @@ class Batch {
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
       const seg = this.segs[i]!;
-      const image = seg.sheet === 4 ? images.skin : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
+      const image = seg.sheet >= SET_SHEET ? images.sets?.[seg.sheet - SET_SHEET] : seg.sheet === 5 ? images.skin : seg.sheet === 4 ? images.atlas5 : seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
       else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);
@@ -387,7 +397,7 @@ function drawBindings(canvas: SkCanvas, k: NonNullable<typeof made>, images: Ima
 }
 
 /** What flies or shines over the fighters: falling stars, a priest's shield of light, a rogue's smoke, the bolt from the sky. */
-function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, run: RunState, t: number, alpha: number): void {
+function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: Images, run: RunState, fx: Fx, t: number, alpha: number): void {
   const glow = batch(), veil = batch();
   for (const h of POWERED) {
     const p = h.pow;
@@ -424,7 +434,7 @@ function drawPowersAbove(canvas: SkCanvas, k: NonNullable<typeof made>, images: 
     } else if (e.k === "ending") {
       // the ground answers a warrior's slam and a druid's call: cracks, or roots, running out from the hero
       const root = HEROES[e.d]?.id === "druid", ice = HEROES[e.d]?.id === "mage", life = e.ttl / 20, far = r * Math.min(1, 1.25 - life);
-      if (ice) { if (!glow.fit("fx:frost", x, y, (far * 2) / 0.96, 0, c4(0.7, 0.92, 1, life))) softStroke(k.glowStroke, 0.6, 0.9, 1, life, 8, (q) => canvas.drawCircle(x, y, far, q)); }
+      if (ice) { if (!glow.fit("fx:frost", x, y, (far * 2) / 0.96, 0, c4(0.7, 0.92, 1, fx.pullColor ? life * 0.55 : life))) softStroke(k.glowStroke, 0.6, 0.9, 1, life, 8, (q) => canvas.drawCircle(x, y, far, q)); }
       else if (root || HEROES[e.d]?.id === "warrior") {
         const path = Skia.PathBuilder.Make(); // one path for all of them
         for (let i = 0; i < 11; i++) {
@@ -471,6 +481,64 @@ export function decorFor(run: RunState): Decor {
   return { decals };
 }
 
+/** The shop's companion trots after its hero (drawing only: it blocks nothing and nothing sees it). */
+function companion(fx: Fx, whose: string, id: string, x: number, y: number, face: number, t: number, now: number): void {
+  const back = Math.cos((face / 64) * Math.PI * 2) < -0.05 ? 1 : -1, tx = x + back * 34, ty = y + 12;
+  let pet = fx.pets.get(whose);
+  if (!pet || Math.hypot(tx - pet.x, ty - pet.y) > 260) { pet = { x: tx, y: ty, side: back > 0 ? "l" : "r", at: now }; fx.pets.set(whose, pet); }
+  const gap = Math.hypot(tx - pet.x, ty - pet.y), pull = 1 - Math.exp(-Math.min(0.05, Math.max(0, (now - pet.at) / 1000)) * 6);
+  if (gap > 14) { if (Math.abs(tx - pet.x) > 6) pet.side = tx < pet.x ? "l" : "r"; pet.x += (tx - pet.x) * pull; pet.y += (ty - pet.y) * pull; }
+  pet.at = now;
+  const runs = gap > 18, move = PET_MOVES[id], leap = move?.leaps ?? 0;
+  let up = 0, pose = runs ? 1 : 0, turn = runs ? Math.sin(t * 11) * 0.05 : 0;
+  if (move?.high) {
+    // a flyer rises and settles instead of jumping between the ground and the air
+    pet.up = (pet.up ?? 0) + ((runs || !move.perches ? move.high : 0) - (pet.up ?? 0)) * pull;
+    up = pet.up + (pet.up > 3 ? Math.sin(t * (runs ? 9 : 3.4)) * 2 : 0);
+    pose = move.flaps ? frameOf(t, runs ? 13 : 7, 2) : pet.up > 3 ? 1 : 0;
+    turn = move.flaps ? 0 : turn * 1.6;
+  } else if (runs) { up = Math.abs(Math.sin(t * (leap ? 7 : 11))) * (leap || 3); if (leap) { pose = up > leap * 0.3 ? 1 : 0; turn = 0; } }
+  const s = SPRITES.get(`shop:${id}:${pet.side}${pose}`);
+  if (!s) return;
+  const wide = s.w / s.px, tall = s.h / s.px;
+  stand(SPRITES.get("fx:shadow"), pet.y - 0.01, pet.x, pet.y + 8, 24 - Math.min(8, up * 0.5));
+  stand(s, pet.y, pet.x, pet.y + 8 - tall / 2 - up, wide, turn);
+}
+/** The frame of the shop's wings: folding a little with each step, a slow beat at rest. */
+const wingFrame = (moving: boolean, t: number): number => (moving ? [0, 1, 2, 1][frameOf(t, 7, 4)]! : Math.sin(t * 2) > 0.3 ? 1 : 0);
+/** The outfits' sheets of the frame being drawn. */
+const NO_SETS: NonNullable<Images["sets"]> = [];
+let worn = NO_SETS;
+/** The outfit a hero wears, once its sheet is here (null: none, or this version has no picture of it). */
+const outfit = (wear: Wear | null | undefined): string | null => (wear?.set && worn[SET_IDS.indexOf(wear.set)] ? wear.set : null);
+
+/** What a walking hero leaves behind (the shop's trails): a few dozen small things a hero, used again and again. */
+const TRAIL_MS = 1500, TRAIL_MOST = 30;
+function leaveTrail(fx: Fx, whose: string, id: string, x: number, y: number, now: number, lights: Batch, out: Batch): void {
+  const look = TRAIL_LOOKS[id];
+  if (!look) return;
+  let at = fx.trails.get(whose);
+  if (!at) { at = { x, y, n: 0, drops: [] }; fx.trails.set(whose, at); }
+  const dx = x - at.x, dy = y - at.y, gone = Math.hypot(dx, dy), gap = (look.steps ? 23 : 14) * (fx.lowEnd ? 2 : 1);
+  if (gone > 260) { at.x = x; at.y = y; }
+  else if (gone >= gap) {
+    const i = at.n % TRAIL_MOST, side = at.n % 2 ? 1 : -1, off = look.steps ? side * 9 : (Math.random() - 0.5) * 18;
+    const d = at.drops[i] ??= { x: 0, y: 0, at: 0, bit: "", turn: 0, size: 0 };
+    d.x = x - (dy / gone) * off; d.y = y + 11 + (dx / gone) * off * (look.steps ? 0.7 : 1); d.at = now;
+    d.bit = `shop:bit:${look.bits[Math.floor(Math.random() * look.bits.length)]!}`;
+    d.turn = look.steps ? Math.atan2(dy, dx) + Math.PI / 2 : look.turns ? Math.random() * 6.28 : (Math.random() - 0.5) * 0.7;
+    d.size = look.steps ? 22 : 21 + Math.random() * 9;
+    at.x = x; at.y = y; at.n++;
+  }
+  for (const d of at.drops) {
+    const p = (now - d.at) / TRAIL_MS;
+    if (p >= 1) continue;
+    const [r, g, b] = look.light, a = p < 0.12 ? p / 0.12 : Math.min(1, (1 - p) * 2.4);
+    lights.fit("fx:dot", d.x, d.y, d.size * 3.1 * (1 - 0.35 * p), 0, c4(r, g, b, 0.6 * a));
+    out.fit(d.bit, d.x, look.steps ? d.y : d.y - 5 * p, d.size * (look.steps ? 1 : 1 - 0.3 * p), d.turn, c4(1, 1, 1, a));
+  }
+}
+
 /** What stands on the ground this frame, back to front: reused from frame to frame like the colours. */
 interface Item { y: number; sprite: Sprite | undefined; x: number; dy: number; units: number; a: number; hero: boolean; flash: boolean; tint: SkColor | undefined; rim: 0 | 1 | 2 }
 const ITEMS: Item[] = [], SPARE: Item[] = [];
@@ -497,6 +565,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   colorAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
+  worn = images.sets ?? NO_SETS;
+  const heroWear = HERO_LOOK.wear?.(run.hero), pullArt = run.blitz ? pullLookOf(run.hero) : null;
   const zoom = view.width / viewUnits(view, !!run.blitz);
   const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
   // camera, clamped so a little wall shows at the edges
@@ -587,6 +657,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
 
+  fx.pullColor = pullArt?.color ?? null;
   fx.watch(run, now);
   const groundFx = batch();
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
@@ -649,6 +720,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     } else if (e.k === "pulse") {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
+    } else if (e.k === "boom" && pullArt) {
+      // a PULL of the shop: its big sign grows out over the ground, under everyone's feet, inside a ring of its colour; what it throws are particles (fx.ts)
+      const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life), [cr, cg, cb] = pullArt.color, sign = batch();
+      k.fill.setColor(c4(cr, cg, cb, 0.2 * life));
+      canvas.drawCircle(x, y, rr, k.fill);
+      softStroke(k.glowStroke, cr, cg, cb, life, 14, (p) => canvas.drawCircle(x, y, rr, p));
+      sign.fit(`shop:sign:${pullArt.sign}`, x, y, rr * 1.9, (pullArt.turn ?? 0) * (1 - life * life), c4(1, 1, 1, Math.min(1, life * 2.2)));
+      sign.draw(canvas, images, k.plain, k.sampling);
     } else if (e.k === "boom" && HERO_LOOK.pull === "star") {
       // the supporter pack's PULL blast: the same reach and time as the gold one, as a violet and white-gold starburst
       const life = e.ttl / 16, rr = r * (1.08 - 0.8 * life * life);
@@ -690,17 +769,17 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // the PULL in progress: rings closing on the hero and streaks of dust pointing in, while the crowd is dragged
   if (run.blitz?.pullAt) {
-    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = HERO_LOOK.pull === "star";
+    const done = Math.min(1, Math.max(0, 1 - (run.blitz.pullAt - run.tick - alpha) / PULL_STEPS)), star = !pullArt && HERO_LOOK.pull === "star", [pr, pg, pb] = pullArt?.color ?? [1, 0.6, 0.2];
     for (let i = 0; i < 3; i++) {
       const p = (done * 1.6 + i / 3) % 1, rr = PULL_REACH * (1 - p) + 14;
-      softStroke(k.glowStroke, star ? 0.62 : 1, star ? 0.36 : 0.6, star ? 1 : 0.2, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
+      softStroke(k.glowStroke, star ? 0.62 : pr, star ? 0.36 : pg, star ? 1 : pb, 0.75 * Math.min(1, p * 3), 8, (paint) => canvas.drawCircle(heroX, heroY, rr, paint));
     }
-    k.stroke.setColor(star ? c4(0.9, 0.8, 1, 0.6) : c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
+    k.stroke.setColor(pullArt ? c4(pr * 0.6 + 0.4, pg * 0.6 + 0.4, pb * 0.6 + 0.4, 0.55) : star ? c4(0.9, 0.8, 1, 0.6) : c4(1, 0.85, 0.5, 0.5)); k.stroke.setStrokeWidth(3);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + done * 1.4, far = PULL_REACH * (1 - ((done * 1.3 + (i % 5) / 5) % 1)) + 20;
       canvas.drawLine(heroX + Math.cos(a) * far, heroY + Math.sin(a) * far, heroX + Math.cos(a + 0.05) * (far + 34), heroY + Math.sin(a + 0.05) * (far + 34), k.stroke);
     }
-    k.stroke.setColor(star ? c4(0.7, 0.45, 1, 0.35 + 0.4 * done) : c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
+    k.stroke.setColor(pullArt ? c4(pr, pg, pb, 0.35 + 0.4 * done) : star ? c4(0.7, 0.45, 1, 0.35 + 0.4 * done) : c4(1, 0.5, 0.2, 0.35 + 0.4 * done)); k.stroke.setStrokeWidth(3);
     canvas.drawCircle(heroX, heroY, PULL_BLAST, k.stroke);
   }
 
@@ -726,6 +805,16 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     drawArrow(canvas, k, images, ax, ay, ang, s2, c4(1, 0.82, 0.3, 0.95));
   }
 
+  // ---- the shop's trails, on the ground under everyone ----
+  if (heroWear?.trail || session.partners.some((p) => p.wear?.trail)) {
+    // the lights first and the things after: two sheets, so two calls and not one a piece
+    const lights = batch(), trails = batch();
+    if (heroWear?.trail && run.alive) leaveTrail(fx, "me", heroWear.trail, heroX, heroY, now, lights, trails);
+    for (const [i, p] of session.partners.entries()) if (p.wear?.trail && p.alive) leaveTrail(fx, `partner ${i}`, p.wear.trail, lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB, now, lights, trails);
+    lights.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+    trails.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  }
+
   // ---- shadows ----
   const shadows = batch();
   for (const m of run.monsters) {
@@ -742,7 +831,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   let warnLeft = -1;
   for (const e of run.effects) if (e.k === "warn" && e.d !== 1 && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45), iceTint = c4(0.6, 0.88, 1, 0.6);
-  const heft = HEFT[run.hero];
+  const heft = HEFT[run.hero], wear = heroWear;
   const items = ITEMS;
   items.length = 0;
   itemAt = 0;
@@ -859,20 +948,26 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (run.pow && run.pow.run > 20 && run.alive) {
       const back = (run.face / 64) * Math.PI * 2 + Math.PI, full = run.pow.run / 120;
       const shades = batch();
-      for (let i = 3; i >= 1; i--) shades.fit(heroKey, heroX + Math.cos(back) * i * 17, heroY - 12 + Math.sin(back) * i * 17, 60, ha, c4(0.62, 0.5, 1, full * (0.6 - i * 0.14)));
+      const worn = outfit(wear), shade = worn ? `shop:${worn}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey;
+      for (let i = 3; i >= 1; i--) shades.fit(shade, heroX + Math.cos(back) * i * 17, heroY - (worn ? 18 : 12) + Math.sin(back) * i * 17, worn ? 72 : 60, ha, c4(0.62, 0.5, 1, full * (0.6 - i * 0.14)));
       shades.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
     }
     // the season's hero look (1.3): a colour wash over the hero, under the red flash of a hit
-    const wash = HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
+    const set = outfit(wear);
+    const wash = set ? null : HERO_LOOK.tint, struck = fx.heroFlashUntil > now;
     if (bear && run.alive && hasSprite(bearKey)) {
+      // the bear is the class's own shape: outfit and wings come back with the hero
       radial(canvas, k.glow, heroX, heroY, 74, [c4(0.45, 1, 0.35, 0.5), c4(0.3, 0.8, 0.2, 0)], null); k.glow.setShader(null);
       stand(SPRITES.get(bearKey), heroY, heroX + hx, heroY - 14 + hy, 98, ha, true, struck);
     } else if (!(session.partners.length && !run.alive)) {
       // a look glows in its own colour, under the hero
       if (wash) { radial(canvas, k.glow, heroX, heroY - 6, 58, [c4(wash[0], wash[1], wash[2], 0.45), c4(wash[0], wash[1], wash[2], 0)], null); k.glow.setShader(null); }
-      stand(SPRITES.get(heroKey), heroY, heroX + hx, heroY - 12 + breathe + hy, 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3] * 0.7) : undefined);
+      // the shop's wings sit behind the shoulders, folding a little with each step; its outfit takes the plain hero's place, a fifth larger in its box so the body keeps its size
+      if (wear?.back) stand(SPRITES.get(`shop:${wear.back}:${wingFrame(run.moving, t)}`), heroY - 0.01, heroX + hx, heroY - 21 + breathe + hy, 82, ha * 0.6);
+      stand(SPRITES.get(set ? `shop:${set}:${side}${heroKey.endsWith("a") ? "a" : fr}` : heroKey), heroY, heroX + hx, heroY - (set ? 18 : 12) + breathe + hy, set ? 72 : 60, ha, true, struck || !!wash, wash && !struck ? c4(wash[0], wash[1], wash[2], wash[3] * 0.7) : undefined);
     }
   }
+  if (wear?.pet && run.alive) companion(fx, "me", wear.pet, heroX, heroY, run.face, t, now);
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(), corpseFlash = batch();
   fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
@@ -895,20 +990,47 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const flashMs = c.boss ? 300 : 160, fl = now < c.at ? 0 : 1 - (now - c.at) / flashMs;
     if (fl > 0) corpseFlash.fit(body, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
+  // the shop's finisher (mine, else a partner's): it takes the fallen boss away (looks.ts FINISH_MOVES)
+  const hands = batch();
+  const finish = wear?.finish ?? session.partners.find((p) => p.wear?.finish)?.wear?.finish;
+  if (finish) for (const c of fx.corpses) {
+    if (!c.boss || now < c.at || !onScreen(c.x, c.y, 160)) continue;
+    const p = Math.min(1, (now - c.at) / 1600), rise = 1 - (1 - Math.min(1, p / 0.22)) ** 3, sink = Math.max(0, (p - 0.68) / 0.32);
+    const full = Math.max(120, (poseOf(true, boss.id, c.side, 0).units ?? 80) * 1.15), seen = Math.min(1, p / 0.06) * (1 - sink * sink);
+    const how = FINISH_MOVES[finish];
+    if (how === "falls") {
+      // dropped from above, one small bounce, then it swings as it tolls and goes out
+      const drop = Math.min(1, p / 0.16), land = Math.max(0, p - 0.16);
+      const high = drop < 1 ? 190 * (1 - drop * drop) : land < 0.09 ? Math.sin((land / 0.09) * Math.PI) * 9 : 0;
+      hands.fit(`shop:${finish}`, c.x, c.y + 26 - high, full, drop < 1 ? 0 : Math.sin(land * 42) * 0.09 * Math.max(0, 1 - land * 1.7), c4(1, 1, 1, seen), 1);
+    } else if (how === "lifts") {
+      // gathers round the fallen, then away into the sky with it
+      const away = Math.max(0, (p - 0.3) / 0.7);
+      hands.fit(`shop:${finish}`, c.x + Math.sin(p * 13) * 7, c.y + 30 - 170 * away * away, full * (0.5 + 0.5 * rise + 0.12 * away), Math.sin(p * 13) * 0.07, c4(1, 1, 1, Math.min(1, p / 0.06) * (1 - away ** 3)), 1);
+    } else {
+      const gulp = how === "gulps" && p > 0.3 && p < 0.5 ? Math.sin(((p - 0.3) / 0.2) * Math.PI) * 0.12 : 0;
+      hands.fit(`shop:${finish}`, c.x, c.y + 26 + 22 * sink, full * (0.35 + 0.65 * rise) * (1 - 0.55 * sink * sink) * (1 + gulp), 0, c4(1, 1, 1, seen), 1);
+    }
+  }
   const ghosts = batch();
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
   const partnerAt = (p: Session["partners"][number]) => [lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB] as const;
-  if (session.partners.length && !run.alive) ghosts.fit(`hero:${run.hero}:r0`, heroX, heroY - 2, 48, Math.PI / 2);
-  for (const p of session.partners) {
+  if (session.partners.length && !run.alive) { const set = outfit(wear); ghosts.fit(set ? `shop:${set}:r0` : `hero:${run.hero}:r0`, heroX, heroY - 2, set ? 58 : 48, Math.PI / 2); }
+  for (const [i, p] of session.partners.entries()) {
     const [px, py] = partnerAt(p);
     if (!onScreen(px, py, 60)) continue;
     const def = HEROES.find((h) => h.id === p.hero)!;
     radial(canvas, k.glow, px, py + 8, 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null);
     const side = Math.cos((p.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
+    const set = outfit(p.wear), sprite = set ? `shop:${set}` : `hero:${p.hero}`;
+    if (!p.alive) { ghosts.fit(`${sprite}:${side}0`, px, py - 2, set ? 55 : 46, Math.PI / 2); continue; }
     const asBear = `m:thicket_bear:${side}${p.moving ? frameOf(t, 7, 2) : 0}`;
-    if (p.alive && p.pow && run.tick < p.pow.bear && hasSprite(asBear)) stand(SPRITES.get(asBear), py, px, py - 14, 90, 0, true);
-    else if (p.alive) stand(SPRITES.get(`hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`), py, px, py - 12, 58, 0, true);
-    else ghosts.fit(`hero:${p.hero}:${side}0`, px, py - 2, 46, Math.PI / 2);
+    if (p.pow && run.tick < p.pow.bear && hasSprite(asBear)) stand(SPRITES.get(asBear), py, px, py - 14, 90, 0, true);
+    else {
+      if (p.wear?.back) stand(SPRITES.get(`shop:${p.wear.back}:${wingFrame(p.moving, t)}`), py - 0.01, px, py - 20, 79);
+      stand(SPRITES.get(`${sprite}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`), py, px, py - (set ? 18 : 12), set ? 69.6 : 58, 0, true);
+    }
+    if (p.wear?.pet) companion(fx, `partner ${i}`, p.wear.pet, px, py, p.face, t, now);
   }
   k.glow.setShader(null);
   // guildmates' ghosts: their own run of today, see-through, with a soft halo in their class colour
@@ -933,6 +1055,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
   corpses.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   corpseFlash.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
+  hands.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
   items.sort((a, b) => a.y - b.y);
   const bodies = batch(), flashes = batch(), outlines = batch();
   const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
@@ -1093,7 +1216,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     canvas.drawPath(built, k.stroke);
   }
 
-  if (run.pow) drawPowersAbove(canvas, k, images, run, t, alpha);
+  if (run.pow) drawPowersAbove(canvas, k, images, run, fx, t, alpha);
 
   // ---- particles ----
   const pAdd = batch(), pNorm = batch();

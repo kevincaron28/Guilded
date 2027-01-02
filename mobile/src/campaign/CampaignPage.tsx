@@ -24,7 +24,7 @@ import { CharacterSheet } from "./CharacterSheet";
 import type { Nav } from "../game/NavBar";
 import { HeroRoster } from "./HeroRoster";
 import { KeyCard, RoadPage, StageCard, ZonePage } from "./RoadPages";
-import { Embers, Money } from "./bits";
+import { Embers, Money, ShinyGain } from "./bits";
 import {
   equip, gainXp, heroPower, heroSave, judge, nextStage, reward, stageOpen, stageRun, 
   type CampaignSave, type Reward, type StageResult
@@ -342,6 +342,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
         {finished.account ? <View style={styles.spoil}><Embers n={finished.account.embers} prefix="+" style={styles.renownGain} /><Text style={styles.spoilWord}>{hw(lang, "embersWord")}</Text></View> : null}
         {finished.account ? <View style={styles.spoil}><Text style={styles.renownGain}>+{finished.account.renown}</Text><Text style={styles.spoilWord}>{hw(lang, "renownWord")}{a?.heat ? ` · ${hw(lang, "heatTag", { n: a.heat })}` : ""}</Text></View> : null}
       </Animated.View>
+      {a?.shinies ? <Animated.View entering={appear(400)}><ShinyGain lang={lang} n={a.shinies} /></Animated.View> : null}
       {onBonusGold && !doneOnly ? <DoubleGoldOffer lang={lang} gold={r.gold} gaveUp={gaveUp} renownLevel={finished.account?.levelAfter ?? 0} onGranted={onBonusGold} /> : null}
       {finished.account && more ? <Animated.View entering={FadeInUp.delay(456)} style={styles.rewardBox}>
         {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={appear(570)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}

@@ -4,7 +4,7 @@ import { ATLAS } from "./atlas";
 import { HEROES, MONSTERS, RING_R, SUB, type RunState } from "./engine";
 import type { StepEvent } from "./events";
 import { HEFT, castCue } from "./heft";
-import { HERO_LOOK } from "./looks";
+import { HERO_LOOK, pullLookOf } from "./looks";
 
 export type Rgba = [number, number, number, number];
 
@@ -51,6 +51,12 @@ export const LANDING_MS = 250;
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** Where a hero's companion stands: it trots or flies (`up` off the ground) after the hero, drawing only. */
+export interface Pet { x: number; y: number; side: "l" | "r"; at: number; up?: number }
+
+/** What a hero's trail left: `n` counts them all, `drops` holds the last few. */
+export interface Trail { x: number; y: number; n: number; drops: { x: number; y: number; at: number; bit: string; turn: number; size: number }[] }
+
 export class Fx {
   particles: Particle[] = [];
   floaters: Floater[] = [];
@@ -76,6 +82,10 @@ export class Fx {
   private standing = new Set<number>();
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
+  /** The shop's companions, by whose they are, where each was last drawn (render.ts). */
+  pets = new Map<string, Pet>();
+  /** The shop's trails, by whose they are: where the last thing was left, and what still lies there (render.ts). */
+  trails = new Map<string, Trail>();
   /** Fallen monsters, drawn toppling and fading where they died (world units, real time ms; `monster` is its id or "boss"). */
   corpses: { monster: string; x: number; y: number; at: number; side: "l" | "r"; big: number; boss: boolean }[] = [];
   /** Monster id -> where its last hit came from (unit vector, world units), for the recoil. */
@@ -214,6 +224,20 @@ export class Fx {
         case "boom": {
           const x = run.x / SUB, y = run.y / SUB;
           this.trauma = 1; this.glow = 1;
+          const art = pullLookOf(run.hero);
+          if (art) {
+            // a PULL of the shop: its own colour, and its own things flying out (as many pieces as the usual one)
+            const [r, g, b] = art.color, room = this.cap - (this.lowEnd ? 50 : 100);
+            // the blows before it may have filled the screen: the oldest sparks make room, unseen in the flash
+            if (this.particles.length > room) this.particles.splice(0, this.particles.length - Math.max(0, room));
+            this.ring(x, y, 420, [r, g, b, 1], 0.55); this.ring(x, y, 260, [1, 1, 1, 1], 0.4);
+            this.burst(x, y, 1, { sprite: "fx:dot", color: [r * 0.5 + 0.5, g * 0.5 + 0.5, b * 0.5 + 0.5, 0.8], speed: [0, 0], life: [0.2, 0.22], size: [260, 280], additive: true, grow: 0.8 });
+            this.burst(x, y, 36, { sprite: "fx:spark", color: [r, g, b, 1], speed: [220, 620], life: [0.3, 0.7], size: [12, 22], additive: true, align: true, drag: 2.2 });
+            for (const bit of art.bits) this.burst(x, y, Math.ceil(36 / art.bits.length), { sprite: `shop:bit:${bit}`, color: [1, 1, 1, 1], speed: [150, 520], life: [0.7, 1.3], size: [15, 27], spin: 4, drag: 2.1 });
+            this.burst(x, y, 20, { sprite: "fx:puff", color: [r * 0.45, g * 0.45, b * 0.45, 0.5], speed: [60, 260], life: [0.4, 0.8], size: [24, 44], grow: 1.4, drag: 2.6 });
+            cue("boom");
+            break;
+          }
           if (HERO_LOOK.pull === "star") {
             // the supporter pack's blast: violet and white-gold, with stars thrown out (as many pieces as the usual one)
             this.ring(x, y, 420, [0.66, 0.4, 1, 1], 0.55); this.ring(x, y, 260, [1, 0.94, 0.75, 1], 0.4);
@@ -248,6 +272,8 @@ export class Fx {
     return at;
   }
   private wolf: { x: number; y: number } | undefined;
+  /** The colour of the PULL I wear from the shop, if any: my class's ending throws that one, so the two read as one blast. */
+  pullColor: readonly number[] | null = null;
   private ended: { x: number; y: number; at: number }[] = [];
 
   /** A class's PULL leaves something behind: its colours thrown out once, over the blast. */
@@ -255,7 +281,7 @@ export class Fx {
     this.ended = this.ended.filter((e) => now - e.at < 900); // two heroes' endings can be on the screen together
     if (this.ended.some((e) => e.x === x && e.y === y)) return;
     this.ended.push({ x, y, at: now });
-    const c = ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
+    const w = this.pullColor, c: Rgba = w ? [w[0]!, w[1]!, w[2]!, 1] : ENDING_COLOR[hero] ?? [1, 0.85, 0.4, 1];
     this.ring(x, y, 480, c, 0.6); this.ring(x, y, 300, c, 0.42);
     this.burst(x, y, 26, { sprite: hero === "rogue" ? "fx:puff" : "fx:star", color: c, speed: [140, 460], life: [0.5, 1], size: hero === "rogue" ? [30, 54] : [12, 22], additive: hero !== "rogue", spin: 5, drag: 2 });
     if (hero === "priest" || hero === "druid") this.burst(x, y, 16, { sprite: "fx:star", color: [0.55, 1, 0.6, 1], speed: [20, 90], life: [0.7, 1.2], size: [8, 14], additive: true, ay: -130, spin: 4 });

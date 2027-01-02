@@ -4,7 +4,7 @@ import {
   CARD_SHIELD, STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, pull, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type Before, type StepEvent } from "./events";
-import { HERO_LOOK } from "./looks";
+import { HERO_LOOK, type Wear } from "./looks";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
 export type Mode = "daily" | "practice" | "campaign" | "coop";
@@ -24,6 +24,8 @@ export interface SessionInit {
   secondWind?: boolean;
   /** Elite chests heal 30 more. */
   chestHeal?: boolean;
+  /** What the hero wears from the shop in the crypts (a campaign sets it with the rest of its look). */
+  wear?: Wear;
 }
 
 /** A co-op partner as the screen draws them (coop/session.ts fills these; solo runs have none). */
@@ -34,6 +36,8 @@ export interface Partner {
   raise: number;
   /** What is left of the shield they choose a card behind, 0 to 1 (0: none). */
   guard: number;
+  /** What their hero wears from the shop. */
+  wear?: Wear | undefined;
   /** Their class power at work (engine PowerState), and the class cards they hold. */
   pow?: RunState["pow"]; feats?: RunState["feats"];
 }
@@ -67,7 +71,7 @@ export class Session {
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
     // only a campaign stage dresses the hero in its gear (the campaign sets HERO_LOOK just before)
-    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.look = null; HERO_LOOK.pull = null; HERO_LOOK.skin = null; }
+    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; HERO_LOOK.tint = null; HERO_LOOK.look = null; HERO_LOOK.pull = null; HERO_LOOK.skin = null; const worn = init.wear; HERO_LOOK.wear = worn ? () => worn : null; }
     this.secondWind = !!init.secondWind; this.chestHeal = !!init.chestHeal;
     if (init.run) this.run = init.run;
     else if (init.log) {

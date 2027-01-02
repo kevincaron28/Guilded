@@ -86,6 +86,7 @@ export const BACKUP_KEYS: Record<string, readonly string[]> = {
   SetupWelcome: ["discordGuildId"],
   TrashPullFriend: ["fromId", "toId"],
   TrashPullPlayCount: ["day", "event"],
+  TrashPullPack: ["hash"],
   RaidAllianceGuild: ["allianceId", "guildId"],
   RaidAlliancePost: ["raidId", "guildId"],
   RaidAllianceAttendance: ["raidId", "memberId"]

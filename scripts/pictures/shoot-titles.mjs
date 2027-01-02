@@ -1,6 +1,6 @@
 // Pictures only, never merged. A small phone: 360 x 740.
 import { chromium } from "@playwright/test";
-const shots = [["player", "/leaderboards/character/Ysolde%20Frostmere?", null], ["top-player", "/leaderboards/character/Brannoc%20Ashvale?", ".ptitle"], ["ranking", "/leaderboards/characters/?bracket=60&", null], ["dungeon", "/leaderboards/dungeons/?dungeon=289&", null], ["run", "/leaderboards/run/sample7?", null], ["titles", "/leaderboards/scoring/?", "#titles"]];
+const shots = [["player", "/leaderboards/character/Ysolde%20Frostmere?", ".pnext"], ["top-player", "/leaderboards/character/Brannoc%20Ashvale?", ".ptitle"], ["ranking", "/leaderboards/characters/?bracket=60&", null], ["dungeon", "/leaderboards/dungeons/?dungeon=289&", null], ["wings", "/leaderboards/dungeons/?dungeon=429&", null], ["brd", "/leaderboards/dungeons/?dungeon=230&", null], ["run", "/leaderboards/run/sample7?", null], ["titles", "/leaderboards/scoring/?", "#titles"]];
 const browser = await chromium.launch();
 for (const lang of ["en", "fr"]) {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

@@ -37,6 +37,9 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
   runs since they started sharing, hidden players never listed.
 - Discord: /leaderboard board: Role grades: tanks | healers | DPS (the guild's own members and guildmates).
 - Board score: the average of a player's best grade in each dungeon, best eight dungeons, from three graded dungeons.
+  So a better run replaces a poor one. Kevin asked on 1 January 2027 whether only the latest dungeons should count; on the nine ranked DPS an
+  average of the latest five runs lowered six of them and made one bad run cost up to 15 points, so the rule stayed and the Discord boards and
+  the phone app now say it in one sentence (`ROLE_GRADES_BEST`; the app gets it inside `betaNote` of roles.json, so it needs no update).
 
 ## Class in the grades (version 4, 31 December 2026)
 

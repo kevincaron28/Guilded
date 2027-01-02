@@ -127,6 +127,19 @@ linked to nobody ("Frank Shifter 🎮") is one player. Four rules keep them on t
   is the same link as `/character link`, with a Not mine button; "None of these" is a BLOCKED claim per name shown, so it is not asked
   again. No message is sent, no pair is ever suggested to a player, and no answer changes nothing. The Officer menu names the 🎮
   answers left over, next to Same person.
+  - **How often.** A sign-up reply asks a player about each character once, ever, on any raid (an ASKED claim, shared with the "Is this
+    your character?" private message, so the two never both ask). Choosing a spec or class in that same reply keeps the menu it
+    had. Afterwards only the Class & role panel, which the player opens themselves, still has the menu, without the question, until
+    they say yes or none. A raid whose 🎮 answers are all known, or that has none, asks nothing.
+  - **A false claim.** Only names on that raid's own 🎮 list, linked to nobody, can be picked. A pick is a "named" link: reported, not
+    confirmed, and never proof. Characters at an officer rank of the WoW guild (`knownOfficerLevel`, or a rank mapped to the same
+    Discord role as one) are not listed, unless the player already has one, because an in-game rank can give a Discord role
+    (`rank-roles.ts`). Each pick writes one line in the officers' log. The real player gets it back without an officer as soon as their
+    own companion sends that character (`contestCharacter`, with an undo by private message); naming it instead sends the question to
+    the officers. An officer uses `/character unlink` (that member is never offered it again) or `/character move`. The one who
+    picked it has Not mine, and `/character link` takes back a "none of these".
+  - **Private core raids.** The question follows `visibleRaidWhere`: a core raid that isn't recruiting names its 🎮 answers only to its
+    core and those already down for it, and nobody else can pick from it.
 - Already linked: the stored answers keep a name as "linked to nobody" until the next calendar read. `samePeopleOf` also looks up who
   each name is linked to by now, so the player shows once at once.
 

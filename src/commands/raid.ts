@@ -51,7 +51,8 @@ import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "..
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { RAID_SUPPLY_PREFIX } from "./raid-supplies.js";
 import { gameNamesOf, gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
-import { answerMine, askMine, RAID_MINE_PREFIX } from "../services/raid-mine.js";
+import { postToLogChannel } from "../services/housekeeping.js";
+import { answerMine, askMine, RAID_MINE_PREFIX, shownMine } from "../services/raid-mine.js";
 import { notMineRow } from "../services/companion-link-dm.js";
 import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
 import { allianceSignupRows } from "../services/raid-alliance.js";
@@ -262,9 +263,10 @@ async function classMenu(raidId: string, guildId: string, memberId: string, lang
     .addOptions(classes.map(value => ({ label: lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value, value, default: picked === value }))))] };
 }
 // The class menu (no saved character), the spec menu and "Is one of these characters you?" (raid-mine.ts) under a signup reply.
-async function signupMenus(raidId: string, guildId: string, memberId: string, lang: Lang) {
+// `again`: the reply is drawn again after one of its menus was used, and only keeps the question it already had.
+async function signupMenus(raidId: string, guildId: string, memberId: string, lang: Lang, again?: StringSelectMenuInteraction) {
   const asked = await classMenu(raidId, guildId, memberId, lang);
-  const mine = await askMine(prisma, guildId, raidId, memberId, lang);
+  const mine = await askMine(prisma, guildId, raidId, memberId, lang, again ? shownMine(again.message.components) : "reply");
   return { components: [...asked.rows, ...await specMenu(raidId, memberId, lang), ...mine.rows], unknownClass: asked.unknown, mineText: mine.text };
 }
 
@@ -940,7 +942,7 @@ export async function handleRaidSpecSelect(interaction: StringSelectMenuInteract
     if (!(error instanceof DpsKindFullError)) throw error;
     content = t(lang, "reply.kindFull", { kind: t(lang, `role.${error.kind}` as const) });
   }
-  await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang)).components });
+  await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang, interaction)).components });
   await syncSignupEmbed(interaction.guild, guild.id, raidId);
 }
 
@@ -958,8 +960,10 @@ export async function handleRaidMineSelect(interaction: StringSelectMenuInteract
   const answer = await answerMine(prisma, guild.id, raidId, member.id, value, interaction.component.options.map(option => option.value));
   const content = answer.kind === "linked" ? t(lang, "mine.linked", { name: displayCharacterName(answer.character) })
     : answer.kind === "none" ? t(lang, "mine.noted") : answer.kind === "refused" ? answer.reason : t(lang, "ask.gone");
-  const { components } = await signupMenus(raidId, guild.id, member.id, lang);
+  const { components } = await signupMenus(raidId, guild.id, member.id, lang, interaction);
   await interaction.editReply({ content, components: [...components, ...(answer.kind === "linked" ? [notMineRow(lang, [answer.character])] : [])], allowedMentions: { parse: [] } });
+  // One quiet line for the officers, as an unlink has, so a name picked by mistake (or on purpose) is seen and can be put right.
+  if (answer.kind === "linked") await postToLogChannel(interaction.guild, t(lang, "mine.officerLog", { user: `<@${interaction.user.id}>`, name: displayCharacterName(answer.character) }));
   if (answer.kind === "linked") for (const id of answer.raidIds) await syncSignupEmbed(interaction.guild, guild.id, id);
 }
 
@@ -983,7 +987,7 @@ export async function handleRaidClassSelect(interaction: StringSelectMenuInterac
     const className = lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value;
     content = t(lang, "reply.classSaved", { className }) + (saved.waitlisted && saved.kind ? `\n${t(lang, "reply.classWaitlisted", { kind: t(lang, `role.${saved.kind}` as const) })}` : "");
   }
-  await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang)).components });
+  await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang, interaction)).components });
   await syncSignupEmbed(interaction.guild, guild.id, raidId);
 }
 
@@ -1016,7 +1020,7 @@ async function classRolePanel(raidId: string, guildId: string, memberId: string,
   const content = own
     ? t(lang, "reply.roleIntro", { character: displayCharacterName(own), className: classLabel(own.className) })
     : t(lang, "reply.classRoleIntro");
-  const mine = await askMine(prisma, guildId, raidId, memberId, lang);
+  const mine = await askMine(prisma, guildId, raidId, memberId, lang, "panel");
   return { content: mine.text ? `${content}\n\n${mine.text}` : content, components: [...rows, ...mine.rows, ...buttons] };
 }
 

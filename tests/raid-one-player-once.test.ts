@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleOfficerButton, type OfficerDeps } from "../src/commands/officer-tools.js";
 import { withoutNamedDoubles } from "../src/services/calendar-sync.js";
+import { visibleRaidWhere } from "../src/services/core-privacy.js";
 import { officerId } from "../src/services/officer-buttons.js";
-import { answerMine, askMine, mineMenu, mineOptions, NONE_MINE } from "../src/services/raid-mine.js";
+import { answerMine, askMine, mineMenu, mineOptions, NONE_MINE, shownMine } from "../src/services/raid-mine.js";
 import { sameNamesFor, samePeopleOf } from "../src/services/raid-same-person.js";
 import { signupLayout } from "../src/services/signup-layout.js";
 
@@ -18,28 +19,33 @@ vi.mock("../src/services/character-main.js", () => ({ refreshDefaultMain: async 
 const answers = ["Georgy Lark [WARRIOR]", "Amy Frost [PRIEST]?", "Passing Stranger [ROGUE]"];
 const pirate = { memberId: "m-pirate", status: "SIGNED_UP", characterId: "c-corsair", characterName: "El Corsair", member: { displayName: "Pirate Qc", characters: [{ id: "c-corsair" }] } };
 const unclaimed = [
-  { id: "u-georgy", name: "Georgy Lark", displayName: "Georgy Lark", realm: "WoW Forever", className: "Warrior", level: 48, gameEdition: "forever" },
-  { id: "u-amy", name: "Amy", displayName: "Amy Frost", realm: "WoW Forever", className: "Priest", level: 60, gameEdition: "forever" }
+  { id: "u-georgy", name: "Georgy Lark", displayName: "Georgy Lark", realm: "WoW Forever", className: "Warrior", level: 48, gameEdition: "forever", guildRankName: null as string | null },
+  { id: "u-amy", name: "Amy", displayName: "Amy Frost", realm: "WoW Forever", className: "Priest", level: 60, gameEdition: "forever", guildRankName: null as string | null }
 ];
 
-const world = { characters: [] as { id: string; name: string; displayName: string | null; memberId: string }[], claims: [] as { memberId: string; nameKey: string; status: string }[], marks: [] as { memberId: string; gameKey: string }[], raid: {} as Record<string, unknown> };
+const world = { characters: [] as { id: string; name: string; displayName: string | null; memberId: string; guildRankName?: string; guildRankIndex?: number }[], roster: [] as { nameKey: string; rankName: string | null; rankIndex: number | null }[], rankRoles: [] as { rankIndex: number; discordRoleId: string }[], claims: [] as { memberId: string; nameKey: string; status: string }[], marks: [] as { memberId: string; gameKey: string }[], raid: {} as Record<string, unknown>, query: null as unknown };
 const db = {
-  raid: { findFirst: async () => world.raid, findMany: async () => [{ id: "r1", open: false, leaderMemberId: null, calendarUnlinked: answers, signups: [{ id: "s" }] }, { id: "r2", open: false, leaderMemberId: null, calendarUnlinked: ["Passing Stranger"], signups: [] }], updateMany: vi.fn(async () => ({ count: 1 })) },
+  raid: { findFirst: async (query: unknown) => { world.query = query; return world.raid; }, findMany: async () => [{ id: "r1", open: false, leaderMemberId: null, calendarUnlinked: answers, signups: [{ id: "s" }] }, { id: "r2", open: false, leaderMemberId: null, calendarUnlinked: ["Passing Stranger"], signups: [] }], updateMany: vi.fn(async () => ({ count: 1 })) },
   raidSignup: { findMany: async () => [pirate] },
   raidSamePerson: { findMany: async () => world.marks },
   unclaimedCharacter: { findMany: async () => unclaimed.filter(row => !world.characters.some(character => character.name === row.name)) },
   character: { findMany: async ({ where }: { where: { memberId?: string } }) => world.characters.filter(row => !where.memberId || row.memberId === where.memberId) },
   characterVerifyClaim: {
-    findMany: async ({ where }: { where: { memberId: string } }) => world.claims.filter(row => row.memberId === where.memberId && ["BLOCKED", "REMOVED"].includes(row.status)),
-    upsert: vi.fn(async ({ create }: { create: { memberId: string; nameKey: string; status: string } }) => { world.claims.push(create); })
-  }
+    findMany: async ({ where }: { where: { memberId: string } }) => world.claims.filter(row => row.memberId === where.memberId),
+    upsert: vi.fn(async ({ create, update }: { create: { memberId: string; nameKey: string; status: string }; update: { status?: string } }) => {
+      const known = world.claims.find(row => row.memberId === create.memberId && row.nameKey === create.nameKey);
+      if (known) Object.assign(known, update); else world.claims.push({ ...create });
+    })
+  },
+  guildRosterEntry: { findMany: async () => world.roster },
+  guildRankRole: { findMany: async () => world.rankRoles }
 } as never;
 const offered = async (memberId: string) => (await mineOptions(db, "g", "r1", memberId)).map(option => option.name);
 const shown = async (signups = [pirate]) => withoutNamedDoubles(answers, signups, sameNamesFor(await samePeopleOf(db, "g", answers.map(entry => entry.split(" [")[0]!)), signups));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(world, { characters: [{ id: "c-corsair", name: "El Corsair", displayName: null, memberId: "m-pirate" }], claims: [], marks: [], raid: { calendarUnlinked: answers, signups: [pirate] } });
+  Object.assign(world, { characters: [{ id: "c-corsair", name: "El Corsair", displayName: null, memberId: "m-pirate" }], claims: [], marks: [], roster: [], rankRoles: [], raid: { calendarUnlinked: answers, signups: [pirate] } });
   claim.mockImplementation(async (_db: unknown, _guild: string, memberId: string, id: string) => { const row = unclaimed.find(entry => entry.id === id)!; world.characters.push({ id: `c-${id}`, name: row.name, displayName: row.displayName, memberId }); });
 });
 
@@ -49,18 +55,58 @@ describe("the question under a private raid answer", () => {
     expect(await offered("m-somebody")).toEqual(["Georgy Lark", "Amy Frost"]);
   });
 
-  it("changes nothing by itself: both names stay, nothing is linked or written", async () => {
-    await askMine(db, "g", "r1", "m-pirate", "en");
+  it("changes nothing by itself: both names stay, nothing is linked, and only the asking is remembered", async () => {
+    await askMine(db, "g", "r1", "m-pirate", "en", "reply");
     expect(await shown()).toEqual(answers);
     expect(claim).not.toHaveBeenCalled();
-    expect(world.claims).toEqual([]);
+    expect(world.claims.map(row => [row.nameKey, row.status])).toEqual([["georgy lark", "ASKED"], ["amy", "ASKED"]]);
+  });
+
+  const ids = (menu: Awaited<ReturnType<typeof askMine>>) => menu.rows.flatMap(row => (row.toJSON().components[0] as unknown as { options: { value: string }[] }).options.map(option => option.value));
+  it("a sign-up reply asks each player about a character once, ever; only the panel they open keeps the menu, quietly", async () => {
+    expect(ids(await askMine(db, "g", "r1", "m-pirate", "en", "reply"))).toEqual(["u-georgy", "u-amy", NONE_MINE]);
+    for (const raid of ["r1", "r1", "r2"]) expect(await askMine(db, "g", raid, "m-pirate", "en", "reply")).toEqual({ text: "", rows: [] });
+    const panel = await askMine(db, "g", "r1", "m-pirate", "en", "panel");
+    expect([panel.text, ids(panel)]).toEqual(["", ["u-georgy", "u-amy", NONE_MINE]]);
+    await answerMine(db, "g", "r1", "m-pirate", NONE_MINE, ids(panel));
+    expect(await askMine(db, "g", "r1", "m-pirate", "en", "panel")).toEqual({ text: "", rows: [] });
+    expect((await askMine(db, "g", "r1", "m-somebody", "en", "panel")).text).not.toBe("");
+  });
+
+  it("choosing a spec in the same reply keeps the menu it had, and adds no name that came later", async () => {
+    const first = await askMine(db, "g", "r1", "m-pirate", "en", "reply");
+    const sent = first.rows.map(row => ({ components: row.components.map(part => ({ customId: "raidmine:r1", options: part.options.map(option => ({ value: option.data.value })) })) }));
+    expect(shownMine(sent)).toEqual(["u-georgy", "u-amy"]);
+    expect(shownMine([{ components: [{ customId: "raidspec:r1", options: [{ value: "x" }] }] }])).toEqual([]);
+    expect(ids(await askMine(db, "g", "r1", "m-pirate", "en", ["u-georgy"]))).toEqual(["u-georgy", NONE_MINE]);
+    expect(await askMine(db, "g", "r1", "m-pirate", "en", [])).toEqual({ text: "", rows: [] });
+  });
+
+  it("a WoW guild officer's character is never one press away: its in-game rank can give a Discord role", async () => {
+    world.roster = [{ nameKey: "georgy lark", rankName: "Council", rankIndex: 2 }, { nameKey: "amy frost", rankName: "Raider", rankIndex: 3 }];
+    world.rankRoles = [{ rankIndex: 1, discordRoleId: "officers" }, { rankIndex: 3, discordRoleId: "raiders" }];
+    expect(await offered("m-pirate")).toEqual(["Georgy Lark", "Amy Frost"]);
+    world.rankRoles.push({ rankIndex: 2, discordRoleId: "officers" });
+    expect(await offered("m-pirate")).toEqual(["Amy Frost"]);
+    world.roster[1]!.rankIndex = 1;
+    expect(await offered("m-pirate")).toEqual([]);
+    expect(await answerMine(db, "g", "r1", "m-pirate", "u-amy", ["u-amy"])).toEqual({ kind: "gone" });
+    expect(claim).not.toHaveBeenCalled();
+    // An officer's own second character: nothing to gain, so it is asked as usual.
+    Object.assign(world.characters[0]!, { guildRankName: "Officer", guildRankIndex: 1 });
+    expect(await offered("m-pirate")).toEqual(["Georgy Lark", "Amy Frost"]);
+  });
+
+  it("only reads a raid this player may see", async () => {
+    await offered("m-somebody");
+    expect(world.query).toMatchObject({ where: { AND: [visibleRaidWhere("m-somebody")] } });
   });
 
   it("says nothing on a raid with no such answers, or when it can't be read", async () => {
     world.raid = { calendarUnlinked: [], signups: [pirate] };
-    expect(await askMine(db, "g", "r1", "m-pirate", "en")).toEqual({ text: "", rows: [] });
+    expect(await askMine(db, "g", "r1", "m-pirate", "en", "reply")).toEqual({ text: "", rows: [] });
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect(await askMine({ raid: { findFirst: async () => { throw new Error("down"); } } } as never, "g", "r1", "m-pirate", "en")).toEqual({ text: "", rows: [] });
+    expect(await askMine({ raid: { findFirst: async () => { throw new Error("down"); } } } as never, "g", "r1", "m-pirate", "en", "reply")).toEqual({ text: "", rows: [] });
   });
 
   it("speaks English and French, and fits Discord's 25 options", () => {

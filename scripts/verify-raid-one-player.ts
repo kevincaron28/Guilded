@@ -13,7 +13,10 @@ for (const [key, placeholder] of [["DISCORD_TOKEN", "placeholder"], ["DISCORD_CL
 // Loaded after the address is set: the handlers use the shared client.
 const { prisma: db } = await import("../src/database.js");
 const { handleRaidMineSelect, handleRaidSignupButton } = await import("../src/commands/raid.js");
+const { contestCharacter, officerMoveCharacter } = await import("../src/services/character-move.js");
+const { unlinkCharacter } = await import("../src/services/character-verify.js");
 const { planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } = await import("../src/services/calendar-sync.js");
+const { mineOptions } = await import("../src/services/raid-mine.js");
 const { officerRaidRoster } = await import("../src/services/mobile-raid-officer.js");
 
 const HYJAL = "onehyjalraid00000000001", NEXT = "onenextraid000000000001", MADE = "onemaderaid000000000001";
@@ -27,7 +30,9 @@ const textOf = (part: unknown): string => Array.isArray(part) ? part.map(textOf)
   ? [(part as { content?: unknown }).content, (part as { components?: unknown }).components, (part as { accessory?: unknown }).accessory].map(entry => typeof entry === "string" ? entry : textOf(entry)).filter(Boolean).join("\n") : "";
 const message = (id: string) => ({ id, flags: { has: () => true }, edit: async (payload: { components: { toJSON(): unknown }[] }) => { posts.set(id, textOf(payload.components.map(row => row.toJSON()))); } });
 const channel = { isTextBased: () => true, messages: { fetch: async (id: string) => message(id), delete: async () => undefined },
-  send: async (payload: { components: { toJSON(): unknown }[] }) => { const sent = message(`post-${posts.size + 1}`); await sent.edit(payload); return sent; } };
+  send: async (payload: { content?: string; components?: { toJSON(): unknown }[] }) => { if (!payload.components) { log.push(payload.content ?? ""); return message("log"); } const sent = message(`post-${posts.size + 1}`); await sent.edit({ components: payload.components }); return sent; } };
+// Lines in the officers' log channel.
+const log: string[] = [];
 const onPost = async (raidId: string) => posts.get((await db.raid.findUniqueOrThrow({ where: { id: raidId } })).signupMessageId ?? "") ?? "";
 
 // A Discord click or menu pick by one member, and what they privately got back.
@@ -38,7 +43,8 @@ function click(customId: string, user: { id: string; name: string }, values: str
   };
   const guild = { id: "one-player-discord", name: "Test", channels: { fetch: async () => channel, cache: new Collection() }, members: { cache: new Collection(), me: null }, roles: { cache: new Collection() }, emojis: { fetch: async () => new Collection(), cache: new Collection() },
     client: { user: { id: "bot" }, guilds: { fetch: async () => null }, application: null }, iconURL: () => null };
-  const interaction = { customId, values, component: { options: options.map(entry => ({ value: entry })) }, guild, client: guild.client, user: { id: user.id, username: user.name }, member: { displayName: user.name }, replied: false, deferred: false,
+  const interaction = { customId, values, component: { options: options.map(entry => ({ value: entry })) },
+    message: { components: options.length ? [{ components: [{ customId, options: options.map(entry => ({ value: entry })) }] }] : [] }, guild, client: guild.client, user: { id: user.id, username: user.name }, member: { displayName: user.name }, replied: false, deferred: false,
     deferReply: async () => { interaction.deferred = true; }, deferUpdate: async () => { interaction.deferred = true; }, editReply: answer, reply: answer, followUp: async () => undefined };
   return { interaction: interaction as never, state };
 }
@@ -62,7 +68,7 @@ const onPhone = async (raidId: string) => {
 const signups = (raidId: string) => db.raidSignup.findMany({ where: { raidId }, orderBy: { memberId: "asc" }, select: { memberId: true, role: true, status: true, characterName: true, signedUpAt: true } });
 
 try {
-  await db.guild.create({ data: { id: guildId, discordId: "one-player-discord", name: "Test", settings: { create: { language: "en", raidSignupChannelId: "signups" } } } });
+  await db.guild.create({ data: { id: guildId, discordId: "one-player-discord", name: "Test", settings: { create: { language: "en", raidSignupChannelId: "signups", logChannelId: "log" } } } });
   const person = async (id: string, displayName: string, character?: string, className = "Warlock") => {
     await db.member.create({ data: { id, guildId, discordUserId: `d-${id}`, displayName } });
     if (character) await db.character.create({ data: { guildId, memberId: id, name: character, displayName: character, realm: "WoW Forever", className, level: 60, isMain: true } });
@@ -83,6 +89,11 @@ try {
   assert.deepEqual(await onAddon(HYJAL), ["Amy Frost", "El Corsair", "Georgy Lark", "Passing Stranger"]);
   assert.match(await onPost(HYJAL), /Georgy Lark 🎮[\s\S]*press Class & role/);
   assert.equal(await db.character.count({ where: { memberId: "pirate" } }), 1, "asking links nothing");
+
+  // A second press, a change of mind, or "can't come" then back: never asked about them again. The panel they open keeps the menu.
+  for (const action of ["DPS", "MAYBE", "CANCEL", "DPS"]) assert.equal((await press(HYJAL, action, pirate)).mine, undefined, `asked once: ${action}`);
+  const panel = await press(HYJAL, "CLASSROLE", pirate);
+  assert.deepEqual([panel.mine?.options?.length, panel.content.includes("\u{1F3AE}")], [3, false], "the panel has the menu, without the question");
 
   // 2. Two friends: "None of these" changes nothing on the raid, is remembered for the names they saw, and for them only.
   const asked = await press(HYJAL, "TANK", friend);
@@ -117,6 +128,8 @@ try {
   // A raid their character made in game keeps its leader.
   assert.equal((await db.raid.findUniqueOrThrow({ where: { id: MADE } })).leaderMemberId, "pirate");
 
+  assert.deepEqual(log, ["\u{1F3AE} <@d-pirate> said **Georgy Lark** is their character, on a raid sign-up. If it isn't: /character unlink, or /character move to its player."], "one line for the officers");
+
   // 5. The next calendar read agrees, and a player who can't come is not hidden.
   const linked = await db.character.findMany({ where: { guildId }, select: { id: true, name: true, realm: true, memberId: true } });
   const event = { ref: "e1", title: NEXT, startsAt: soon, botRaidId: NEXT, invites: [{ character: "Georgy Lark", realm: "WoW Forever", status: "ACCEPTED", class: "WARRIOR" }, { character: "El Corsair", realm: "WoW Forever", status: "TENTATIVE", class: "WARLOCK" }] };
@@ -124,6 +137,42 @@ try {
   assert.deepEqual(await onAddon(NEXT), ["El Corsair"]);
   await db.raidSignup.updateMany({ where: { raidId: HYJAL, memberId: "pirate" }, data: { status: "CANCELLED" satisfies RaidSignupStatus } });
   assert.equal((await onAddon(HYJAL)).includes("Georgy Lark"), true, "only an active sign-up takes the place of the in-game answer");
+  // 6. Somebody claims a character that isn't theirs. Its real player's own companion takes it back by itself; an officer can too.
+  const row = () => db.character.findFirstOrThrow({ where: { guildId, name: "Amy" } });
+  const claimAmy = async () => { await db.character.deleteMany({ where: { guildId, name: "Amy" } }); await db.characterVerifyClaim.deleteMany({ where: { guildId, nameKey: "amy" } });
+    await db.unclaimedCharacter.deleteMany({ where: { guildId, nameKey: "amy" } }); const again = await stray("Amy", "Priest", 60, "Amy Frost"); await pick(HYJAL, friend, again.id, [again.id, "none"]); };
+  const owner = await person("owner", "Real Owner");
+  await claimAmy();
+  assert.equal((await row()).memberId, "friend");
+  assert.equal((await row()).confirmedAt, null, "a picked name is never proof");
+  assert.equal(await db.$transaction(async tx => contestCharacter(tx, { guildId, claimantMemberId: "owner", evidence: "companion", character: await row() })), "moved");
+  assert.equal((await row()).memberId, "owner");
+  await claimAmy();
+  await officerMoveCharacter(db, (await row()).id, "owner");
+  assert.equal((await row()).memberId, "owner", "/character move");
+  await claimAmy();
+  await unlinkCharacter(db, await row(), guildId, true);
+  await db.character.deleteMany({ where: { guildId, name: "Amy" } }); await stray("Amy", "Priest", 60, "Amy Frost").catch(() => undefined);
+  assert.equal(JSON.stringify((await press(HYJAL, "CLASSROLE", friend)).mine ?? {}).includes("Amy"), false, "an officer's unlink: never offered to them again");
+  assert.equal(JSON.stringify((await press(HYJAL, "CLASSROLE", owner)).mine ?? {}).includes("Amy"), true);
+
+  // A guild officer's character is never in the list: its in-game rank can give a Discord role.
+  await db.guildRosterEntry.create({ data: { guildId, nameKey: "amy frost", name: "Amy Frost", rankName: "Officer", rankIndex: 1, observedAt: new Date() } });
+  assert.equal(JSON.stringify((await press(HYJAL, "CLASSROLE", owner)).mine ?? {}).includes("Amy"), false);
+  await db.guildRosterEntry.deleteMany({ where: { guildId } });
+
+  // 7. A private core raid names its in-game answers to its own core only, until it recruits.
+  const SECRET = "onecoreraid0000000000001";
+  await db.raidCore.create({ data: { id: "one-core", guildId, name: "Core", members: { create: { memberId: "friend" } } } });
+  await raid(SECRET, ["Amy Frost [PRIEST]"], { coreId: "one-core" });
+  const names = async (memberId: string) => (await mineOptions(db, guildId, SECRET, memberId)).map(option => option.name);
+  await db.characterVerifyClaim.deleteMany({ where: { guildId, nameKey: "amy" } });
+  assert.deepEqual([await names("owner"), await names("friend")], [[], ["Amy Frost"]]);
+  const amyNow = (await db.unclaimedCharacter.findFirstOrThrow({ where: { guildId, name: "Amy" } })).id;
+  await pick(SECRET, owner, amyNow, [amyNow]);
+  assert.equal(await db.character.count({ where: { guildId, name: "Amy" } }), 0, "nor can they pick from it");
+  await db.raid.update({ where: { id: SECRET }, data: { recruitingAt: new Date() } });
+  assert.deepEqual(await names("owner"), ["Amy Frost"]);
   console.log("One player is shown once on a raid only on their own word; two friends, other sign-ups and the lists stay as they are.");
 } finally {
   await db.guild.deleteMany({ where: { id: guildId } });

@@ -106,6 +106,7 @@ const STRINGS = {
   "signup.gameLegendAsk": { en: "🎮 signed up in game, not linked to Discord (is one of them you? press Class & role) · ❔ role guessed", fr: "🎮 inscrit en jeu, pas lié à Discord (l'un d'eux, c'est toi ? appuie sur Classe et rôle) · ❔ rôle deviné" },
   // "Is one of these characters you?" in a private raid answer (services/raid-mine.ts).
   "mine.ask": { en: "🎮 These characters answered this raid in game and aren't linked to anyone. If one of them is you, pick it below so you're counted once.", fr: "🎮 Ces personnages ont répondu à ce raid en jeu et ne sont liés à personne. Si l'un d'eux, c'est toi, choisis-le ci-dessous pour être compté une seule fois." },
+  "mine.officerLog": { en: "🎮 {user} said **{name}** is their character, on a raid sign-up. If it isn't: /character unlink, or /character move to its player.", fr: "🎮 {user} a indiqué que **{name}** est son personnage, sur une inscription de raid. Si ce n'est pas le cas : /character unlink, ou /character move vers son joueur." },
   "mine.askOne": { en: "🎮 **{name}** answered this raid in game and isn't linked to anyone. If that's you, say so below so you're counted once.", fr: "🎮 **{name}** a répondu à ce raid en jeu et n'est lié à personne. Si c'est toi, dis-le ci-dessous pour être compté une seule fois." },
   "mine.prompt": { en: "Is one of these characters you?", fr: "L'un de ces personnages est-il à toi ?" },
   "mine.yes": { en: "Yes, {name} is mine", fr: "Oui, {name} est à moi" },

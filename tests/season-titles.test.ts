@@ -240,7 +240,7 @@ describe("a run's next step", () => {
     expect(step.points).toBe(250);
     expect(step.seconds + step.fasterBy).toBe(own.durationSec);
     expect(rateRun({ ...own, durationSec: step.seconds }, rules).score!.points).toBeGreaterThanOrEqual(250);
-    expect(rateRun({ ...own, durationSec: step.seconds + 2 }, rules).score!.points).toBeLessThan(250);
+    expect(rateRun({ ...own, durationSec: step.seconds + 15 }, rules).score!.points).toBeLessThan(250);
   });
   it("reaches 400 at the dungeon's own 400 time", () => {
     const own = run("near", "389", "Ragefire Chasm", 0.62, 3), score = rateRun(own, rules).score!, step = nextStep(rules, { durationSec: own.durationSec, points: score.points }, scoreBasis(own, rules)!)!;

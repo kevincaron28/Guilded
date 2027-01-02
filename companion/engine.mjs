@@ -1339,7 +1339,7 @@ export function createEngine(initialConfig, hooks = {}) {
 
   return {
     state: snapshot,
-    async start() { await this.stop(); controller = new AbortController(); state.leftServer = null; return startWatching(); },
+    async start() { await this.stop(); controller = new AbortController(); return startWatching(); },
     async stop() {
       const was = state.running;
       state.running = false;
@@ -1350,7 +1350,7 @@ export function createEngine(initialConfig, hooks = {}) {
       clearTimeout(uploadTimer); clearTimeout(leftTimer); clearInterval(standingsTimer); clearInterval(fileCheckTimer);
       queued = false;
       await Promise.allSettled([...active]);
-      state.pendingUpload = false; state.retryAt = null; state.standingsMode = null;
+      state.pendingUpload = false; state.retryAt = null; state.standingsMode = null; state.leftServer = null;
       state.watching = null; state.fileWatch = null; watchGaveUpAt = 0;
       if (was) log("info", "Stopped."); else hooks.onState?.(snapshot());
     },

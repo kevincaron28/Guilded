@@ -1,6 +1,7 @@
 import type { Lang } from "../i18n.js";
 import { cardDate } from "./card-format.js";
 import { bossTally } from "./dungeon-boss-scoring.js";
+import { formatDuration } from "./dungeon-rules.js";
 import { className, dungeonTheme, guildDisplayName, normalRole, roleName } from "./dungeon-card.js";
 import { showHiddenMarks } from "./profile-privacy.js";
 import type { LeaderPlayer, LeaderRun } from "./public-leaderboard.js";
@@ -34,6 +35,9 @@ export function runPageCard({ run, people, title, season, time, score, unrated, 
   const pace = key ? (key.onTime ? t("Finished in time", "Terminé à temps") : t("Finished over the timer", "Terminé hors délai"))
     : basis ? paceNote(t, basis, run.durationSec) : t("No target for this route yet", "Pas encore de cible pour ce parcours");
   const bosses = key ? null : bossTally(run.instanceId, run.evidence?.encounters);
+  // What the skipped bosses add to the real time, where the season adds time for them: the time beside the big one is then explained on the card itself.
+  const skipped = bosses ? bosses.total - bosses.killed : 0, added = basis && skipped > 0 ? basis.countedSec - run.durationSec : 0;
+  const skipWords = added > 0 ? t(` (${skipped} skipped, +${formatDuration(added)})`, ` (${skipped} ${skipped === 1 ? "sauté" : "sautés"}, +${formatDuration(added)})`) : "";
   const scoreWords = score === undefined ? `${t("Run score", "Score de l'essai")} — ${unrated ?? t("Unrated", "Non classé")}` : t(`Run score ${score} (200 = target pace)`, `Score de l'essai ${score} (200 = rythme cible)`);
   const levels = people.flatMap((p) => p.level ?? []), low = Math.min(...levels), high = Math.max(...levels);
   const join = (parts: (string | null)[]) => parts.filter(Boolean).join("  ·  ");
@@ -44,7 +48,7 @@ export function runPageCard({ run, people, title, season, time, score, unrated, 
     people.length === 1 ? t("1 player", "1 joueur") : t(`${people.length} players`, `${people.length} joueurs`),
     key ? null : `${t("Level bracket", "Tranche de niveaux")} ${(run.bracket ?? "?").replace("-", "–")}`,
     levels.length ? `${t("Party levels", "Niveaux du groupe")} ${low === high ? low : `${low}–${high}`}` : null,
-    bosses ? `${t("Bosses", "Boss")} ${bosses.killed}/${bosses.total}` : null]);
+    bosses ? `${t("Bosses", "Boss")} ${bosses.killed}/${bosses.total}${skipWords}` : null]);
   const day = cardDate(run.endedAt, lang, "UTC");
   const footer = t("Community report · Provisional targets · Not Blizzard verified · guildedwow.com", "Rapport communautaire · Cibles provisoires · Non vérifié par Blizzard · guildedwow.com");
   return {

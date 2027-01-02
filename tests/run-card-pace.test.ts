@@ -81,17 +81,24 @@ describe("the run picture's target", () => {
   }, 20_000);
 
   it.each(["en", "fr"] as const)("names the time a run with skipped bosses counts as, so the figures still add up (%s)", async (lang) => {
-    const { words, note } = await both(makeRun(TARGET - 300, at(0, 0, 0, 0, 0), BOSSES.slice(2)), lang);
+    const { words, note, text } = await both(makeRun(TARGET - 300, at(0, 0, 0, 0, 0), BOSSES.slice(2)), lang);
+    // The real clear time stays the card's big number; the counted one comes beside it, with its reason.
+    expect(text).toContain(clock(TARGET - 300));
+    expect(text).not.toContain("…");
     const [target, counted, gap] = [...note.matchAll(/\d+:\d\d/g)].map((match) => seconds(match[0])) as [number, number, number];
     expect(target).toBe(TARGET);
     expect(counted).toBeGreaterThan(TARGET - 300);
+    const added = clock(counted - (TARGET - 300));
+    expect(text).toContain(lang === "fr" ? `Boss 4/6 (2 sautés, +${added})` : `Bosses 4/6 (2 skipped, +${added})`);
     expect(gap).toBe(Math.abs(counted - target));
     expect(words.startsWith(`${clock(gap)} `)).toBe(true);
   }, 20_000);
 
   it("follows a season that matches the target to the bosses killed", async () => {
     const run = makeRun(TARGET - 300, at(0, 0, -1, 0, 0), BOSSES.slice(1));
-    const { words, note } = await both(run, "en", rulesWith({ version: 3, share: 0.5, more: 0.75 }));
+    const { words, note, text } = await both(run, "en", rulesWith({ version: 3, share: 0.5, more: 0.75 }));
+    // Nothing is added to the time there, so nothing says so.
+    expect(text).toMatch(/Bosses 5\/6(?! \()/);
     const [target, gap] = [...note.matchAll(/\d+:\d\d/g)].map((match) => seconds(match[0])) as [number, number];
     expect(target).toBeLessThan(Math.round(TARGET * 1.02));
     expect(gap).toBe(Math.abs(run.durationSec - target));
@@ -108,5 +115,7 @@ describe("the run picture's target", () => {
     expect(paceNote(en, { targetSec: 2203, countedSec: 2251 }, 2251)).toBe("Target 36:43 · 0:48 slower");
     expect(paceWords(en, { targetSec: 2203, countedSec: 2251 })).toBe("0:48 slower than the target");
     expect(paceNote(en, { targetSec: 2203, countedSec: 2203 }, 2203)).toBe("Target 36:43 · right on it");
+    // The real Main Gate run of 29 December 2026 without Malor: cleared in 26:19, counted as 42:59 by its page.
+    expect(paceNote(en, { targetSec: 3000, countedSec: 2579 }, 1579)).toBe("Target 50:00 · counts as 42:59 · 7:01 faster");
   });
 });

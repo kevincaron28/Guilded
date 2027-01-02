@@ -35,7 +35,7 @@ export function paceWords(t: T, basis: RunPace): string {
   return diff > 0 ? t(`${gap} faster than the target`, `${gap} plus vite que la cible`) : t(`${gap} slower than the target`, `${gap} plus lent que la cible`);
 }
 
-/** The same on the run's picture, beside its time: "Target 36:43 · 0:48 slower". A run that skipped bosses counts as longer, so that time is named: the figures always add up. */
+/** The same on the run's picture, beside its time: "Target 36:43 · 0:48 slower". A run that skipped bosses counts as longer, so that time is named beside the real one, never in its place: the figures always add up. */
 export function paceNote(t: T, pace: RunPace, durationSec: number): string {
   const diff = paceGap(pace), target = formatDuration(pace.targetSec), gap = formatDuration(Math.abs(diff));
   const counted = pace.countedSec === durationSec ? [] : [t(`counts as ${formatDuration(pace.countedSec)}`, `compte comme ${formatDuration(pace.countedSec)}`)];

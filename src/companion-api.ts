@@ -2395,7 +2395,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const COOP_PATH = "/api/v1/coop/ws";
   // The hub (services/trash-pull-hub.ts) wraps the relay: accounts, friends, lobbies, matchmaking.
   const coop = new TrashPullHub(new PrismaStore(prisma), { relay: new CoopRelay(), recall: recallFromEnv() });
-  setInterval(() => coop.tick(), 66).unref();
+  setInterval(() => coop.tick(), 33).unref(); // one step of a fight (coop-relay.ts STEP_MS)
   server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (new URL(request.url ?? "/", "http://localhost").pathname !== COOP_PATH) { socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"); return; }
     const peer = acceptWebSocket(request, socket, head, 262_144);

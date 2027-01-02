@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { ENGINE_VERSIONS, LEGACY_ENGINE, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, type HeroId, type RunLog } from "./daily-run-engine.js";
+import { ENGINE_VERSIONS, LEGACY_ENGINE, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, stepsOf, STEPS_PER_SECOND, type HeroId, type RunLog } from "./daily-run-engine.js";
+import { openingOf, tooFast } from "./run-checks.js";
 import type { WebContext, WebRoute } from "./web-app.js";
 import { inGameGuildNames } from "./in-game-guild-name.js";
 
@@ -203,6 +204,13 @@ export function extendsLog(stored: RunLog, next: RunLog): boolean {
 
 const emptyLog = (hero: HeroId, v: number): RunLog => (v === LEGACY_ENGINE ? { hero, moves: [], picks: [], rerolls: [] } : { hero, moves: [], picks: [], rerolls: [], v });
 
+/** True when another player's finished run of the day opens with the same turns: the phone is sent guildmates' runs as ghosts. */
+async function copied(database: Db, discordUserId: string, day: string, log: string): Promise<boolean> {
+  const opening = openingOf(log);
+  if (!opening) return false;
+  return !!await database.dailyDungeonRun.findFirst({ where: { day, finished: true, log: { startsWith: opening }, member: { discordUserId: { not: discordUserId } } }, select: { id: true } });
+}
+
 /**
  * Start, checkpoint or finish today's run. The first submission of the day claims it with a hero; later ones must extend the
  * stored log (a checkpoint), and the last one (final: true, or a log whose replay has ended) scores it. A run given up with
@@ -227,17 +235,21 @@ export async function submitDailyRun(database: Db, discordUserId: string, body: 
     const same = existing.log === encodeLog(log);
     if (existing.finished) return same ? { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now, engineVersion) } : { status: "conflict", message: "Today's run is already over." };
     if (!extendsLog(stored, log)) return { status: "conflict", message: "Today's run was started with other moves or choices." };
+    if (tooFast(log, existing.startedAt, now)) return { status: "conflict", message: "That run is longer than the time since it started." };
   }
   const run = replay(dailySeed(day), log);
   if (!run) return { status: "invalid", message: "That run is not valid." };
   const finished = run.phase === "done" || final === true;
+  if (finished && await copied(database, discordUserId, day, encodeLog(run.log))) return { status: "conflict", message: "Another player already played that run." };
   const data = {
     log: encodeLog(run.log), finished, won: run.bossDown, rooms: run.kills, hero: run.hero, score: finished ? scoreOf(run) : 0, rounds: secondsOf(run),
     finishedAt: finished ? now : null
   };
   await database.dailyDungeonRun.upsert({
     where: { memberId_day: { memberId: member.id, day } },
-    create: { guildId: member.guildId, memberId: member.id, day, engineVersion, startedAt: now, ...data },
+    create: { guildId: member.guildId, memberId: member.id, day, engineVersion,
+      // a phone that had no signal at the start sends its first steps later: they were played before now
+      startedAt: new Date(now.getTime() - Math.round(stepsOf(log) / STEPS_PER_SECOND) * 1000), ...data },
     update: data
   });
   return { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now, engineVersion) };

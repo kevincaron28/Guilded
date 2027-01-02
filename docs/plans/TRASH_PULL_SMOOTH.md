@@ -68,4 +68,4 @@ The darkness, drawn by a computer's processor with three lights: four times fast
 
 - A real phone, then an older one: an emulator has no graphics chip and a computer's processor.
 - The two sheets take about 130 MB once unpacked. Smaller sheets, or a format the graphics chip reads as it is, would help phones with little memory. WebP was tried: slower to unpack than PNG, and it loses detail.
-- The bot's co-op timer at 33 ms instead of 66: the hero answers the thumb a little sooner online. Needs a bot redeploy.
+- ~~The bot's co-op timer at 33 ms instead of 66~~ Built 1 January 2027, out with the next bot redeploy. Simulated with `TICK=33 npx tsx scripts/trash-pull-net-sim.ts`: on good 4G a party of two stops 1 time a minute instead of 2.5, and the hero answers the thumb about 10 ms sooner.

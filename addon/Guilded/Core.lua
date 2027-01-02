@@ -375,7 +375,7 @@ end
 
 local function requireOfficer()
   if not isOfficer() then
-    message(L("This is for officers: the guild master and the rank just below. Ask your guild master for that rank."))
+    message(L("This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."))
     return false
   end
   return true
@@ -1837,8 +1837,7 @@ local function showDiagnostics(args)
 end
 
 -- /guilded officer add|remove <name>, /guilded officer rank <index> on|off, /guilded officer list
--- Guild master only: changes who the addon treats as an officer without
--- hand-editing SavedVariables.
+-- Guild master only: who Guilded treats as an officer, for the whole guild (Modules/OfficerRanks.lua shares it).
 local function officerCommand(args)
   local action = string.lower(args[2] or "list")
   if action == "list" then
@@ -1848,7 +1847,12 @@ local function officerCommand(args)
     for rank, on in pairs(db.settings.officerRanks) do if on then table.insert(ranks, tostring(rank)) end end
     table.sort(ranks)
     message(string.format(L("Officer rank indexes (0 = guild master): %s"), #ranks > 0 and table.concat(ranks, ", ") or L("none")))
+    for _, rank in ipairs(ns.officerRanks.ranks()) do
+      message(string.format("  %d  %s: %s", rank.index, rank.name, rank.on and L("officer") or L("not an officer")))
+    end
     message(string.format(L("Extra officers: %s"), #names > 0 and table.concat(names, ", ") or L("none")))
+    if ns.officerRanks.isShared() then message(string.format(L("Picked for the whole guild by %s."), tostring(ns.officerRanks.sharedBy())))
+    else message(L("The guild master has not picked officer ranks yet: Guilded uses the guild master and the rank just below.")) end
     message(isOfficer() and L("You are an officer for this addon.") or L("You are NOT an officer for this addon."))
     return
   end
@@ -1857,18 +1861,22 @@ local function officerCommand(args)
   if action == "add" or action == "remove" then
     local name = normalizeName(args[3])
     if not name then message(L("Usage: /guilded officer add||remove <name>")); return end
-    db.settings.officers[name] = action == "add" or nil
-    if action == "add" then message(L("This counts on this PC only. An officer's own addon still opens for the guild master and the rank just below.")) end
+    if not ns.officerRanks.setName(name, action == "add") then message(L("Guilded does not know your guild yet. Try again in a moment.")); return end
     message(string.format(action == "add" and L("%s added as an addon officer.") or L("%s removed as an addon officer."), name))
+    message(L("Shared with the whole guild: everybody online now, the others when they log in. They need an up to date Guilded."))
   elseif action == "rank" then
     local rank = tonumber(args[3])
     local on = string.lower(args[4] or "")
     if not rank or (on ~= "on" and on ~= "off") then message(L("Usage: /guilded officer rank <index> on|off")); return end
-    db.settings.officerRanks[rank] = on == "on" or nil
-    message(L("This counts on this PC only. An officer's own addon still opens for the guild master and the rank just below."))
+    if rank == 0 then message(L("The guild master is always an officer.")); return end
+    if not ns.officerRanks.setRank(rank, on == "on") then message(L("Guilded does not know your guild yet. Try again in a moment.")); return end
     message(string.format(on == "on" and L("Guild rank index %s is now an officer rank.") or L("Guild rank index %s is no longer an officer rank."), tostring(rank)))
+    message(L("Shared with the whole guild: everybody online now, the others when they log in. They need an up to date Guilded."))
+  elseif action == "share" then
+    if not ns.officerRanks.edit() then message(L("Guilded does not know your guild yet. Try again in a moment.")); return end
+    message(string.format(L("Officer ranks shared with the whole guild: %s."), ns.officerRanks.rankText()))
   else
-    message(L("Usage: /guilded officer list | add <name> | remove <name> | rank <index> on||off | auto status||professions||epgp||promote||greet||all on||off"))
+    message(L("Usage: /guilded officer list | add <name> | remove <name> | rank <index> on||off | share | auto status||professions||epgp||promote||greet||all on||off"))
   end
 end
 
@@ -3416,11 +3424,13 @@ end
 ns.send = send
 ns.inspectReadiness = inspectReadiness
 ns.isOfficer = isOfficer
+ns.isGuildMaster = isGuildMaster
 ns.isOfficerName = isOfficerName
 ns.isGuildMember = isGuildMember
--- Ledger whispers carry balances. Verify the full character address against the live
--- roster; two characters on connected realms can share the same short name.
-ns.ledgerPeerRole = function(address)
+-- Ledger whispers carry balances, and only the guild master picks the officer ranks. Verify the full character address
+-- against the live roster; two characters on connected realms can share the same short name.
+-- Returns the guild rank index (0 = guild master) and the short name when no other member has it; nil when not found.
+ns.guildRankOf = function(address)
   if not db or not GetNumGuildMembers or not GetGuildRosterInfo then return nil end
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName()
   local function qualified(name)
@@ -3445,7 +3455,12 @@ ns.ledgerPeerRole = function(address)
   if not row then return nil end
   local name, _, rank = GetGuildRosterInfo(row)
   if qualified(name) ~= wanted or rank == nil or isSecret(rank) then return nil end
-  if db.settings.officerRanks[rank] or (ledgerRoster.shortCounts[short] == 1 and db.settings.officers[short]) then return "officer" end
+  return rank, ledgerRoster.shortCounts[short] == 1 and short or nil
+end
+ns.ledgerPeerRole = function(address)
+  local rank, uniqueName = ns.guildRankOf(address)
+  if not rank then return nil end
+  if db.settings.officerRanks[rank] or (uniqueName and db.settings.officers[uniqueName]) then return "officer" end
   return "member"
 end
 ns.runCommand = command

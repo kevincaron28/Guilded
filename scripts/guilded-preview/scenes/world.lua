@@ -30,6 +30,7 @@ MOCK_GROUP_SIZE = 10
 function GetNumGroupMembers() return MOCK_GROUP_SIZE end
 function GetRealmName() return "Everlook" end
 GuildControlGetNumRanks = function() return 5 end
+GuildControlGetRankName = function(i) return ({ "Guild Master", "Officer", "Veteran", "Raider", "Member" })[i] end
 for i = 1, 10 do MOCK_UNITS["raid" .. i] = { name = ROSTER[i][1], class = ROSTER[i][2], level = ROSTER[i][3], buffs = {} } end
 function UnitExists(unit) return MOCK_UNITS[unit] ~= nil end
 function UnitIsConnected() return true end

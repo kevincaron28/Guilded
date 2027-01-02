@@ -3,7 +3,7 @@
 --
 --   /guilded setup      open it any time (the old in-game-only / connected chooser is /guilded setup mode)
 --
--- Guild leaders are asked on the welcome page and can take four pages of their own first (Modules/LeaderSetup.lua, module.path).
+-- Guild leaders are asked on the welcome page and can take five pages of their own first (Modules/LeaderSetup.lua, module.path).
 --
 -- It opens by itself once per character until the player finishes it or presses "Don't show again" (that is
 -- remembered for the whole account: GuildedDB.setupWizard.done). It never opens in combat or over a loading

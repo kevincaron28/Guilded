@@ -252,6 +252,21 @@ function page.allEntries()
     function(on) if ns.duels and ns.duels.setNoticeEnabled then ns.duels.setNoticeEnabled(on) end end, { wide = true })
 
   -- ----- Officers (shown to officers only; each affects the whole guild or this officer's client) -----
+  -- One tick per guild rank, for the guild master (Modules/OfficerRanks.lua shares it); other officers can only look.
+  local OFFICERS = "Who is an officer in Guilded (only the guild master changes this)"
+  if ns.officerRanks and ns.isGuildMaster and ns.isGuildMaster() then
+    for _, rank in ipairs(ns.officerRanks.ranks()) do
+      if not rank.master then
+        check("officers", OFFICERS, rank.name, "Opens the officer tools for this guild rank: raids, loot, points and settings.", "guild",
+          "settings.officerRanks." .. rank.index .. " (shared with the guild)",
+          function() local s = settings(); return s ~= nil and s.officerRanks[rank.index] == true end,
+          function(on) ns.officerRanks.setRank(rank.index, on) end, { officer = true, ownName = true })
+      end
+    end
+  end
+  add({ tab = "officers", group = OFFICERS, kind = "action", label = "Show the officer list", who = "me", saved = "(no saved value)", officer = true,
+    desc = "Says in chat which ranks and names are officers in Guilded. The guild master picks them; for one person of another rank: /guilded officer add Name.",
+    run = function() run("officer list") end })
   check("officers", "Whole guild", "Allow milestone announcements", "When off, nobody's milestones are announced in guild chat: this wins over every member's own choice.", "guild",
     "GuildedDB.milestones.guild.off (shared with online guildmates)",
     function() return not (ns.milestones and ns.milestones.guildOff and ns.milestones.guildOff()) end,
@@ -389,10 +404,13 @@ local function textHeight(fs, text, width)
   return math.max(1, math.ceil(#text / perLine)) * 12
 end
 
+-- A label in the player's language; a guild rank keeps the name the guild gave it.
+local function labelOf(e) return e.ownName and e.label or L(e.label) end
+
 local function showTooltip(owner, e)
   if not GameTooltip then return end
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-  GameTooltip:AddLine(L(e.label), 1, 0.82, 0)
+  GameTooltip:AddLine(labelOf(e), 1, 0.82, 0)
   if e.desc then GameTooltip:AddLine(L(e.desc), 1, 1, 1, true) end
   if e.who then GameTooltip:AddLine(L(WHO_TEXT[e.who]), 0.6, 0.8, 1, true) end
   GameTooltip:Show()
@@ -470,8 +488,8 @@ function page.build(parent, opts)
     local label = tf:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     label:SetPoint("TOPLEFT", box, "TOPRIGHT", e.kind == "cycle" and 8 or 2, e.kind == "cycle" and -3 or -4)
     label:SetJustifyH("LEFT")
-    label:SetText(L(e.label))
-    local height = textHeight(label, L(e.label), textW)
+    label:SetText(labelOf(e))
+    local height = textHeight(label, labelOf(e), textW)
     local descText = e.desc and L(e.desc) or nil
     local desc
     if descText then
@@ -658,13 +676,18 @@ function page.build(parent, opts)
     end
   end
 
-  -- Officer status can change after the page was built (the guild roster loads late): show or hide that tab again.
+  -- Officer status can change after the page was built (the guild roster loads late): show or hide that tab again. The guild
+  -- master's page also has one tick per guild rank.
+  local function rights()
+    if not isOfficer() then return "member" end
+    return ns.isGuildMaster and ns.isGuildMaster() and ns.officerRanks and "master" .. #ns.officerRanks.ranks() or "officer"
+  end
   function ui.update()
-    if ui.officer ~= isOfficer() then
+    if ui.officer ~= rights() then
       -- Built for the other rank: forget the drawn tabs and draw them again.
       for _, tf in pairs(ui.frames) do tf:Hide() end
       ui.frames, ui.rows, ui.heights = {}, {}, {}
-      ui.officer = isOfficer()
+      ui.officer = rights()
     end
     layoutTabs()
     local allowed = false
@@ -672,7 +695,7 @@ function page.build(parent, opts)
     ui.select(allowed and ui.current or "general")
   end
 
-  ui.officer = isOfficer()
+  ui.officer = rights()
   layoutTabs()
   ui.select("general")
   return ui

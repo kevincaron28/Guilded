@@ -9,10 +9,14 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  -- Shared officer ranks: the leader setup page.
+  -- Shared officer ranks (Modules/OfficerRanks.lua).
+  ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "C'est pour les officiers. Ton ma\195\174tre de guilde choisit les rangs officiers dans Guilded : Options, Officiers.",
+  ["officer"] = "officier",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
-  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "C'est pour les officiers : le ma\195\174tre de guilde et le rang juste en dessous. Demande ce rang \195\160 ton ma\195\174tre de guilde.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["none yet"] = "aucun pour l'instant",
   ["No score yet"] = "Pas encore de score",
@@ -427,10 +431,14 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  -- Shared officer ranks: the leader setup page.
+  -- Shared officer ranks (Modules/OfficerRanks.lua).
+  ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Das ist f\195\188r Offiziere. Dein Gildenmeister w\195\164hlt die Offiziersr\195\164nge in Guilded: Optionen, Offiziere.",
+  ["officer"] = "Offizier",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
-  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Das ist f\195\188r Offiziere: den Gildenmeister und den Rang direkt darunter. Bitte deinen Gildenmeister um diesen Rang.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["none yet"] = "noch keine",
   ["No score yet"] = "Noch keine Wertung",
@@ -1243,10 +1251,14 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- Options > Officers: says who can change the ranks.
   -- 31 Dec 2026: the loot page and messages in the way the core picked, and no GP named that was not recorded (game check).
+  -- Shared officer ranks: the leader setup page.
+  -- Shared officer ranks (Modules/OfficerRanks.lua).
+  ["This is for officers. Your guild master picks the officer ranks in Guilded: Options, Officers."] = "Esto es para oficiales. Tu maestro de hermandad elige los rangos de oficial en Guilded: Opciones, Oficiales.",
+  ["officer"] = "oficial",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass, officer ranks and trade time).
-  ["This is for officers: the guild master and the rank just below. Ask your guild master for that rank."] = "Esto es para oficiales: el maestro de hermandad y el rango justo debajo. Pide ese rango a tu maestro de hermandad.",
   -- 31 Dec 2026: plainer words for a guild that has just installed Guilded (10.4.0 newcomer pass).
   ["none yet"] = "ninguna todav\195\173a",
   ["No score yet"] = "Sin puntuaci\195\179n todav\195\173a",

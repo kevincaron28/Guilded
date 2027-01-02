@@ -24,7 +24,7 @@ export const isUnknownServer = (error: unknown): boolean =>
 
 /** One per bot process: a restart starts over, so the definite answer comes back CONFIRM_MS after the first request. */
 export function createLeftServers(options: { now?: () => number; log?: (line: string) => void; alarm?: (error: Error) => void } = {}) {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Date.now());
   const log = options.log ?? ((line: string) => console.log(line));
   const alarm = options.alarm ?? ((error: Error) => console.error(error.message));
   const gone = new Map<string, Seen>();

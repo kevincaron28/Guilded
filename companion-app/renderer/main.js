@@ -289,6 +289,8 @@ async function run(action, value) {
       }
       case 'install-addon': { const answer = await api.installAddon(); say(answer.message, answer.ok); return; }
       case 'retry': startSyncNote(T('Trying again.')); await api.recoverSync(); await api.uploadNow(); return;
+      // The bot was removed from this server: ask now whether it is back (one small request).
+      case 'check-server': startSyncNote(T('Checking…')); await api.uploadNow(); return;
       // Automatic setup (no sign-in): try now instead of at the planned time.
       case 'retry-setup': say(T('Trying again.')); await api.recoverSync(); return;
       case 'sync-now': startSyncNote(T('Syncing now.')); await api.uploadNow(); return;
@@ -350,7 +352,8 @@ async function loadMe() {
 let claimOffers = [];
 async function loadClaimOffers() {
   claimOffers = [];
-  if (snapshot.config.companionCredential && !snapshot.config.personal) {
+  // Not while the bot is out of this server: the engine's own rare check is enough.
+  if (snapshot.config.companionCredential && !snapshot.config.personal && !snapshot.state?.leftServer) {
     try { const answer = await api.claimOffers(); claimOffers = answer?.ok ? answer.offers || [] : []; } catch { claimOffers = []; }
   }
   renderClaim();

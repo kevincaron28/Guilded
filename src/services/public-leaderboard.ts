@@ -2056,8 +2056,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const title = localDungeonName(run, lang);
     const subtitle = `${period ? periodName(ctx, period) : t("Past run", "Ancien donjon")} · ${date(run.endedAt)} UTC`;
     const imagePath = link(`${runPath(id)}/card.png`, lang);
+    // What the score rests on: the run's own target (levels moved it) and counted time. The page's words and its picture both read it from here.
+    const basis = scoreBasis(run, rules);
     if (image) return scoreCardResponse(runPageCard({ run, people, title, time: displayedTime, season: period ? periodName(ctx, period) : t("Past run", "Ancien donjon"),
-      ...(verdict.score ? { score: verdict.score.points, target: routeTargetAt(rules, verdict.score.key, run.endedAt) } : { unrated: unrankedText(ctx, verdict.reason) }) }, lang), ctx.request.method === "HEAD");
+      ...(verdict.score ? { score: verdict.score.points, pace: basis } : { unrated: unrankedText(ctx, verdict.reason) }) }, lang), ctx.request.method === "HEAD");
     const bosses = run.challenge ? null : bossTally(run.instanceId, run.evidence?.encounters);
     const names = people.filter((p) => !p.hidden).map((p) => p.displayName || p.character);
     const description = t(`${title}: ${run.challenge ? "keystone" : "dungeon"} run cleared in ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ", Unrated"}, ${date(run.endedAt)}${names.length ? `, party of ${people.length}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}. WoW Forever on Guilded.`,
@@ -2066,7 +2068,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const documentTitle = seoTitle(title, t(`${displayedTime} clear${verdict.score ? `, score ${verdict.score.points}` : ""}, WoW Forever dungeon run`, `essai en ${displayedTime}${verdict.score ? `, score ${verdict.score.points}` : ""}, donjon WoW Forever`));
     const jsonLd = ldGraph({ "@type": "WebPage", url: runUrl, name: documentTitle, description, datePublished: run.endedAt.toISOString() },
       breadcrumbLd([{ name: "Guilded", url: publicUrl("/", currentEdition()) }, { name: t("Leaderboards", "Classements"), url: publicUrl("/leaderboards", currentEdition()) }, { name: title, url: runUrl }]));
-    const target = verdict.score ? routeTargetAt(rules, verdict.score.key, run.endedAt) : undefined;
+    const target = basis?.targetSec;
     const tile = (key: string, value: string, note = "") => `<div class="tile"><div class="k">${key}</div><div class="v">${value}</div>${note ? `<div class="tag">${note}</div>` : ""}</div>`;
     const tiles = `<div class="tiles">`
       + tile(t("Time", "Temps"), escapeHtml(displayedTime), !run.challenge && target ? escapeHtml(t(`target ${time(target)}`, `cible ${time(target)}`)) : "")
@@ -2076,7 +2078,6 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + (bosses ? tile(t("Bosses", "Boss"), `${bosses.killed}/${bosses.total}`, bosses.killed < bosses.total ? escapeHtml(t("some skipped", "certains sautés")) : "") : "")
       + tile(t("Season", "Saison"), escapeHtml(period ? periodName(ctx, period) : t("Past run", "Ancien donjon")), escapeHtml(`${date(run.endedAt)} UTC`)) + `</div>`;
     // What the score means, in words: how far from the target, on the 50 to 400 scale, and what else moved it (score-explain.ts).
-    const basis = scoreBasis(run, rules);
     const scoreBox = run.challenge ? "" : `<div class="score-box"><div class="top">` + (verdict.score && basis
       ? `<span class="big">${verdict.score.points}</span><span class="why"><b>${paceWords(t, basis)}</b><span class="muted">${escapeHtml(bosses ? (bosses.killed < bosses.total ? t(`${bosses.killed} of ${bosses.total} bosses killed`, `${bosses.killed} boss tués sur ${bosses.total}`) : t(`All ${bosses.total} bosses killed`, `Les ${bosses.total} boss tués`)) : t("Score of this run", "Score de cet essai"))}</span></span></div>${scoreScale(t, verdict.score.points)}`
         + scoreNotes(t, run, basis).map((note) => `<p>${escapeHtml(note)}</p>`).join("")

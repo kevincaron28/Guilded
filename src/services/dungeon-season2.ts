@@ -3,7 +3,7 @@ import { createBracketedDungeonRules, ONE_ROW_APPROVED, type BracketRoute, type 
 import { commonShare, proposeShare, TOP_POLICY, type TopScore } from "./dungeon-score-times.js";
 import type { RouteObservation } from "./dungeon-season-observations.js";
 import { zonedTime } from "./raid-time.js";
-import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_ROUTES, endgameRoutes, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
+import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, SEASON3_BANDS, SEASON3_MAX_UNDER, SEASON3_ROUTES, endgameRoutes, season2EndgameBrackets, season2EndgameRoutes } from "./dungeon-endgame-routes.js";
 
 // Season 2 proposal (owner request, 6 November 2026). Season 1 keeps its frozen current-v1 rules;
 // this module only PROPOSES the next season from what Season 1 observed. Nothing is scheduled or
@@ -34,6 +34,8 @@ export const seasonNameAt = (startsAt: Date): string => `Season ${[...PLANNED_SE
 export const TARGET_POLICY = {
   /** From this many full clears (one time per group and day) by this many groups, the target is their median (Season 3, 26 December 2026). */
   minSamples: 8, minCrews: 3,
+  /** Enough times of one short route when the review hold keeps most of its runs: the estimate is plainly wrong there, and no score is worse than a rough one. */
+  minHeldSamples: 4,
   /** Below that the old target stays an estimate, pulled toward the clears there are: it weighs as much as this many of them. */
   priorWeight: 8,
   /** A new target stays within this multiple of the old one (a thin or farmed sample cannot move it further). */
@@ -74,7 +76,8 @@ export function proposeTarget(priorSec: number, obs: Pick<RouteObservation, "sam
  * gets its own 400 time, measured like a dungeon's.
  */
 export function proposeSkips(key: string, targetSec: number, obs: Pick<RouteObservation, "skips"> | undefined, common?: number): SkipPart[] {
-  return (obs?.skips ?? []).filter(s => s.median !== null && s.samples >= TARGET_POLICY.minSamples && s.crews >= TARGET_POLICY.minCrews)
+  return (obs?.skips ?? []).filter(s => s.median !== null && s.crews >= TARGET_POLICY.minCrews
+      && s.samples >= ((s.held ?? 0) > s.count / 2 ? TARGET_POLICY.minHeldSamples : TARGET_POLICY.minSamples))
     .map(s => {
       const part = Math.round(clamp(s.median! / targetSec, TARGET_POLICY.skipFloor, 1) * 1000) / 1000;
       return { dungeonKey: key, missed: s.missed, part, runs: s.samples, ...(common === undefined ? {} : { top: proposeShare(s.topShare, s.samples, common, Math.round(part * targetSec)) }) };
@@ -154,7 +157,7 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     ...(base.gameEdition ? { gameEdition: base.gameEdition } : {}),
     // The route's own starting target is the Season 2 one; Season 1's recalibrations never carry over.
     routes: [...running, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
-    brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossRule ? { bossScoring: bossRule } : {}),
+    brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring: afterSeason2 ? { ...scoring, maxUnder: scoring.maxUnder ?? SEASON3_MAX_UNDER } : scoring } : {}), ...(bossRule ? { bossScoring: bossRule } : {}),
     ...(base.curve ? { curve: { version: base.curve.version, exponent: base.curve.exponent } } : {}),
     // One row per player from the first season after Season 2, once approved (ROADMAP WS18), and in every season that follows one.
     ...(afterSeason2 && oneRow || base.onePlayer ? { onePlayer: 1 as const } : {}),

@@ -1,6 +1,7 @@
 import { calibrationSample, CALIBRATION_POLICY } from "./dungeon-calibration.js";
 import { missedBosses } from "./dungeon-boss-scoring.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
+import { TIMED_LEVELS_UNDER } from "./dungeon-endgame-routes.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
 import { measuredShare } from "./dungeon-score-times.js";
 import { REVIEW_HOLD_REASON } from "./dungeon-rating.js";
@@ -61,6 +62,11 @@ const startOf = (run: ScoreRun): { trigger: string; known: boolean } => {
 
 const timed = (run: ScoreRun) => ({ id: run.runId, seconds: run.durationSec, endedAt: run.endedAt, crew: run.players.map(characterId), build: "season", startTrigger: startOf(run).trigger });
 
+const farBelow = (run: ScoreRun, rules: BracketedRules, key: string): boolean => {
+  const min = rules.levelBands[key]?.min;
+  return min !== undefined && run.players.some(p => { const low = (p as { minLevel?: number | null }).minLevel ?? p.level; return typeof low === "number" && low < min - TIMED_LEVELS_UNDER; });
+};
+
 /** Every run of one season window, summarised per rated route. Pure: pass the runs and the window's frozen rules. */
 export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Date, to: Date | null): SeasonObservations {
   const v2Rules = withIntegrityWindow({ ...rules, evidencePolicy: "current-v2" as const }, from, to);
@@ -101,6 +107,8 @@ export function observeSeason(runs: ScoreRun[], rules: BracketedRules, from: Dat
     ratedRuns++;
     // A group above the route's levels finishes faster than the route's own audience: not a timing sample.
     if (verdict.score.penaltyPercent > 0) { penalisedRuns++; continue; }
+    // Nor is a group far below them, which a season may still score (Season 3, `maxUnder`): it is slower, and would make the target easier.
+    if (farBelow(run, rules, verdict.score.key)) continue;
     // A run that skipped bosses did not run the whole dungeon (Season 3, 26 December 2026): it would pull the target down.
     // Runs that skipped the same bosses are timed together: enough of them give that skip its own target (dungeon-season2.ts proposeSkips).
     if (!fullClear(run)) {

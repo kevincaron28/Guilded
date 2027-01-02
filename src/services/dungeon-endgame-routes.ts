@@ -60,7 +60,24 @@ export const SEASON3_ROUTES: readonly EndgameRoute[] = [
  * is not ranked: 2 of its runs counted, against 27 in Season 1. From Season 3 it is a 54-59 route of the 45-59 bracket, so with the season's
  * window (2 under, 3 over) levels 52 to 60 all count and level 60 groups pay the usual level price.
  */
-export const SEASON3_BANDS: Readonly<Record<string, { bracket: string; min: number; max: number }>> = { "230": { bracket: "45-59", min: 54, max: 59 } };
+export const SEASON3_BANDS: Readonly<Record<string, { bracket: string; min: number; max: number }>> = {
+  "230": { bracket: "45-59", min: 54, max: 59 },
+  // (1 January 2027, Season 2's clears) Nobody runs these four at the levels their Season 2 band asks for: in every clear the highest player was
+  // above the band (Graveyard 34-44, median 37; Excavation Site 30-36; Krol'dok 45-52; Uldaman 45-52), so few or none of their runs were ranked.
+  "189:graveyard": { bracket: "30-44", min: 30, max: 38 },
+  "2998": { bracket: "30-44", min: 30, max: 34 },
+  "3039": { bracket: "45-59", min: 45, max: 48 },
+  "70": { bracket: "45-59", min: 45, max: 50 }
+};
+
+/**
+ * How many levels below a dungeon's band a player may be from Season 3 (Season 2: 2). A group below the levels is slower, never faster (Season 2,
+ * full clears of the level 60 dungeons: 2 levels under 13% slower, 3 or 4 about 18%, 5 about half again), so leaving its clear out protected nobody:
+ * 33 Lower Blackrock Spire, 9 Dire Maul East and 9 Dire Maul West groups got no score. Such a run never sets a target (dungeon-season-observations.ts).
+ */
+export const SEASON3_MAX_UNDER = 6;
+/** Levels below the band at which a clear still counts as a time of the dungeon's own levels. */
+export const TIMED_LEVELS_UNDER = 2;
 
 /** Plan dungeons of levels 30-60 whose map id nobody has observed yet: no route can exist for them (a rated route needs its map id). */
 export const SEASON2_WAITING: readonly { id: string; reason: string }[] = ["blackmaw-hold", "shapers-terrace"]

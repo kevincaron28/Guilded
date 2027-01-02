@@ -14,6 +14,7 @@ import { resolveStandingsPath, standingsFileHolds, writeStandings } from "./stan
 import { credentialHeaders, checkUrl, requestJson, jsonBody, setAddonVersion, MAX_UPLOAD_BYTES } from "./request.mjs";
 import { acceptedWithKnown } from "./known-runs.mjs";
 import { retryDelay, retryAfterOf, UPLOAD_TIMEOUT_MS } from "./retry.mjs";
+import { LEFT_CHECK_MS, LEFT_SAVE_GAP_MS, LEFT_SERVER_HEADERS, LEFT_UNSURE_MS, LeftServerError, throwIfLeft } from "./left-server.mjs";
 import { acknowledgements, pruneAcknowledged, runResendDue, isFullRun } from "./delta.mjs";
 import { createPoeEngine, validatePoeConfig } from "./poe-engine.mjs";
 import { personalSavedFiles, resolveAcceptedPath, uploadPersonalRuns } from "./personal-runs.mjs";
@@ -58,7 +59,8 @@ export async function testConnection(config) {
   try {
     const url = new URL(config.personal ? "/api/v1/companion/personal-status" : config.wowEnabled === false ? "/api/v1/poe/status" : "/api/v1/standings", config.uploadUrl);
     url.searchParams.set("guild", config.guildDiscordId);
-    const { response, body } = await requestJson(url, { headers: credentialHeaders(config) });
+    const { response, body } = await requestJson(url, { headers: { ...credentialHeaders(config), ...LEFT_SERVER_HEADERS } });
+    throwIfLeft(response, body);
     if (response.ok && config.personal) return body.ok === true && body.scope === "personal"
       ? { ok: true, message: "Leaderboards account connected. Your personal companion link is valid." }
       : { ok: false, message: "The server did not confirm this personal companion link." };
@@ -127,7 +129,7 @@ export async function fetchClaimOffers(config) {
   try {
     const url = checkUrl(new URL("/api/v1/companion/claim-offers", config.uploadUrl?.trim() || HOSTED_UPLOAD_URL));
     url.searchParams.set("guild", config.guildDiscordId);
-    const { response, body } = await requestJson(url, { headers: credentialHeaders(config) }, undefined, 10_000);
+    const { response, body } = await requestJson(url, { headers: { ...credentialHeaders(config), ...LEFT_SERVER_HEADERS } }, undefined, 10_000);
     if (!response.ok) return { ok: false, offers: [], message: response.status === 404 ? undefined : describeApiError(response.status, body.error) };
     const offers = (Array.isArray(body.offers) ? body.offers : []).slice(0, 5).flatMap((offer) => typeof offer?.deviceId === 'string' && Array.isArray(offer.characters) && offer.characters.length
       ? [{ deviceId: offer.deviceId.slice(0, 64), characters: offer.characters.slice(0, 12).map((c) => ({ name: String(c?.name ?? '').slice(0, 40), className: typeof c?.className === 'string' ? c.className.slice(0, 30) : '', level: Number(c?.level) || 0 })).filter((c) => c.name),
@@ -312,6 +314,13 @@ export function createEngine(initialConfig, hooks = {}) {
   let standingsTimer;
   const groupJoins = createGroupJoinWatch();
   let fileCheckTimer;
+  // The bot is no longer in this connection's server (left-server.mjs): the rare check, and when it last ran.
+  let leftTimer;
+  let leftCheckedAt = 0;
+  let leftAskNow = false;
+  let leftChecking = false;
+  /** Counts the live standings loops, so one that was told to stop never runs beside its successor. */
+  let liveRun = 0;
   // (9.3.3) The generated files are written one job at a time (a heartbeat read-modify-write must never overwrite a fresher standings write).
   const fileLock = createFileLock();
   // The parked-runs record is changed by the parked uploads and by the standings check at the same time. Each change is applied to the freshly
@@ -371,6 +380,7 @@ export function createEngine(initialConfig, hooks = {}) {
     retryAt: null,
     uploadError: null,
     standingsError: null,
+    leftServer: null,     // { server, since }: the bot is no longer in this Discord server; uploads wait (left-server.mjs)
     // The last few failures, as small records for the support summary (error-detail.mjs).
     recentErrors: [],
     // The addon's guild sync counters from the last save (9.0; support summary only).
@@ -459,9 +469,10 @@ export function createEngine(initialConfig, hooks = {}) {
     state.lastUploadBytes = payload.bytes;
     const result = await requestJson(current.uploadUrl, {
       method: "POST",
-      headers: { ...credentialHeaders(current), ...payload.headers, ...(healthHeader() ? { "x-companion-health": healthHeader() } : {}), ...extraHeaders },
+      headers: { ...credentialHeaders(current), ...LEFT_SERVER_HEADERS, ...payload.headers, ...(healthHeader() ? { "x-companion-health": healthHeader() } : {}), ...extraHeaders },
       body: payload.body
     }, controller.signal, UPLOAD_TIMEOUT_MS);
+    throwIfLeft(result.response, result.body);
     // A compressed upload the bot (or something on the way) could not read: send it plain from now on.
     if (gzip && epoch === generation && (result.response.status === 400 || result.response.status === 415)) {
       gzipOff = true;
@@ -502,6 +513,7 @@ export function createEngine(initialConfig, hooks = {}) {
           }
         }
       } catch (error) {
+        if (error instanceof LeftServerError) throw error; // no part would be taken
         Object.assign(entry, { reason: describeError(error), retryable: error.retryable !== false });
         if (index === 0) { firstError = error; continue; }
         log("warn", `Part "${item.label}" (${counts}) could not be sent: ${describeError(error)}`);
@@ -700,6 +712,7 @@ export function createEngine(initialConfig, hooks = {}) {
         } else log("warn", `Dungeon runs of ${key}: the bot answered ${response.status}; they will be sent again later.`);
       } catch (error) {
         if (epoch !== generation) return;
+        if (error instanceof LeftServerError) throw error;
         log("warn", `Dungeon runs of ${key} could not be sent: ${describeError(error)}`);
       }
       edits.push((fresh) => noteOutcome(fresh, key, ids, kind));
@@ -834,6 +847,7 @@ export function createEngine(initialConfig, hooks = {}) {
     if (!state.running || config.wowEnabled === false) return;
     if (config.personal) return personalUpload();
     if (isDeviceMode(config)) return deviceUpload();
+    if (state.leftServer) return askIfBack();
     if (uploading) { queued = true; return; }
     uploading = true;
     queued = false;
@@ -871,7 +885,7 @@ export function createEngine(initialConfig, hooks = {}) {
     const afterLoaded = async () => {
       if (!parked.length) return;
       try { await parkedSignedUploads(current, parked, parkedRecord, epoch); }
-      catch (error) { if (epoch === generation) log("warn", `Dungeon runs of another guild of yours could not be sent: ${describeError(error)}`); }
+      catch (error) { if (error instanceof LeftServerError) throw error; if (epoch === generation) log("warn", `Dungeon runs of another guild of yours could not be sent: ${describeError(error)}`); }
     };
     // The saved data belongs to one WoW guild; do not send an alt's other guild.
     if (current.wowGuild && (full.wowGuild || current.requireWowGuild) && full.wowGuild !== current.wowGuild) {
@@ -981,6 +995,7 @@ export function createEngine(initialConfig, hooks = {}) {
       state.pendingUpload = false;
     } catch (error) {
       if (epoch !== generation) return;
+      if (error instanceof LeftServerError) { botLeft(error.server); return; }
       state.uploadError = describeError(error);
       noteError("upload", error, startedAt);
       state.syncPhase = error.retryable === false ? "needs-attention" : "retry";
@@ -1019,6 +1034,70 @@ export function createEngine(initialConfig, hooks = {}) {
     const said = files.join("|");
     if (said && said !== damagedSaid) log("warn", damagedFilesMessage(files));
     damagedSaid = said;
+  }
+
+  // The bot is not in this connection's server any more: one plain line, no retries, and a small check now and then.
+  // Nothing is removed: the sign-in, the settings and the saved file stay, and the next upload sends everything.
+  function botLeft(server) {
+    const first = !state.leftServer;
+    state.leftServer = { server, since: state.leftServer?.since ?? new Date().toISOString() };
+    state.uploadError = null; state.standingsError = null; state.retryAt = null; state.pendingUpload = false;
+    state.syncPhase = "needs-attention";
+    failures = 0; queued = false;
+    clearTimeout(uploadTimer);
+    clearInterval(standingsTimer);
+    state.standingsMode = null;
+    liveRun++; liveWake?.();
+    leftCheckedAt = Date.now();
+    planLeftCheck(LEFT_CHECK_MS);
+    if (first) log("warn", `Guilded is no longer in the Discord server ${server}. Your data waits on this PC; syncing starts again by itself if the bot is invited back.`);
+    else hooks.onState?.(snapshot());
+  }
+  function planLeftCheck(ms) {
+    clearTimeout(leftTimer);
+    // Spread, so the companions of one server do not all ask at the same moment.
+    if (state.running) leftTimer = setTimeout(() => track(checkLeft()), Math.round(ms * (0.9 + Math.random() * 0.2)));
+  }
+  // A game save or Sync now while the bot is away: ask with a small request, never with the upload itself.
+  async function askIfBack() {
+    const asked = leftAskNow;
+    leftAskNow = false;
+    sendMarketLedger({ ...config }); // the member's own GoldCandle data has nothing to do with the server
+    lastFile = await savedStamp();
+    if (asked || Date.now() - leftCheckedAt >= LEFT_SAVE_GAP_MS) await checkLeft();
+  }
+  async function checkLeft() {
+    if (!state.running || !state.leftServer || leftChecking) return;
+    leftChecking = true;
+    const epoch = generation;
+    try {
+      const url = new URL("/api/v1/companion/claim-offers", config.uploadUrl);
+      url.searchParams.set("guild", config.guildDiscordId);
+      const { response, body } = await requestJson(url, { headers: { ...credentialHeaders(config), ...LEFT_SERVER_HEADERS } }, controller.signal);
+      if (epoch !== generation) return;
+      throwIfLeft(response, body);
+      // Neither yes nor no (the bot restarting, or not sure yet): the message stays and the next check comes sooner.
+      if (response.status === 429 || response.status >= 500) throw new Error(`The bot answered ${response.status}.`);
+      // Any other answer comes from a bot that is in the server; what it says about this sign-in shows with the upload.
+      await botIsBack(epoch);
+    } catch (error) {
+      if (epoch !== generation) return;
+      if (error instanceof LeftServerError) { botLeft(error.server); return; }
+      leftCheckedAt = Date.now();
+      planLeftCheck(LEFT_UNSURE_MS);
+    } finally { leftChecking = false; }
+  }
+  async function botIsBack(epoch) {
+    const { server } = state.leftServer;
+    state.leftServer = null;
+    clearTimeout(leftTimer);
+    state.syncPhase = "waiting-save";
+    log("ok", `Guilded is back in the Discord server ${server}. Syncing again.`);
+    // As at the start: the standings first (they say what the bot already has), then everything that waited.
+    await refreshStandings({ force: true });
+    if (epoch !== generation || !state.running || state.leftServer) return;
+    scheduleUpload(0);
+    followStandings(epoch);
   }
 
   function scheduleUpload(delay = 1000) {
@@ -1082,7 +1161,7 @@ export function createEngine(initialConfig, hooks = {}) {
   }
 
   async function refreshStandings(options = {}) {
-    if (!state.running || refreshing || config.wowEnabled === false || config.personal || isDeviceMode(config)) return;
+    if (!state.running || refreshing || state.leftServer || config.wowEnabled === false || config.personal || isDeviceMode(config)) return;
     refreshing = true;
     const epoch = generation;
     const startedAt = Date.now();
@@ -1090,6 +1169,7 @@ export function createEngine(initialConfig, hooks = {}) {
       await fetchStandings(epoch, options);
     } catch (error) {
       if (epoch !== generation) return;
+      if (error instanceof LeftServerError) { botLeft(error.server); return; }
       state.standingsError = describeError(error);
       noteError("standings", error, startedAt);
       log("error", `Standings update failed: ${state.standingsError}${errorCodeNote(error)}`);
@@ -1108,15 +1188,16 @@ export function createEngine(initialConfig, hooks = {}) {
   // Live standings: the bot holds each request until something changes (or 15 seconds pass), so
   // a change made on Discord or by an import reaches the addon folder within seconds.
   async function liveStandings(epoch) {
+    const run = ++liveRun;
     let errors = 0;
     let sameAnswers = 0;
     liveQuiet = 0;
-    while (state.running && epoch === generation) {
+    while (state.running && epoch === generation && run === liveRun) {
       const startedAt = Date.now();
       const sent = etag;
       try {
         const result = await fetchStandings(epoch, { waitSeconds: LONG_POLL_SECONDS });
-        if (epoch !== generation) return;
+        if (epoch !== generation || run !== liveRun) return;
         if (errors > 0) log("ok", "Standings connection restored.");
         errors = 0;
         // Answered at once with what we already had: something on the way ignores `since`.
@@ -1125,7 +1206,8 @@ export function createEngine(initialConfig, hooks = {}) {
         if (sameAnswers >= 3 || (!result.notModified && !result.etag)) { startInterval(epoch); return; }
         liveQuiet = result.notModified ? liveQuiet + 1 : 0;
       } catch (error) {
-        if (epoch !== generation) return;
+        if (epoch !== generation || run !== liveRun) return;
+        if (error instanceof LeftServerError) { botLeft(error.server); return; }
         state.standingsError = describeError(error);
         noteError("standings", error, startedAt);
         if (errors === 0) log("error", `Standings update failed: ${state.standingsError}${errorCodeNote(error)}`);
@@ -1240,6 +1322,11 @@ export function createEngine(initialConfig, hooks = {}) {
       const now = await savedStamp();
       if (now && now !== lastFile) scheduleUpload(0);
     })()), FILE_CHECK_MS);
+    if (!state.leftServer) followStandings(epoch);
+    return true;
+  }
+
+  function followStandings(epoch) {
     if (config.personal || isDeviceMode(config)) {
       // No guild standings in personal mode, nor before a Discord sign-in (zero-setup device).
     } else if (features.has("long-poll") && etag && config.liveStandings !== false) {
@@ -1248,7 +1335,6 @@ export function createEngine(initialConfig, hooks = {}) {
     } else {
       startInterval(epoch);
     }
-    return true;
   }
 
   return {
@@ -1261,10 +1347,10 @@ export function createEngine(initialConfig, hooks = {}) {
       generation++;
       controller.abort();
       await poe?.stop(); poe = undefined; state.poe = null;
-      clearTimeout(uploadTimer); clearInterval(standingsTimer); clearInterval(fileCheckTimer);
+      clearTimeout(uploadTimer); clearTimeout(leftTimer); clearInterval(standingsTimer); clearInterval(fileCheckTimer);
       queued = false;
       await Promise.allSettled([...active]);
-      state.pendingUpload = false; state.retryAt = null; state.standingsMode = null;
+      state.pendingUpload = false; state.retryAt = null; state.standingsMode = null; state.leftServer = null;
       state.watching = null; state.fileWatch = null; watchGaveUpAt = 0;
       if (was) log("info", "Stopped."); else hooks.onState?.(snapshot());
     },
@@ -1273,7 +1359,7 @@ export function createEngine(initialConfig, hooks = {}) {
     // standings fetch writes it (no restart).
     setLinkedAccount(account) { config = { ...config, discordAccount: account }; etag = null; },
     async configure(next) { await this.stop(); state.device = null; state.syncEvidence = {}; state.syncPhase = "waiting-save"; state.lastUpload = null; state.lastStandings = null; state.lastUploadBytes = null; state.error = null; state.standingsError = null; config = accountLevel(next); etag = null; ack = null; runsFullAt = null; features = new Set(); featuresKnown = false; sentBlind = false; damagedSaid = ""; partFailures = 0; gzipOff = false; lastFile = null; lastText = null; writtenNames = undefined; return this.start(); },
-    uploadNow() { if (config.wowEnabled !== false) scheduleUpload(0); if (poe) track(poe.pollNow()); },
+    uploadNow() { leftAskNow = Boolean(state.leftServer); if (config.wowEnabled !== false) scheduleUpload(0); if (poe) track(poe.pollNow()); },
     // The tray's "Refresh in-game standings now" always fetches and writes the full answer.
     refreshStandings: () => { const pending = config.personal ? personalUpload() : refreshStandings({ force: true }); track(pending); return pending; }
   };

@@ -25,6 +25,7 @@ Kevin asked for everything to be finished and then closed. This is the whole lis
 | The hosted bot on a brand new server (OM6), a Battle.net sign-in test, top.gg and discordbotlist | Not started | Kevin's accounts | |
 | The bot role above the honor roles | Not done | Kevin, in Discord | Drag it up in Server settings, Roles |
 | High Guard server | The bot seems to have been removed on 1 January | Kevin | Look in that server; invite the bot again if he wants it there |
+| "Guilded is no longer in this server": a clear message in the companion, no more endless retries | Built, a draft (branch `claude/companion-left-server`) | Kevin's yes: merge, then the bot update, then the next companion release | The bot update alone calms today's companions; the message comes with the companion release (docs/COMPAT_POLICY.md) |
 
 ## Current stage — 1 January 2027
 
@@ -35,7 +36,7 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 ## Start here — 14 December 2026
 
-**1 January 2027, 22:40 UTC:** 10.5.0 is out: GitHub release v10.5.0, bot on bc273660, installer, website feed (#2173). CurseForge approved every file the same day and the website links them (#2175). The companion on Kevin's PC updated itself. Owed: the Microsoft Store submission (draft 37, waits for Kevin). GoldCandle 0.9.1 has no Discord release post. Small fix worth doing: a companion sends data for a server Discord no longer knows, about two log errors a minute.
+**1 January 2027, 22:40 UTC:** 10.5.0 is out: GitHub release v10.5.0, bot on bc273660, installer, website feed (#2173). CurseForge approved every file the same day and the website links them (#2175). The companion on Kevin's PC updated itself. The Microsoft Store got 10.5.0.0 on 2 January about 01:15 UTC (submission 37, in certification; it goes public by itself when it passes). GoldCandle 0.9.1 has no Discord release post. Small fix worth doing: a companion sends data for a server Discord no longer knows, about two log errors a minute.
 
 **1 January 2027:** 10.5.0 and GoldCandle 0.9.1 were prepared ([release notes](docs/V10_5_0_RELEASE_NOTES.md), [checks and ship steps](docs/V10_5_0_RELEASE_ACCEPTANCE.md)). Kevin: "release", after the in-game test of that day and its fixes (#2168), with the companion's account list (#2169). The officer and loot drafts listed above are not in it: they still wait for their check in the game.
 
@@ -255,6 +256,7 @@ Seven written plans (website guides, two scoring reviews, three money reviews, C
 | DP7 | Money, waiting: Blizzard's written answer before any paid bot plan (the question is in the plan "How Guilded could earn money"), a second addon site (Wago) at 50 active servers or 1,000 downloads a week, a sponsor, a thank-you page once a first supporter agrees to be named | Kevin | Nothing to build |
 | DP8 | The website's run card names the whole party: it said "5 players" and drew three for every party of four or five, because the list ran out of room. A lone list now continues in a second panel; the character card's recent runs too | Bot pages | Merged 1 January 2027 on Kevin's yes (#2171), shows after the next bot update |
 | DP9 | The website's run page gets the picture Discord posts for a run: the dungeon's painting, with everything the plain card said (level bracket, class, party size, all names up to twelve). Lists continued in a second panel keep the line under each name. Discord's own run card is untouched | Bot pages | Merged 1 January 2027 on Kevin's yes (#2176), shows after the next bot update |
+| DP10 | The run picture shows the run's own target (the party's levels move it), as the page does: a Stratholme run said 1:31 slower on the picture and 0:48 on the page. Both read one figure now, and so does the page's Time box | Bot pages | Built 2 January 2027; the merge and the bot update wait for Kevin's yes |
 
 ## Next version and videos — plan of 24 December 2026 (Kevin, 23 December: "we are starting to plan next version eith more features and a polished look, eith the next round of marketing videos of social media and tutorials")
 

@@ -77,6 +77,7 @@
           "engine.mjs",
           "known-runs.mjs",
           "retry.mjs",
+          "left-server.mjs",
           "grm-migration.mjs",
           "lua-export.mjs",
           "saved-file.mjs",

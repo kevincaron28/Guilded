@@ -12,6 +12,7 @@ export const PROBLEM_IDS = Object.freeze([
   "disk-space-low",
   "sign-in-expired",
   "bot-unreachable",
+  "bot-left-server",
   "addon-missing",
   "addon-wrong-edition",
   "addon-outdated",
@@ -113,6 +114,13 @@ export function companionProblems(input = {}) {
     else if (input.online === false || errors.some((text) => UNREACHABLE.test(text))) add("bot-unreachable", { offline: input.online === false });
   }
 
+  // The bot is no longer in this connection's Discord server, or in another connection's (left-server.mjs). Said, never fixed here:
+  // someone who manages that server invites the bot again, and the connection then syncs by itself.
+  const active = config.activeProfile || "default";
+  const other = (state.profiles ?? []).find((profile) => profile?.leftServer && profile.id !== active);
+  if (linked && state.leftServer?.server) add("bot-left-server", { server: state.leftServer.server, other: false });
+  else if (other) add("bot-left-server", { server: other.leftServer, other: true });
+
   // Checked against the chosen saved file, or (none chosen yet) the WoW install the app found:
   // a fresh PC with an empty AddOns folder never saves a Guilded.lua to choose.
   if (wow && (config.watchFile || savedFile?.addon)) {
@@ -188,6 +196,7 @@ const SAFE = {
   "settings-not-saved": { failed: "boolean", stuck: "boolean" },
   "disk-space-low": { freeMb: "number", neededMb: "number" },
   "bot-unreachable": { offline: "boolean" },
+  "bot-left-server": { other: "boolean" },
   "addon-missing": { expected: "edition" },
   "addon-wrong-edition": { expected: "edition", installed: "editions" },
   "addon-outdated": { installed: "version", current: "version" },

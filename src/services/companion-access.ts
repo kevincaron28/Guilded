@@ -9,6 +9,7 @@ import { parseAddonSnapshot, type AddonSnapshot } from "../integrations/addon.js
 import { currentGuildScope } from "./guild-scope.js";
 import { characterKey, idKey, sameCharacter } from "../../companion/character-identity.mjs";
 import { gameEditionOf } from "./game-edition.js";
+import { createLeftServers, isUnknownServer, type LeftServers } from "./bot-left-server.js";
 import { relayableCraftData, relayableDungeonRuns, type RelayLinkedCharacter } from "./guildmate-relay.js";
 
 // A credential is revocable and scoped to one active Discord member in one guild.
@@ -19,7 +20,10 @@ export interface CompanionAccessOptions {
   known?: { memberId: string; discordUserId: string } | undefined;
   /** Reuse this member's Discord role check for this many ms (uploads send several parts in a burst; 0 = always fetch). */
   cacheMs?: number;
+  /** Which servers Discord no longer knows the bot in (bot-left-server.ts); tests pass their own. */
+  leftServers?: LeftServers;
 }
+const leftServers = createLeftServers();
 type Access = { memberId: string; actorId: string; officer: boolean; raidLeader: boolean };
 const roleChecks = new Map<string, { at: number; value: Access }>();
 
@@ -37,7 +41,14 @@ export async function companionAccess(database: PrismaClient, client: Client | u
   const cached = cacheMs > 0 ? roleChecks.get(cacheKey) : undefined;
   if (cached && Date.now() - cached.at < cacheMs && cached.value.memberId === credential.memberId) return cached.value;
   // Force a fresh fetch: a demoted or departed member must not retain officer access.
-  const guild = await client.guilds.fetch(discordId);
+  const left = options.leftServers ?? leftServers;
+  let guild;
+  try { guild = await client.guilds.fetch(discordId); }
+  catch (error) {
+    if (!isUnknownServer(error)) throw error;
+    throw left.unknown(client, discordId) ? new BotLeftServer() : new CompanionUnavailable(true);
+  }
+  left.found(discordId);
   const member = await guild.members.fetch({ user: credential.member.discordUserId, force: true }).catch((error: unknown) => {
     if (error && typeof error === "object" && "code" in error && error.code === 10007) return null;
     throw new CompanionUnavailable();
@@ -54,7 +65,13 @@ export async function companionAccess(database: PrismaClient, client: Client | u
 }
 
 export class CompanionUnavailable extends Error {
-  constructor() { super("Discord membership could not be checked. Try again shortly."); }
+  /** `unknownServer`: Discord does not know the server, not confirmed yet (bot-left-server.ts logs it once); not an error to report. */
+  constructor(readonly unknownServer = false) { super("Discord membership could not be checked. Try again shortly."); }
+}
+
+/** Discord confirmed that the bot is not in this server any more: it was removed, or the server was deleted. */
+export class BotLeftServer extends Error {
+  constructor() { super("The bot is no longer in this Discord server."); }
 }
 
 // Personal companions cannot change the ledger, other players' readiness, prices,

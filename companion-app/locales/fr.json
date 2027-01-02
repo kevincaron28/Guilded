@@ -1358,5 +1358,13 @@
   "Choose yours above.": "Choisissez le vôtre ci-dessus.",
   "Waiting for you to choose your WoW account": "En attente : choisissez votre compte WoW",
   "Which WoW account is yours?": "Quel compte WoW est le vôtre ?",
-  "Nothing is sent until you choose. If another one is yours too, you can add it right after.": "Rien n’est envoyé tant que vous n’avez pas choisi. Si un autre est aussi à vous, vous pourrez l’ajouter juste après."
+  "Nothing is sent until you choose. If another one is yours too, you can add it right after.": "Rien n’est envoyé tant que vous n’avez pas choisi. Si un autre est aussi à vous, vous pourrez l’ajouter juste après.",
+  "Guilded is no longer in the Discord server {0}.": "Guilded n’est plus dans le serveur Discord {0}.",
+  "Someone who manages that server can invite the bot again. Syncing then starts again by itself; nothing was deleted.": "Une personne qui gère ce serveur peut réinviter le bot. La synchronisation reprend ensuite toute seule ; rien n’a été supprimé.",
+  "Someone who manages that server can invite the bot again. Your other servers keep syncing.": "Une personne qui gère ce serveur peut réinviter le bot. Vos autres serveurs continuent de se synchroniser.",
+  "Paused until Guilded is back": "En pause jusqu’au retour de Guilded",
+  "Your data waits on this PC.": "Vos données attendent sur ce PC.",
+  "Check again": "Vérifier de nouveau",
+  "Guilded is no longer in the Discord server {0}. Your data waits on this PC; syncing starts again by itself if the bot is invited back.": "Guilded n’est plus dans le serveur Discord {0}. Vos données attendent sur ce PC ; la synchronisation reprend toute seule si le bot est réinvité.",
+  "Guilded is back in the Discord server {0}. Syncing again.": "Guilded est de retour dans le serveur Discord {0}. La synchronisation reprend."
 }

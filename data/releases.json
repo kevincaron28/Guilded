@@ -6,6 +6,19 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.5.1",
+      "date": "2027-01-02",
+      "en": [
+        "The Windows companion says when Guilded was removed from a server and stops retrying; your other servers keep syncing",
+        "Long dungeon runs of players without the companion keep every boss, up to 24"
+      ],
+      "fr": [
+        "Le compagnon Windows dit quand Guilded a été retiré d'un serveur et arrête de réessayer ; tes autres serveurs continuent",
+        "Les longs donjons des joueurs sans le compagnon gardent tous leurs boss, jusqu'à 24"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.5.0",
       "date": "2027-01-01",
       "en": [

@@ -1,0 +1,29 @@
+name: Title pictures
+# Temporary, on this branch only: pictures of the season titles on a small phone, printed in the log.
+on:
+  push:
+    branches: ["claude/dungeon-titles-pictures"]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { DISCORD_TOKEN: placeholder, DISCORD_CLIENT_ID: '123', DISCORD_GUILD_ID: '456', DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/none' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run prisma:generate
+      - name: Types, lint and the tests of this change
+        run: |
+          npx tsc --noEmit > tsc.log 2>&1 & npx eslint src/services/season-titles.ts src/services/season-titles-web.ts src/services/score-times.ts src/services/public-leaderboard.ts src/companion-api.ts src/services/data-deletion.ts tests/season-titles.test.ts > lint.log 2>&1 &
+          npx vitest run tests/season-titles.test.ts tests/data-deletion.test.ts 2>&1 | tail -120 || true
+          wait; cat tsc.log lint.log
+      - run: npm run site:build > /dev/null
+      - run: npx playwright install --with-deps chromium > /dev/null
+      - run: |
+          npx tsx scripts/pictures/serve-titles.ts > serve.log 2>&1 &
+          for i in $(seq 40); do grep -q ready serve.log && break; sleep 1; done
+          node scripts/pictures/shoot-titles.mjs; cat serve.log

@@ -18,6 +18,7 @@ import { editionClass } from "./edition-facts.js";
 import { guildEdition } from "./game-edition.js";
 import { applyAbsencesToRaid } from "./mobile-absences.js";
 import { MAX_RAID_HOURS } from "./raid-time.js";
+import { raidLevelOf, signupLevelProblem, UnderLevelError } from "./raid-level.js";
 
 const activeSignupStatuses: RaidSignupStatus[] = ["SIGNED_UP"];
 
@@ -415,7 +416,9 @@ export function createRaidService(database: PrismaClient) {
     // respectDeadline: a member signing up themselves (buttons, /raid signup). Imports and
     // calendar sync record what already happened in game, so they pass false.
     // classOnly (the signup buttons): a member with no saved character may sign up even where signups name a character.
-    async signup(raidId: string, guildId: string, memberId: string, role: RaidRole, availability: SignupAvailability = "AVAILABLE", characterValue?: string | null, respectDeadline = false, classOnly = false, options: { roleGuessed?: boolean } = {}) {
+    async signup(raidId: string, guildId: string, memberId: string, role: RaidRole, availability: SignupAvailability = "AVAILABLE", characterValue?: string | null, respectDeadline = false, classOnly = false,
+      // keepUnderLevel: a click made in the game, where nothing can answer: it is saved and the post marks it (raid-level.ts).
+      options: { roleGuessed?: boolean; keepUnderLevel?: boolean } = {}) {
       return locked(raidId, async tx => {
         const raid = await getRaid(raidId, guildId, tx);
         if (raid.status !== "PLANNED") throw new Error("Signups are closed for this raid.");
@@ -429,6 +432,12 @@ export function createRaidService(database: PrismaClient) {
         if (character) assertRealm(character, await raidRealm(raid, memberId, tx), raid.title);
         const identity = byCharacter ? `${memberId}:${character?.id}` : memberId;
         const previous = await tx.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } } });
+        // A player's own new "I'm in" needs the raid's level. A place they already have with this character stays theirs (another role too).
+        const held = previous && ["SIGNED_UP", "WAITLISTED"].includes(previous.status) && (!character || previous.characterId === character.id);
+        if (respectDeadline && !options.keepUnderLevel && availability === "AVAILABLE" && !held && raidLevelOf(raid.title ?? "", "forever")) {
+          const problem = await signupLevelProblem(tx, guildId, memberId, character?.id, raid.title, await guildEdition(tx, guildId));
+          if (problem) throw new UnderLevelError(problem);
+        }
         let status: RaidSignupStatus = availability === "MAYBE" ? "MAYBE" : "SIGNED_UP";
         // A spec picked for this raid stays only while the role and character stay the same.
         let spec = previous?.spec && previous.role === role && (!character || previous.characterId === character.id) ? previous.spec : null;

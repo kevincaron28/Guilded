@@ -143,6 +143,25 @@ linked to nobody ("Frank Shifter 🎮") is one player. Four rules keep them on t
 - Already linked: the stored answers keep a name as "linked to nobody" until the next calendar read. `samePeopleOf` also looks up who
   each name is linked to by now, so the player shows once at once.
 
+## The raid's minimum level (2 January 2027)
+
+`src/services/raid-level.ts`, for every raid (open or core). `RAID_MIN_LEVEL` holds the minimum per instance: level 60 for Barrow
+Deeps, Hyjal Summit and Onyxia's Lair, the level Blizzard's raid overview of 20 October 2026 gives for each. A raid is recognised by
+the name in its title; a title that names none has no minimum.
+
+- **Known and recent only.** The level is the higher of the character's own and the guild roster's, and counts for 72 hours after it was
+  read (2 hours when the character is one or two levels short). Unknown and older levels stop nobody and mark nobody.
+- **Discord buttons and the phone app:** a new "I'm in" with a character that is too low is not saved. Discord offers the player's own
+  characters that can go, in a menu; the phone names one. Maybe stays open, so someone still leveling is on the list without a seat.
+  A place already held with that character stays, also when its role changes.
+- **In game** (the calendar, the addon's sign-up page): nothing can answer the click, so it is saved and marked. Needs no addon release.
+- **The post** marks each one with `⬆️ 48` and explains it in one line; the Officer menu names them. Nobody is removed or moved by the bot.
+- **Raid leaders and officers:** their own sign-up follows the same rule as everyone's, and leading needs a place on the raid. An officer
+  can still seat somebody under the level by hand: the player presses Maybe (or is on the waitlist), then 🛡️ Officer → **Signups** moves
+  them into the raid. That has no level check on purpose; the post keeps showing `⬆️ 48`, and a later role change keeps the place. A player invited in the game's calendar who accepts there is kept and marked too.
+- Partner guilds' posts of a shared raid have no Maybe button, so they are left as they were.
+- `npm run raids:level-check` (read only) lists who the rule would mark on the upcoming raids.
+
 ## Research notes
 
 Raid-Helper and similar bots put the loot rules in the event description and let servers add a "Raid Leader" sign-up role; pug

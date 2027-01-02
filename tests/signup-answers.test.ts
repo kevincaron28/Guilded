@@ -71,7 +71,7 @@ describe("applySignupAnswers: the latest change per member wins", () => {
 
   it("signs a member up who has no signup, with the role they picked, and respects the signup deadline", async () => {
     const summary = await run(job());
-    expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "HEALER", "AVAILABLE", undefined, true, false, { roleGuessed: false });
+    expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "HEALER", "AVAILABLE", undefined, true, false, { roleGuessed: false, keepUnderLevel: true });
     expect(summary).toEqual({ applied: 1, unchanged: 0, failed: 0, changedRaidIds: ["r1"] });
     // Only a raid of this guild that is still planned and real is looked at.
     expect(database.raid.findFirst).toHaveBeenCalledWith({ where: { id: "r1", guildId: "g1", status: "PLANNED", isTest: false }, select: { id: true } });
@@ -79,13 +79,13 @@ describe("applySignupAnswers: the latest change per member wins", () => {
 
   it("Tentative becomes a Maybe signup", async () => {
     await run(job({ status: "TENTATIVE" }));
-    expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "HEALER", "MAYBE", undefined, true, false, { roleGuessed: false });
+    expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "HEALER", "MAYBE", undefined, true, false, { roleGuessed: false, keepUnderLevel: true });
   });
 
   it("applies an answer given after the Discord signup last changed", async () => {
     signup = { status: "SIGNED_UP", role: "DPS", signedUpAt: T("2026-11-10T11:00:00Z"), cancelledAt: null };
     const summary = await run(job({ role: "TANK" }));
-    expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "TANK", "AVAILABLE", undefined, true, false, { roleGuessed: false });
+    expect(raidService.signup).toHaveBeenCalledWith("r1", "g1", "m1", "TANK", "AVAILABLE", undefined, true, false, { roleGuessed: false, keepUnderLevel: true });
     expect(summary.applied).toBe(1);
   });
 
@@ -147,10 +147,10 @@ describe("applySignupAnswers: the latest change per member wins", () => {
     const noRole: Record<string, unknown> = { ...job() };
     delete noRole["role"];
     await run(noRole as unknown as SignupAnswerJob);
-    expect(raidService.signup).toHaveBeenLastCalledWith("r1", "g1", "m1", "TANK", "AVAILABLE", undefined, true, false, { roleGuessed: false });
+    expect(raidService.signup).toHaveBeenLastCalledWith("r1", "g1", "m1", "TANK", "AVAILABLE", undefined, true, false, { roleGuessed: false, keepUnderLevel: true });
     signup = null;
     await run(noRole as unknown as SignupAnswerJob);
-    expect(raidService.signup).toHaveBeenLastCalledWith("r1", "g1", "m1", "DPS", "AVAILABLE", undefined, true, false, { roleGuessed: false });
+    expect(raidService.signup).toHaveBeenLastCalledWith("r1", "g1", "m1", "DPS", "AVAILABLE", undefined, true, false, { roleGuessed: false, keepUnderLevel: true });
   });
 
   it("counts a closed or missing raid and a refused signup as failed, without stopping the others", async () => {

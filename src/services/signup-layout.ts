@@ -88,7 +88,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
     const issues = freshGearCheck(row.character, now)?.issues ?? 0;
     const name = row.character?.name ? characterName({ name: row.character.name, displayName: row.character.displayName ?? null }) : row.displayName;
     return `${"bench" in row ? "" : mark(row.memberId, row.characterId)}${withRole ? `${rowIcon(row)} ` : ""}${icon ? `${icon} ` : ""}`
-      + `${escapeMarkdown(clip(name, 64))}${lateMark && "late" in row && row.late ? " ⏰" : ""}${"roleGuessed" in row && row.roleGuessed ? " ❔" : ""}${issues ? ` \`⚠️ ${issues}\`` : ""}`;
+      + `${escapeMarkdown(clip(name, 64))}${lateMark && "late" in row && row.late ? " ⏰" : ""}${"roleGuessed" in row && row.roleGuessed ? " ❔" : ""}${"tooLow" in row && row.tooLow ? ` \`⬆️ ${row.tooLow}\`` : ""}${issues ? ` \`⚠️ ${issues}\`` : ""}`;
   };
 
   const active = signups.filter(s => s.status !== "CANCELLED");
@@ -181,6 +181,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
     raid.status === "PLANNED" ? t(lang, "signup.footer.open") : t(lang, "signup.footer.closed", { id: raid.id }),
     core ? t(lang, "signup.coreLegend") : "",
     signups.some(row => row.fromGame) ? t(lang, input.askMine ? "signup.gameLegendAsk" : "signup.gameLegend") : "",
+    input.minLevel && active.some(row => row.tooLow) ? t(lang, "signup.levelLegend", { min: input.minLevel }) : "",
     [...signups, ...(core?.members ?? [])].some(row => freshGearCheck(row.character, now)?.issues) ? t(lang, "signup.issuesLegend") : "",
     t(lang, "signup.fullRoster")
   ].filter(Boolean).map(line => `-# ${line}`).join("\n");

@@ -1,6 +1,7 @@
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { SignupsClosedError, type RaidService } from "./raid.js";
 import { asLang } from "../i18n.js";
+import { levelProblemText, UnderLevelError } from "./raid-level.js";
 import { visibleRaidWhere } from "./core-privacy.js";
 import { leadResultText, lootLabel, stepDown, volunteerToLead } from "./open-raid.js";
 import { unlinkedLeadOf } from "./calendar-sync.js";
@@ -152,6 +153,7 @@ export async function signUpFor(
     return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, saved as { status: SignupState; role: RaidRole; late: boolean }) };
   } catch (error) {
     if (error instanceof SignupsClosedError) return { status: "closed", closesAt: error.closedAt.toISOString() };
+    if (error instanceof UnderLevelError) return { status: "refused", message: levelProblemText(await langOf(database, member.guildId), error.problem) };
     const message = error instanceof Error ? error.message.slice(0, 200) : "";
     console.warn("Phone app: raid sign-up refused:", message);
     return message ? { status: "refused", message } : { status: "refused", message: "Signing up did not work." };

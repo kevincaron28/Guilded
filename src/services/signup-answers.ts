@@ -114,7 +114,7 @@ async function applyAnswers(database: PrismaClient, guildId: string, jobs: reado
         const same = existing && existing.role === role && (existing.roleGuessed ?? false) === guessed && !job.kind && (wantMaybe ? existing.status === "MAYBE" : ACTIVE.has(existing.status));
         if (same) { summary.unchanged++; continue; }
         const byCharacter = (await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } }))?.characterSignups ?? false;
-        await raids.signup(job.raidId, guildId, job.memberId, role, wantMaybe ? "MAYBE" : "AVAILABLE", byCharacter ? job.characterId : undefined, true, false, { roleGuessed: guessed });
+        await raids.signup(job.raidId, guildId, job.memberId, role, wantMaybe ? "MAYBE" : "AVAILABLE", byCharacter ? job.characterId : undefined, true, false, { roleGuessed: guessed, keepUnderLevel: true });
         if (role === "DPS" && job.kind) await pickDpsKind(database, raids, job.raidId, guildId, job.memberId, job.characterId, job.kind === "M" ? "MELEE" : "RANGED");
       }
       summary.applied++;

@@ -12,7 +12,7 @@ type Lang = "en" | "fr";
 
 /** The colours are the score tiers' own (site/design-tokens.css). */
 export const TITLE_CSS = `<style>.tt-bronze{--tt:#d49a62}.tt-silver{--tt:#cfd5da}.tt-gold{--tt:#f0c85a}.tt-epic{--tt:#c58cff}.tt-legendary{--tt:#ff9a4d}
-.tt-badge{position:relative;display:inline-block;flex:none;line-height:0;vertical-align:middle}.tt-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.tt-badge .em{inset:20%;width:60%;height:60%}a.char+.tt-badge{margin-left:5px}
+.tt-badge{position:relative;display:inline-block;flex:none;line-height:0;vertical-align:middle}.tt-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.tt-badge .em{inset:20%;width:60%;height:60%}a.char+.tt-badge{margin-left:5px}table.rank-list td:has(>.tt-badge){padding-right:0}
 .tt-name{color:var(--tt);font-weight:700}
 .ptitle{display:flex;gap:14px;align-items:center;margin:0 0 14px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--tt,var(--line));border-radius:12px;background:var(--panel)}.ptitle>div{flex:1;min-width:0}.ptitle p{margin:0}.ptitle .tt-name{display:block;font-size:24px;line-height:1.2}.ptitle .eyebrow{margin:0 0 2px}.ptitle .off{filter:grayscale(1);opacity:.55}
 .tt-bar{display:block;height:6px;margin:8px 0 6px;border-radius:3px;background:linear-gradient(90deg,var(--tt) var(--w),rgba(128,128,128,.25) var(--w))}

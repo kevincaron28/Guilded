@@ -116,6 +116,7 @@ import { reserveRequestsForAddon } from "./services/reserve-requests.js";
 import { applyOrderActions, applyOrderRequests, craftOrdersForAddon, parseAddonOrderActions, parseAddonOrderRequests, unpostedGameRequests } from "./services/craft-orders.js";
 import { applyBoardVotes, applyRelayedBoardVotes, boardEnabled, createBoardService, parseAddonBoardPosts, parseAddonBoardVotes } from "./services/guild-board.js";
 import { asLang } from "./i18n.js";
+import { LEFT_SERVER_CODE, leftServerRetrySeconds, leftServerText } from "./services/bot-left-server.js";
 import { serveCompanionWeb } from "./services/companion-redirect.js";
 import { createGuildPageServer, loadGuildPageView } from "./services/guild-page.js";
 import { publicKeystones } from "./services/keystone-board.js";
@@ -124,7 +125,7 @@ import { weeklyReport } from "./services/weekly-report.js";
 import { weeklyRecapExtras } from "./services/weekly-recap-data.js";
 import { hiddenLookup } from "./services/profile-privacy.js";
 import type { Client } from "discord.js";
-import { CompanionUnavailable, companionAccess, personalSnapshot } from "./services/companion-access.js";
+import { BotLeftServer, CompanionUnavailable, companionAccess, personalSnapshot } from "./services/companion-access.js";
 import { createMemberData, memberDataStore } from "./services/member-data.js";
 import { createPrivacyWeb } from "./services/profile-privacy-web.js";
 import { deleteMyDataByCredential } from "./services/data-deletion.js";
@@ -231,7 +232,7 @@ export function retryAfterSeconds(random: () => number = Math.random): number {
 }
 
 function json(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { "content-type": "application/json; charset=utf-8", ...(status === 503 ? { "retry-after": String(retryAfterSeconds()) } : {}) });
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", ...(status === 503 && !response.hasHeader("retry-after") ? { "retry-after": String(retryAfterSeconds()) } : {}) });
   response.end(JSON.stringify(body));
 }
 
@@ -240,6 +241,9 @@ function privateJson(response: ServerResponse, body: unknown): void {
   response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" });
   response.end(JSON.stringify(body));
 }
+
+/** The request was answered with "the bot is no longer in this server" (services/bot-left-server.ts). */
+const LEFT_SERVER_ANSWERED = "left-server-answered" as const;
 
 const standingsAuth = createStandingsAuthCache<{ guild: PrismaGuild; access: NonNullable<Awaited<ReturnType<typeof companionAccess>>>; phone: boolean }>();
 
@@ -1678,7 +1682,26 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       if (!guild) { json(response, 401, { error: "Pair this companion with /character link in the selected in-game guild." }); return; }
       return await runInGuildScope(guildScopeOf(guild) ?? await loadGuildScope(prisma, guild.id, guildDiscordId), async () => {
       const scopeLoadedAt = Date.now();
-      const access = cachedAuth ? cachedAuth.access : typeof header === "string" ? await companionAccess(prisma, client, guild.id, guild.discordId, header, isMobileDevice, { known: credential && "memberId" in credential && credential.memberId ? { memberId: credential.memberId, discordUserId: credential.member.discordUserId } : undefined, cacheMs: isImport ? 10_000 : 0 }) : null;
+      const access = cachedAuth ? cachedAuth.access : typeof header === "string" ? await companionAccess(prisma, client, guild.id, guild.discordId, header, isMobileDevice, { known: credential && "memberId" in credential && credential.memberId ? { memberId: credential.memberId, discordUserId: credential.member.discordUserId } : undefined, cacheMs: isImport ? 10_000 : 0 })
+        .catch(async (error: unknown) => {
+          if (!(error instanceof BotLeftServer)) throw error;
+          // A server with several in-game guilds has one row each: the default one carries the Discord server's own name.
+          const [settings, home] = await Promise.all([
+            prisma.guildSettings.findUnique({ where: { guildId: guild.id }, select: { language: true } }),
+            prisma.guild.findFirst({ where: { discordId: guild.discordId, scopeKey: "default" }, select: { name: true } })
+          ]).catch(() => [null, null] as const);
+          const server = home?.name ?? guild.name;
+          const body = { error: leftServerText(server, asLang(settings?.language)), code: LEFT_SERVER_CODE, server };
+          // A definite answer for the apps that stop on it: companions that say so, and the phone's pages (asked for on open, never in a
+          // loop). Older companions sync again by themselves only after a 503, so they keep one, with a long wait (docs/COMPAT_POLICY.md).
+          if (!(isImport || isStandings || isClaimView || isClaimEdit || isPoeUpload || isPoeLevels || isPoeStatus || isPoeRecent) || headerOf(request, "x-companion-left-server")) json(response, 410, body);
+          else {
+            response.setHeader("retry-after", String(leftServerRetrySeconds()));
+            json(response, 503, body);
+          }
+          return LEFT_SERVER_ANSWERED;
+        }) : null;
+      if (access === LEFT_SERVER_ANSWERED) return;
       const accessAt = Date.now();
       // Only the phone app ever registers a phone, so a companion can never pass for one (old companions name no version).
       const phone = cachedAuth ? cachedAuth.phone : !!(credential && "mobileDevice" in credential && credential.mobileDevice);
@@ -2347,7 +2370,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Every 5xx answered below reaches the error log (rate limited). 4xx answers and a body that never fully arrived do not.
       const route = apiRoute(request.method, request.url);
       const mobileDevice = request.url?.split("?")[0] === "/api/v1/mobile/device";
-      const callerError = error instanceof MobileCredentialUnknown || error instanceof ZodError
+      const callerError = error instanceof MobileCredentialUnknown || error instanceof ZodError || (error instanceof CompanionUnavailable && error.unknownServer)
         || (!mobileDevice && (error instanceof SyntaxError || error instanceof GameEditionError || error instanceof BodyTooLargeError
           || (error instanceof PoeMappingError && error.status < 500)));
       if (!callerError && !(!request.complete && request.socket.destroyed)) reportApiFailure(error, route);

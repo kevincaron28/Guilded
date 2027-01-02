@@ -46,6 +46,22 @@ these rules.
 - The bot counts requests per companion version in memory and logs one line an hour
   (`Companion versions in the last hour: 9.3.5 x12, 9.1.3 x2`). Use it before raising `MIN_COMPANION`.
 
+## "The bot is no longer in this server"
+
+When Discord says twice, five minutes apart, that it does not know the bot in a server (`src/services/bot-left-server.ts`), the
+answer depends on who asks:
+
+- A companion that sends `x-companion-left-server: 1` (`companion/left-server.mjs`) gets **410** with `code: "bot-not-in-server"` and
+  the server's name. It stops uploading, says so in its window, and asks again with one small request every half hour, at a game
+  save and on Sync now.
+- An older companion gets a **503** with a `Retry-After` of 4 to 5 minutes. A 4xx would stop it until the next game save, and it
+  would call the answer a refused sync; after a 503 it syncs again by itself. Tried with every companion build from 9.1 to 10.5:
+  from 9.4 it asks 5 times in 20 minutes instead of 41, older ones keep their own schedule.
+- The phone app's pages get the 410 and show its sentence where they have no saved copy. The addon never talks to the bot.
+
+Anything Discord does not say that clearly (an outage, a rate limit, a missing member, the bot still connecting, many servers at
+once) stays the ordinary 503.
+
 ## Guard rails in the test suite
 
 - `tests/compat-replay.test.ts` replays `tests/fixtures/compat/<version>/` (signed export, dungeon run,

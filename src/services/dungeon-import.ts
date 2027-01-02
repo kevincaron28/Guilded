@@ -32,6 +32,7 @@ export function runFullName(character: string, known: readonly { name: string; d
   return doubled ? doubled.trim().replace(/\s+/g, " ") : cleanCharacterName(displayCharacterName(character, names, party));
 }
 
+import { looksAround, VISIT_REACH_SEC, withEarlyBosses } from "./early-bosses.js";
 import { competitionReason, completionReason, dungeonRating, hasDungeonRating, ratingCharacterKey, ratingDungeonKey, ROUTE_WINGS, UNLINKED_RATING_PREFIX, type LevelBand, type RatingRun } from "./dungeon-rating.js";
 import { participationDungeonKey, participationMode, participationRecordEligible, recordLane } from "./dungeon-participation.js";
 import { guildRecordRun, type GuildRecordRun } from "./guild-records.js";
@@ -913,6 +914,12 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       return (role ? row?.roles?.find(r => dungeonRole(r.role) === role)?.points : undefined) ?? row?.points ?? 0;
     };
     const unlinkedKey = (name: string) => UNLINKED_RATING_PREFIX + name.trim().toLowerCase();
+    // A boss of this part killed in the run just before counts on the card too (early-bosses.ts).
+    const own = { instanceId: run.instanceId, difficultyId: run.difficultyId, startedAt: new Date((run.startedAt ?? 0) * 1000), endedAt: new Date((run.endedAt ?? 0) * 1000), competitionData: { encounters: run.encounters ?? [] } as unknown, players: run.players.map((player) => ({ character: player.character })) };
+    const lookBack = check.ok && run.state === "COMPLETED" && run.startedAt && run.endedAt && looksAround({ ...own, start: run.startedAt, end: run.endedAt, encounters: run.encounters, players: run.players.map((player) => player.character) }).back;
+    const earlier = lookBack ? await tx.dungeonRun.findMany({ where: { guildId, id: { not: stored.id }, instanceId: run.instanceId, valid: true, state: "COMPLETED", endedAt: { gte: new Date((run.startedAt! - VISIT_REACH_SEC) * 1000), lte: own.endedAt } },
+      select: { instanceId: true, difficultyId: true, startedAt: true, endedAt: true, competitionData: true, players: { select: { character: true } } } }) : [];
+    const encounters = earlier.length ? (withEarlyBosses([own, ...earlier])[0]!.competitionData as { encounters: DungeonRunInput["encounters"] }).encounters : run.encounters;
     const mapOutline = run.deathPoints?.length ? await outlineFor(tx, deathMapOf(run.deathPoints)).catch(() => null) : null;
     summary.results.push({
       runRef: run.id,
@@ -929,7 +936,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       ...(rated ? { ratingEnabled: true, ratingVersion: (season.ratingRules as { version: number }).version, ratingSpeedBonus: (season.ratingRules as { speedBonus: number }).speedBonus } : {}),
       ...(run.endedAt ? { endedAt: run.endedAt } : {}),
       ...(run.startedAt ? { startedAt: run.startedAt } : {}),
-      ...(run.encounters ? { encounters: run.encounters } : {}),
+      ...(encounters ? { encounters } : {}),
       ...(run.deathPoints?.length ? { deathPoints: run.deathPoints } : {}),
       ...(run.completedBy ? { completedBy: run.completedBy } : {}),
       ...(run.challenge ? { challenge: run.challenge } : {}),
